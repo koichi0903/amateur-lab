@@ -1,4 +1,4 @@
-* { box-sizing: border-box; }
+.header, .feed, .card, .frame, .media, .video, .fallback, .shade, .tag, .detail { box-sizing: border-box; }
 
 .header {
   position: fixed;
@@ -15,7 +15,6 @@
   font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 .header small { color: #abb2c0; }
-
 .feed {
   height: 100dvh;
   overflow-y: auto;
