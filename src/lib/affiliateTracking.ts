@@ -17,6 +17,7 @@ export const AFFILIATE_SOURCES = [
   "series",
   "related",
   "x",
+  "feed",
 ] as const;
 
 export type AffiliateSource = (typeof AFFILIATE_SOURCES)[number];
@@ -72,4 +73,5 @@ export const AFFILIATE_SOURCE_LABELS: Record<AffiliateSource, string> = {
   series: "シリーズ詳細",
   related: "関連作品",
   x: "X",
+  feed: "最安値フィード",
 };

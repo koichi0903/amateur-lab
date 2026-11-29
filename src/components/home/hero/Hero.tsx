@@ -21,6 +21,11 @@ export default function Hero({ activeCatalog = "fanza", activeCampaign = null }:
           <div className="mt-4">
             <WorkCategorySwitch active={activeCatalog} />
           </div>
+          {!isAmateur && (
+            <Link href="/feed" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-slate-950 px-5 text-sm font-black text-white transition hover:bg-pink-600">
+              ▶ 最安値フィードを見る
+            </Link>
+          )}
         </div>
       {isOpen && <div className="rounded-2xl border border-slate-200 bg-white px-5 py-5 shadow-sm sm:px-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
