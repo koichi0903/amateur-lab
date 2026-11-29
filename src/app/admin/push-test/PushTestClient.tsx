@@ -41,10 +41,23 @@ export default function PushTestClient() {
       const keyResult = await keyResponse.json() as { publicKey?: string; error?: string };
       if (!keyResponse.ok || !keyResult.publicKey) throw new Error(keyResult.error ?? "公開鍵を取得できませんでした。");
 
-      const registration = await navigator.serviceWorker.register("/push-test-sw.js", { scope: "/push-test/" });
-      await navigator.serviceWorker.ready;
-      const testRegistration = await navigator.serviceWorker.getRegistration("/push-test/");
-      if (!testRegistration) throw new Error("テスト専用Service Workerを登録できませんでした。");
+      const testRegistration = await navigator.serviceWorker.register("/push-test-sw.js", { scope: "/push-test/" });
+      if (!testRegistration.active) {
+        const installing = testRegistration.installing ?? testRegistration.waiting;
+        if (!installing) throw new Error("テスト専用Service Workerを起動できませんでした。");
+        await new Promise<void>((resolve, reject) => {
+          const timeout = window.setTimeout(() => reject(new Error("テスト専用Service Workerの起動がタイムアウトしました。")), 10000);
+          installing.addEventListener("statechange", () => {
+            if (installing.state === "activated") {
+              window.clearTimeout(timeout);
+              resolve();
+            } else if (installing.state === "redundant") {
+              window.clearTimeout(timeout);
+              reject(new Error("テスト専用Service Workerの登録に失敗しました。"));
+            }
+          });
+        });
+      }
 
       // This scope is reserved for this test UI; never query or modify the normal /push-sw.js subscription.
       const oldTestSubscription = await testRegistration.pushManager.getSubscription();
@@ -60,7 +73,6 @@ export default function PushTestClient() {
       setSendAttempted(false);
       setSentAt(null);
       setStatus("テスト購読を登録しました。通常の通知購読とは別枠です。登録したと連絡してください。");
-      void registration;
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "テスト購読を登録できませんでした。");
     } finally {
