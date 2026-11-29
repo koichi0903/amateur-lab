@@ -29,6 +29,18 @@ export const saleValueCampaigns: SaleValueCampaign[] = [
     description:
       "定価比の割引率だけではなく、発掘LABが記録した作品ごとの最安値と現在価格を比較し、お得度順に並べたセール特集です。",
   },
+  {
+    slug: "100yen-2026-second-wave",
+    name: "厳選！ビデオ100円セール 第2弾",
+    startsAt: "2026-11-29T15:00:00Z",
+    endsAt: "2026-12-01T14:59:59.999Z",
+    startsAtLabel: "2026年11月30日 00:00（日本時間）",
+    endsAtLabel: "2026年12月1日 23:59（日本時間）",
+    saleEndAtStored: "2026-12-01T14:59:00",
+    salePrice: 100,
+    description:
+      "定価比の割引率だけではなく、発掘LABが記録した作品ごとの最安値と現在価格を比較し、お得度順に並べたセール特集です。",
+  },
 ];
 
 export function getSaleValueCampaign(slug: string) {
