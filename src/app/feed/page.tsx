@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Header from "@/components/layout/Header";
+import Link from "next/link";
 import SwipeFeed from "./SwipeFeed";
 import { getLatestSalePriceBatchFinishedAt, getSaleSampleFeedPage } from "@/lib/saleSampleFeed";
 import { pageMetadata } from "@/lib/seo";
@@ -13,6 +13,10 @@ export const metadata: Metadata = pageMetadata({
   description: "セール中のサンプル動画を、発掘LABの記録上の最安値と割引率で並べてチェックできます。",
   canonical: "/feed",
 });
+
+export const viewport = {
+  themeColor: "#08090c",
+};
 
 function captureDateLabel(value: string | null) {
   if (!value) return "価格取得日：確認できません";
@@ -33,20 +37,15 @@ export default async function SaleSampleFeedPage() {
   ]);
 
   return (
-    <>
-      <Header />
-      <main className={styles.page}>
-        <section className={styles.intro}>
+    <main className={styles.page}>
+      <div className={styles.intro}>
+        <Link className={styles.homeLink} href="/" aria-label="発掘LABのトップへ戻る">‹ 発掘LAB</Link>
+        <div className={styles.introCopy}>
           <h1>最安値フィード</h1>
-          <p>セール中のサンプルを見ながら、記録上の価格もチェック。</p>
-          <div className={styles.meta}>
-            <span>{captureDateLabel(batchFinishedAt)}</span>
-            <span>{page.total.toLocaleString("ja-JP")}作品</span>
-            <span>最安値タイ・更新を先に表示</span>
-          </div>
-        </section>
-        <SwipeFeed initialPage={page} />
-      </main>
-    </>
+          <p>{captureDateLabel(batchFinishedAt)} ・ {page.total.toLocaleString("ja-JP")}作品 ・ 最安値タイ・更新を先に表示</p>
+        </div>
+      </div>
+      <SwipeFeed initialPage={page} />
+    </main>
   );
 }

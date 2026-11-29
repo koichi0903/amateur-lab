@@ -1,58 +1,100 @@
 .page {
-  background: #f8fafc;
-  color: #0f172a;
-  min-height: 100vh;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: #08090c;
+  color: #fff;
 }
 .intro {
-  max-width: 920px;
-  margin: 0 auto;
-  padding: 16px 16px 12px;
-}
-.intro h1 {
-  margin: 0;
-  font-size: clamp(1.35rem, 4vw, 1.8rem);
-  font-weight: 900;
-}
-.intro p {
-  margin: 5px 0 8px;
-  color: #475569;
-  font-size: 0.875rem;
-}
-.meta {
+  position: fixed;
+  z-index: 5;
+  top: env(safe-area-inset-top, 0px);
+  left: 0;
+  right: 0;
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  color: #475569;
-  font-size: 0.75rem;
+  align-items: center;
+  gap: 12px;
+  width: min(100vw, 760px);
+  margin: 0 auto;
+  padding: 10px 14px 12px;
+  background: linear-gradient(180deg, rgba(8, 9, 12, 0.92), rgba(8, 9, 12, 0.68) 76%, transparent);
+  pointer-events: none;
+}
+.homeLink {
+  flex: 0 0 auto;
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  padding: 0 11px;
+  border: 1px solid rgba(255, 255, 255, 0.48);
+  border-radius: 999px;
+  color: white;
+  font-size: 0.77rem;
+  font-weight: 900;
+  text-decoration: none;
+  pointer-events: auto;
+}
+.introCopy {
+  min-width: 0;
+}
+.introCopy h1 {
+  margin: 0;
+  color: #fff;
+  font-size: 0.93rem;
+  font-weight: 900;
+  line-height: 1.25;
+}
+.introCopy p {
+  overflow: hidden;
+  margin: 3px 0 0;
+  color: #e4e4e7;
+  font-size: 0.68rem;
   font-weight: 700;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .feedShell {
-  padding: 0 12px 28px;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
 }
 .feed {
-  height: min(78dvh, 860px);
-  min-height: 480px;
-  max-width: 980px;
-  margin: 0 auto;
+  width: 100%;
+  height: 100%;
+  max-height: 100dvh;
+  margin: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scroll-snap-type: y mandatory;
-  scrollbar-width: thin;
+  scrollbar-width: none;
   background: #08090c;
-  border-radius: 20px;
+}
+.feed::-webkit-scrollbar {
+  display: none;
 }
 .card {
   box-sizing: border-box;
+  width: 100%;
   min-height: 100%;
   height: 100%;
   display: grid;
-  grid-template-rows: minmax(220px, 58%) minmax(0, 42%);
+  grid-template-rows: minmax(0, 1fr) minmax(210px, 36dvh);
   scroll-snap-align: start;
   scroll-snap-stop: always;
   background: #08090c;
-  color: white;
+  color: #fff;
 }
 .videoFrame {
+  width: 100%;
   min-height: 0;
   display: flex;
   align-items: center;
@@ -99,7 +141,7 @@
 .info {
   min-height: 0;
   overflow-y: auto;
-  padding: 12px 16px 16px;
+  padding: 12px 16px max(14px, env(safe-area-inset-bottom));
   background: #111318;
 }
 .badges {
@@ -185,6 +227,7 @@
   color: #fce7f3;
   font-size: 0.78rem;
   font-weight: 900;
+  text-decoration: none;
 }
 .loader,
 .end,
@@ -209,25 +252,41 @@
   font-size: 0.8rem;
   font-weight: 900;
 }
-@media (max-width: 430px) {
-  .feedShell {
-    padding: 0 8px 20px;
-  }
+@media (min-width: 761px) {
   .feed {
-    height: 78dvh;
-    min-height: 460px;
-    border-radius: 14px;
+    width: min(100vw, 760px);
+    border-right: 1px solid #27272a;
+    border-left: 1px solid #27272a;
   }
-  .card {
-    grid-template-rows: minmax(200px, 56%) minmax(0, 44%);
-  }
-  .info {
-    padding: 10px 11px 12px;
+  .intro {
+    padding-top: 12px;
   }
 }
-@media (max-height: 700px) {
-  .feed {
-    min-height: 400px;
-    height: 72dvh;
+@media (max-width: 430px) {
+  .intro {
+    gap: 8px;
+    padding: 8px 10px 11px;
+  }
+  .homeLink {
+    min-height: 34px;
+    padding: 0 9px;
+    font-size: 0.7rem;
+  }
+  .introCopy h1 {
+    font-size: 0.85rem;
+  }
+  .introCopy p {
+    font-size: 0.62rem;
+  }
+  .card {
+    grid-template-rows: minmax(0, 1fr) minmax(205px, 36dvh);
+  }
+  .info {
+    padding: 10px 11px max(12px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 620px) {
+  .card {
+    grid-template-rows: minmax(0, 1fr) minmax(190px, 39dvh);
   }
 }

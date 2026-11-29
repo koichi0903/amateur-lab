@@ -13,7 +13,7 @@ const links = [
 
 export default function Footer() {
   const pathname = usePathname();
-  if (pathname?.startsWith("/admin")) return null;
+  if (pathname?.startsWith("/admin") || pathname === "/feed") return null;
 
   return (
     <footer className="border-t border-slate-800 bg-slate-950 text-slate-300">
