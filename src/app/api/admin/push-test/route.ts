@@ -23,7 +23,13 @@ function validSubscription(value: unknown): value is TestSubscription {
   if (typeof candidate.endpoint !== "string" || candidate.endpoint.length > 2048) return false;
   try {
     const endpoint = new URL(candidate.endpoint);
-    if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password) return false;
+    const supportedPushHost =
+      endpoint.hostname === "fcm.googleapis.com" ||
+      endpoint.hostname === "web.push.apple.com" ||
+      endpoint.hostname.endsWith(".push.apple.com") ||
+      endpoint.hostname.endsWith(".push.services.mozilla.com") ||
+      endpoint.hostname.endsWith(".notify.windows.com");
+    if (endpoint.protocol !== "https:" || endpoint.port && endpoint.port !== "443" || endpoint.username || endpoint.password || !supportedPushHost) return false;
   } catch {
     return false;
   }
