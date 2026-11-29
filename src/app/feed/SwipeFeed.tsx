@@ -34,7 +34,7 @@ function sampleDestination(affiliateUrl: string) {
 }
 
 export default function SwipeFeed({ initialPage }: { initialPage: FeedPage }) {
-  const feedRef = useRef<HTMLElement | null>(null);
+  const feedRef = useRef<HTMLDivElement | null>(null);
   const loaderRef = useRef<HTMLDivElement | null>(null);
   const videoRefs = useRef<Array<HTMLVideoElement | null>>([]);
   const activeIndex = useRef(-1);
