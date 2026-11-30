@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Volume2, VolumeX } from "lucide-react";
 import SaleCountdown from "@/components/home/SaleCountdown";
 import { workDetailHref } from "@/lib/affiliateTracking";
 import type { SaleSampleFeedPage, SaleSampleFeedWork } from "@/lib/saleSampleFeed";
@@ -44,6 +45,8 @@ export default function SwipeFeed({ initialPage }: { initialPage: FeedPage }) {
   const [hasMore, setHasMore] = useState(initialPage.hasMore);
   const [loadError, setLoadError] = useState(false);
   const [fallbackIds, setFallbackIds] = useState<Set<number>>(() => new Set());
+  const [audioMuted, setAudioMuted] = useState(true);
+  const audioMutedRef = useRef(true);
   const fallbackIdsRef = useRef(fallbackIds);
   fallbackIdsRef.current = fallbackIds;
 
@@ -78,6 +81,7 @@ export default function SwipeFeed({ initialPage }: { initialPage: FeedPage }) {
         if (!video) return;
         if (videoIndex === index) {
           video.preload = "auto";
+          video.muted = audioMutedRef.current;
           if (!fallbackIdsRef.current.has(works[index].id)) {
             void video.play().catch(() => {
               setFallbackIds((current) => new Set(current).add(works[index].id));
@@ -115,6 +119,7 @@ export default function SwipeFeed({ initialPage }: { initialPage: FeedPage }) {
       const index = activeIndex.current;
       const video = videoRefs.current[index];
       if (video && index >= 0 && !fallbackIdsRef.current.has(works[index].id)) {
+        video.muted = audioMutedRef.current;
         void video.play().catch(() => {
           setFallbackIds((current) => new Set(current).add(works[index].id));
         });
@@ -155,7 +160,7 @@ export default function SwipeFeed({ initialPage }: { initialPage: FeedPage }) {
                   ref={(element) => { videoRefs.current[index] = element; }}
                   src={work.sample_movie_url}
                   poster={work.image_url ?? undefined}
-                  muted
+                  muted={audioMuted}
                   playsInline
                   loop
                   preload={index < 2 ? "metadata" : "none"}
@@ -183,6 +188,30 @@ export default function SwipeFeed({ initialPage }: { initialPage: FeedPage }) {
                       : <span>サンプルリンクを確認できません</span>}
                   </div>
                 )}
+                <button
+                  className={styles.audioToggle}
+                  type="button"
+                  aria-label={audioMuted ? "音声をオンにする" : "音声をオフにする"}
+                  aria-pressed={!audioMuted}
+                  disabled={failed}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    const nextMuted = !audioMutedRef.current;
+                    audioMutedRef.current = nextMuted;
+                    setAudioMuted(nextMuted);
+                    const video = videoRefs.current[index];
+                    if (!video) return;
+                    video.muted = nextMuted;
+                    if (!nextMuted) {
+                      void video.play().catch(() => {
+                        setFallbackIds((current) => new Set(current).add(work.id));
+                      });
+                    }
+                  }}
+                >
+                  {audioMuted ? <VolumeX size={19} aria-hidden="true" /> : <Volume2 size={19} aria-hidden="true" />}
+                  <span>{audioMuted ? "音声OFF" : "音声ON"}</span>
+                </button>
               </div>
               <div className={styles.info}>
                 <div className={styles.badges}>
