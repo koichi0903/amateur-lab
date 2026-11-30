@@ -36,14 +36,14 @@ function hasRecordedLow(work: SaleSampleFeedWork) {
 
 const getEligibleSaleSampleWorks = unstable_cache(
   async (): Promise<SaleSampleFeedWork[]> => {
-    const rows: SaleSampleFeedWork[] = [];
     const nowUtc = new Date().toISOString().replace(/Z$/, "");
     const pageSize = 1000;
+    const columns = "id,title,actress,image_url,sample_movie_url,price,sale_price,list_price,discount_rate,lowest_price,is_lowest_price,sale_end_at,affiliate_url";
 
-    for (let from = 0; ; from += pageSize) {
-      const { data, error } = await supabase
+    const fetchPage = async (from: number, includeCount = false) => {
+      const { data, error, count } = await supabase
         .from("works")
-        .select("id,title,actress,image_url,sample_movie_url,price,sale_price,list_price,discount_rate,lowest_price,is_lowest_price,sale_end_at,affiliate_url")
+        .select(columns, includeCount ? { count: "exact" } : undefined)
         .eq("is_on_sale", true)
         .gt("sale_price", 0)
         .gt("discount_rate", 0)
@@ -56,9 +56,32 @@ const getEligibleSaleSampleWorks = unstable_cache(
         .range(from, from + pageSize - 1);
 
       if (error) throw new Error("Failed to load sale sample feed works.");
-      const page = (data ?? []) as unknown as SaleSampleFeedWork[];
-      rows.push(...page);
-      if (page.length < pageSize) break;
+      return {
+        items: (data ?? []) as unknown as SaleSampleFeedWork[],
+        count,
+      };
+    };
+
+    const firstPage = await fetchPage(0, true);
+    const rows = [...firstPage.items];
+
+    if (firstPage.count == null) {
+      for (let from = pageSize; ; from += pageSize) {
+        const page = await fetchPage(from);
+        rows.push(...page.items);
+        if (page.items.length < pageSize) break;
+      }
+    } else {
+      const remainingOffsets = Array.from(
+        { length: Math.ceil(Math.max(0, firstPage.count - pageSize) / pageSize) },
+        (_, index) => (index + 1) * pageSize,
+      );
+
+      for (let index = 0; index < remainingOffsets.length; index += 4) {
+        const batch = remainingOffsets.slice(index, index + 4);
+        const pages = await Promise.all(batch.map((from) => fetchPage(from)));
+        for (const page of pages) rows.push(...page.items);
+      }
     }
 
     return rows.sort((left, right) => {
