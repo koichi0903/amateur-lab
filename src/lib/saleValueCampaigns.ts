@@ -8,6 +8,7 @@ export type SaleValueCampaign = {
   /** The timestamp as stored in public.works.sale_end_at (UTC wall-clock). */
   saleEndAtStored: string;
   salePrice: number;
+  productIds?: string[];
   description: string;
 };
 
@@ -26,6 +27,23 @@ export const saleValueCampaigns: SaleValueCampaign[] = [
     endsAtLabel: "2026年11月29日 23:59（日本時間）",
     saleEndAtStored: "2026-11-29T14:59:00",
     salePrice: 100,
+    description:
+      "定価比の割引率だけではなく、発掘LABが記録した作品ごとの最安値と現在価格を比較し、お得度順に並べたセール特集です。",
+  },
+  {
+    slug: "100yen-2026-third-wave",
+    name: "厳選！ビデオ100円セール 第3弾",
+    startsAt: "2026-12-01T15:00:00Z",
+    endsAt: "2026-12-03T14:59:59.999Z",
+    startsAtLabel: "2026年12月2日 00:00（日本時間）",
+    endsAtLabel: "2026年12月3日 23:59（日本時間）",
+    saleEndAtStored: "2026-12-03T14:59:00",
+    salePrice: 100,
+    productIds: [
+      "urvrsp00492", "sqte00628", "ydns00001", "nsfs00401", "nghj00008",
+      "blor00264", "mbf00049", "lulu00345", "apak00287", "cogm00073",
+      "dvaj00658", "hoiz00096", "sora00491",
+    ],
     description:
       "定価比の割引率だけではなく、発掘LABが記録した作品ごとの最安値と現在価格を比較し、お得度順に並べたセール特集です。",
   },

@@ -42,13 +42,17 @@ async function fetchCampaignWorks(campaign: NonNullable<ReturnType<typeof getSal
   let offset = 0;
   let targetCount: number | null = null;
   while (targetCount == null || offset < targetCount) {
-    const { data, count, error } = await supabase
+    let query = supabase
       .from("works")
       .select(CAMPAIGN_COLUMNS, { count: "exact" })
       .eq("is_on_sale", true)
       .eq("sale_price", campaign.salePrice)
       .eq("sale_end_at", campaign.saleEndAtStored)
-      .gt("price", campaign.salePrice)
+      .gt("price", campaign.salePrice);
+    if (campaign.productIds?.length) {
+      query = query.in("product_id", campaign.productIds);
+    }
+    const { data, count, error } = await query
       .order("id", { ascending: true })
       .range(offset, offset + pageSize - 1);
     if (error) throw new Error("Failed to load sale campaign works.");
