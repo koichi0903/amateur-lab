@@ -13,9 +13,9 @@ import type { Work } from "@/types/work";
 export const revalidate = 900;
 
 const PAGE_SIZE = 24;
-const CAMPAIGN_COLUMNS = "id,product_id,title,image_url,actress,genre,maker,series,price,sale_price,list_price,discount_rate,score,review_average,review_count,sale_end_at,sample_movie_url,is_bottom_price,lowest_price,ranking,realtime_rank,affiliate_url,last_updated";
+const CAMPAIGN_COLUMNS = "id,product_id,title,image_url,actress,genre,maker,series,price,sale_price,list_price,discount_rate,score,review_average,review_count,sale_end_at,sample_movie_url,is_bottom_price,lowest_price,ranking,realtime_rank,affiliate_url,updated_at";
 
-type CampaignWork = Pick<Work, "id" | "product_id" | "title" | "image_url" | "actress" | "genre" | "maker" | "series" | "price" | "sale_price" | "list_price" | "discount_rate" | "score" | "review_average" | "review_count" | "sale_end_at" | "sample_movie_url" | "is_bottom_price" | "lowest_price" | "ranking" | "realtime_rank" | "affiliate_url"> & { last_updated: string | null };
+type CampaignWork = Pick<Work, "id" | "product_id" | "title" | "image_url" | "actress" | "genre" | "maker" | "series" | "price" | "sale_price" | "list_price" | "discount_rate" | "score" | "review_average" | "review_count" | "sale_end_at" | "sample_movie_url" | "is_bottom_price" | "lowest_price" | "ranking" | "realtime_rank" | "affiliate_url"> & { updated_at: string | null };
 
 function parsePage(value?: string) {
   const page = Number(value);
@@ -104,7 +104,7 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
     }
   }
   const insightById = new Map(insights.map((insight) => [insight.id, insight]));
-  const lastUpdated = allWorks.reduce<string | null>((latest, work) => work.last_updated && (!latest || work.last_updated > latest) ? work.last_updated : latest, null);
+  const lastUpdated = allWorks.reduce<string | null>((latest, work) => work.updated_at && (!latest || work.updated_at > latest) ? work.updated_at : latest, null);
   const priceDate = lastUpdated
     ? new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric" }).format(parseDatabaseDate(lastUpdated) ?? new Date(lastUpdated))
     : "取得日時不明";
