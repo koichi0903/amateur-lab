@@ -35,7 +35,7 @@ type WorkDetail = Work & {
   long_hit_rank: number | null;
 };
 
-const WORK_DETAIL_REVALIDATE_SECONDS = 60 * 60 * 24;
+const WORK_DETAIL_REVALIDATE_SECONDS = 15 * 60;
 const workDetailCacheTag = (workId: string | number) => `work-detail:${String(workId)}`;
 const workDetailProductCacheTag = (productId: string) => `work-detail-product:${productId}`;
 
@@ -59,7 +59,7 @@ const WORK_DETAIL_COLUMNS = [
   "sample_movie_url", "long_hit_rank", "url",
 ].join(",");
 
-export const revalidate = 86400;
+export const revalidate = 900;
 
 function isValidWorkId(id: string): boolean {
   return /^\d{1,10}$/.test(id);
@@ -93,7 +93,7 @@ const getWork = cache(
 
         return data as WorkDetail | null;
       },
-      ["work-detail-row-v3-duration-text-purchase-signals", id],
+      ["work-detail-row-v4-duration-text-purchase-signals", id],
       { revalidate: WORK_DETAIL_REVALIDATE_SECONDS, tags: [workDetailCacheTag(id)] },
     )(),
 );
@@ -165,7 +165,7 @@ const getWorkDetailData = cache(
       workPrices: workPrices.data ?? [],
     };
       },
-      ["work-detail-data-v5-seo-pilot-pinned-series", productId, defaultPriceSeries?.displayName ?? "", defaultPriceSeries?.period ?? "__null"],
+      ["work-detail-data-v6-seo-pilot-pinned-series", productId, defaultPriceSeries?.displayName ?? "", defaultPriceSeries?.period ?? "__null"],
       { revalidate: WORK_DETAIL_REVALIDATE_SECONDS, tags: [workDetailProductCacheTag(productId)] },
     )(),
 );
