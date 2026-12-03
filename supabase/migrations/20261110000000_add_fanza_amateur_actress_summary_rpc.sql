@@ -114,4 +114,3 @@ $$;
 
 revoke all on function public.get_fanza_amateur_actress_summary(text) from public, anon, authenticated;
 grant execute on function public.get_fanza_amateur_actress_summary(text) to service_role;
-
