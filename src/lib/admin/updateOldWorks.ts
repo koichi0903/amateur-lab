@@ -359,4 +359,3 @@ export async function updateOldWorks() {
     await closeBrowser(browser);
   }
 }
-

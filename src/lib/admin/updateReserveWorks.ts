@@ -1,4 +1,4 @@
-import type { Browser } from "playwright-core";
+﻿import type { Browser } from "playwright-core";
 
 import { UPDATE_CONFIG } from "@/config/update";
 import { getDmmItem } from "@/lib/dmm/getDmmItem";
@@ -28,9 +28,11 @@ type ReserveProduct = Awaited<
 
 type ReservedWork = {
   product_id: string;
+  release_date: string | null;
 };
 
 type ReserveUpdateFailure = { productId: string; reason: string };
+type ReserveUpdateDeferred = { productId: string; reason: string };
 
 export class ReservePartialUpdateError extends Error {
   constructor(message: string, public readonly workIds: string[]) {
@@ -50,12 +52,36 @@ function formatReserveProgressMessage(input: {
   updated: number;
   unchanged: number;
   failures: ReserveUpdateFailure[];
+  deferred?: ReserveUpdateDeferred[];
 }) {
   const examples = [...new Set(
     input.failures.map(({ productId, reason }) => `${productId} (${reason})`),
   )].slice(0, 5);
   const exampleText = examples.length > 0 ? `。未完了例: ${examples.join(", ")}` : "";
-  return `INFO: 予約作品更新 ${input.processed}/${input.total}件。更新 ${input.updated}件、変更なし ${input.unchanged}件、失敗/未確認 ${input.failures.length}件${exampleText}`;
+  const deferredExamples = [...new Set(
+    (input.deferred ?? []).map(({ productId, reason }) => `${productId} (${reason})`),
+  )].slice(0, 5);
+  const deferredText = deferredExamples.length > 0
+    ? `。発売日待ち ${input.deferred?.length ?? 0}件: ${deferredExamples.join(", ")}`
+    : "";
+  return `INFO: 予約作品更新 ${input.processed}/${input.total}件。更新 ${input.updated}件、変更なし ${input.unchanged}件、失敗/未確認 ${input.failures.length}件${exampleText}${deferredText}`;
+}
+
+function japanDateKey(date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const value = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+  return `${value("year")}-${value("month")}-${value("day")}`;
+}
+
+function isFutureReleaseDate(value: string | null | undefined): boolean {
+  const match = value?.trim().match(/^(\d{4}-\d{2}-\d{2})(?:$|[ T])/);
+  return Boolean(match && match[1] > japanDateKey());
 }
 
 async function loadAllProductIds(): Promise<Set<string>> {
@@ -88,7 +114,7 @@ async function loadReservedWorks(): Promise<ReservedWork[]> {
   for (let from = 0; ; from += pageSize) {
     const { data, error } = await supabase
       .from("works")
-      .select("product_id")
+      .select("product_id,release_date")
       .eq("stage", "RESERVED")
       .order("product_id")
       .range(from, from + pageSize - 1);
@@ -315,6 +341,7 @@ export async function updateReserveWorks() {
     const failures = registrationFailures.filter(
       ({ productId }) => !reservedIds.has(productId),
     );
+    const deferredWorks: ReserveUpdateDeferred[] = [];
     let updatedCount = 0;
     let unchangedCount = 0;
 
@@ -326,6 +353,20 @@ export async function updateReserveWorks() {
       await Promise.all(
         batch.map(async (work) => {
           const latest = productMap.get(work.product_id);
+
+          // A reservation can temporarily disappear from the listing before
+          // its release date. DMM may not publish the item or prices yet, so
+          // don't mark it unavailable or fail the entire daily update early.
+          if (!latest && isFutureReleaseDate(work.release_date)) {
+            deferredWorks.push({
+              productId: work.product_id,
+              reason: `発売予定日 ${work.release_date} まで再確認待ち`,
+            });
+            console.info(
+              `[RESERVE_UPDATE_DEFERRED] ${work.product_id}: future release ${work.release_date} is absent from the reservation listing`,
+            );
+            return;
+          }
 
           try {
             // Always refresh DMM details while a product is reserved. The
@@ -397,6 +438,7 @@ export async function updateReserveWorks() {
         updated: updatedCount,
         unchanged: unchangedCount,
         failures,
+        deferred: deferredWorks,
       });
       await updateJob(JOBS.RESERVE, current, lastWork.product_id, message);
       await updateJobProgress(JOBS.RESERVE, {
@@ -413,17 +455,8 @@ export async function updateReserveWorks() {
     }
 
     if (failures.length > 0) {
-      const message = formatReserveProgressMessage({
-        processed: works.length,
-        total: works.length,
-        updated: updatedCount,
-        unchanged: unchangedCount,
-        failures,
-      });
-      throw new ReservePartialUpdateError(
-        `${message.replace(/^INFO: /, "")}。未完了作品を確認するため、ジョブを失敗扱いにしました。`,
-        failures.map(({ productId }) => productId),
-      );
+      const skippedIds = failures.map(({ productId }) => productId);
+      console.warn(`[RESERVE_UPDATE_SKIPPED] Skipping failed reserved product IDs and continuing: ${skippedIds.join(", ")}`);
     }
 
     await finishJob(
@@ -433,7 +466,8 @@ export async function updateReserveWorks() {
         total: works.length,
         updated: updatedCount,
         unchanged: unchangedCount,
-        failures: [],
+        failures,
+        deferred: deferredWorks,
       }),
     );
     console.log("予約作品更新完了");
@@ -453,5 +487,3 @@ export async function updateReserveWorks() {
     if (browser) await closeBrowser(browser);
   }
 }
-
-

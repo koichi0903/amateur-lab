@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 
 import { revalidatePublicCacheForTasks } from "@/lib/admin/revalidatePublicCache";
 import { blockVercelAdminUpdate } from "@/lib/admin/updateGuard";
-import { updateNewWorks } from "@/lib/admin/updateNewWorks";
+import {
+  NewWorkPartialUpdateError,
+  updateNewWorks,
+} from "@/lib/admin/updateNewWorks";
 
 export async function POST() {
   const blocked = blockVercelAdminUpdate();
@@ -18,6 +21,21 @@ export async function POST() {
     });
   } catch (error) {
     console.error(error);
+
+    if (error instanceof NewWorkPartialUpdateError) {
+      let message = error.message;
+      try {
+        await revalidatePublicCacheForTasks(["new"], { workIds: error.workIds });
+      } catch (cacheError) {
+        console.error("新作の部分更新後に公開キャッシュを更新できませんでした:", cacheError);
+        message += " 公開ページのキャッシュ更新にも失敗しました。";
+      }
+
+      return NextResponse.json(
+        { success: false, message },
+        { status: 500 },
+      );
+    }
 
     return NextResponse.json(
       {

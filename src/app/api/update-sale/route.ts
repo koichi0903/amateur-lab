@@ -17,11 +17,18 @@ export async function POST() {
     await updateStatistics();
     await revalidatePublicCacheForTasks(["sale"], { workIds: result?.workIds });
 
+    const skippedCardCount = result?.cardIssues?.length ?? 0;
+    const warning = skippedCardCount > 0
+      ? `一覧の${skippedCardCount}カードは再確認後も読めず、次回更新で再取得します。`
+      : null;
+    if (warning) console.warn(`[SALE_LIST_WARNING] ${warning}`);
+
     console.log("===== セール更新完了 =====");
 
     return NextResponse.json({
       success: true,
-      message: "セール更新が完了しました",
+      message: warning ? `セール更新が完了しました。${warning}` : "セール更新が完了しました",
+      ...(warning ? { warning } : {}),
     });
   } catch (error) {
     console.error(error);

@@ -145,4 +145,3 @@ export async function updateWorkWithApiPrices(
   );
   return metadataChanged || priceDataChanged ? "updated" : "unchanged";
 }
-

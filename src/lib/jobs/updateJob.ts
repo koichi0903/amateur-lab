@@ -39,4 +39,3 @@ export async function updateJob(
     throw new JobStoppedError(jobName);
   }
 }
-

@@ -5,11 +5,13 @@ import { useEffect, useState } from "react";
 type Run = {
   run_id: string;
   status: "running" | "completed" | "failed" | "skipped" | "stale";
-  started_at: string;
+  started_at: string | null;
   finished_at: string | null;
   error_message: string | null;
   log_file: string | null;
   heartbeat_at?: string | null;
+  progress_message?: string | null;
+  progress_updated_at?: string | null;
 };
 
 type Schedule = {
@@ -34,6 +36,14 @@ const STATUS_LABELS: Record<Run["status"], string> = {
   stale: "停止済み（異常終了）",
 };
 
+const STATUS_COLORS: Record<Run["status"], string> = {
+  running: "text-amber-300",
+  completed: "text-emerald-400",
+  failed: "text-red-400",
+  skipped: "text-zinc-400",
+  stale: "text-orange-300",
+};
+
 function formatDate(value: string | null | undefined) {
   if (!value) return "記録なし";
   return new Intl.DateTimeFormat("ja-JP", {
@@ -43,6 +53,16 @@ function formatDate(value: string | null | undefined) {
     minute: "2-digit",
     hour12: false,
   }).format(new Date(value));
+}
+
+function formatElapsed(value: string | null | undefined) {
+  if (!value) return "不明";
+  const startedAt = Date.parse(value);
+  if (!Number.isFinite(startedAt)) return "不明";
+  const totalMinutes = Math.max(0, Math.floor((Date.now() - startedAt) / 60_000));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return hours > 0 ? `${hours}時間${minutes}分` : `${minutes}分`;
 }
 
 export default function ScheduleStatusPanel() {
@@ -95,16 +115,7 @@ export default function ScheduleStatusPanel() {
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {schedules.map((schedule) => {
             const status = schedule.latest?.status;
-            const statusColor =
-              status === "completed"
-                ? "text-emerald-400"
-                : status === "failed"
-                  ? "text-red-400"
-                : status === "running"
-                    ? "text-amber-300"
-                    : status === "stale"
-                      ? "text-orange-300"
-                      : "text-zinc-400";
+              const statusColor = status ? STATUS_COLORS[status] : "text-zinc-400";
 
             return (
               <article key={schedule.group} className="rounded-xl border border-zinc-800 bg-zinc-950 p-4">
@@ -124,6 +135,21 @@ export default function ScheduleStatusPanel() {
                     <dd className="text-zinc-200">{formatDate(schedule.latest?.started_at)}</dd>
                   </div>
                 </dl>
+                {schedule.latest?.status === "running" ? (
+                  <div className="mt-3 rounded-lg border border-cyan-900/70 bg-cyan-950/30 p-2 text-xs">
+                    <p className="text-cyan-300">
+                      現在の工程: {schedule.latest.progress_message ?? "工程情報を取得中"}
+                    </p>
+                    <p className="mt-1 text-zinc-400">
+                      経過 {formatElapsed(schedule.latest.started_at)} · 最終応答 {formatDate(schedule.latest.heartbeat_at)}
+                    </p>
+                  </div>
+                ) : null}
+                {schedule.latest?.status === "stale" && schedule.latest.progress_message ? (
+                  <p className="mt-3 rounded-lg bg-amber-500/10 p-2 text-xs text-amber-300">
+                    最後に確認した工程: {schedule.latest.progress_message}（最終応答 {formatDate(schedule.latest.heartbeat_at)}）
+                  </p>
+                ) : null}
                 {schedule.latest?.error_message ? (
                   <p className={`mt-3 line-clamp-3 rounded-lg p-2 text-xs ${
                     schedule.latest.status === "failed"

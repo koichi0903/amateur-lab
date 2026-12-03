@@ -113,13 +113,21 @@ export async function POST(request: NextRequest) {
       result && typeof result === "object" && "workIds" in result
         ? result.workIds
         : undefined;
+    const warning =
+      result && typeof result === "object" && "warning" in result &&
+        typeof result.warning === "string" && result.warning.trim()
+        ? result.warning.trim()
+        : undefined;
     await revalidatePublicCacheForTasks([REVALIDATE_TASK_BY_STEP[step]], { workIds });
 
     return NextResponse.json({
       success: true,
       step,
       completed: true,
-      message: `${update.label}が完了しました。`,
+      message: warning
+        ? `${update.label}が完了しました。${warning}`
+        : `${update.label}が完了しました。`,
+      ...(warning ? { warning } : {}),
     });
   } catch (error) {
     console.error(`update-all ${step} error:`, error);
