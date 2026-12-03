@@ -1,16 +1,85 @@
 import { createBrowser } from "@/lib/playwright/browserManager";
 import { openFanzaContentListPage } from "@/lib/playwright/fanzaAgeGate";
 import { loadFanzaListPageWithRetry } from "@/lib/playwright/fanzaListRetry";
+import type { Locator, Page } from "playwright-core";
+import {
+  parseFanzaPrices,
+  parseFanzaProductId,
+  parseFanzaTotalPages,
+  type ProductSummary,
+} from "./getProductIdsParsing";
 
-export interface ProductSummary {
-  productId: string;
-  url: string;
+export type { ProductSummary } from "./getProductIdsParsing";
 
-  // 通常価格
-  listPrice: number | null;
+type ProductCardIssue = { page: number; card: number; reason: string };
 
-  // セール価格（通常時は null）
-  salePrice: number | null;
+async function readProductFromCard(
+  card: Locator,
+): Promise<{ product: ProductSummary | null; issue?: string }> {
+  const link = card.locator('a[href*="/content/?id="]').first();
+  let href: string | null = null;
+
+  // 一覧にはリンクが遅れて描画されるカードがある。存在しないlocatorの
+  // getAttributeは既定で30秒待つため、短い確認を2回だけ行う。
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    if ((await link.count()) > 0) {
+      try {
+        href = await link.getAttribute("href", { timeout: 3_000 });
+      } catch (error) {
+        if (attempt === 2) {
+          return {
+            product: null,
+            issue: `リンク読取失敗: ${error instanceof Error ? error.message : String(error)}`,
+          };
+        }
+      }
+      if (href) break;
+    }
+
+    if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+
+  if (!href) return { product: null, issue: "作品リンクが2回の確認後も見つからない" };
+
+  const productId = parseFanzaProductId(href);
+  if (!productId) return { product: null, issue: "作品IDをリンクから解析できない" };
+
+  const priceLocator = card.locator('[data-e2eid="content-price"]');
+  const priceText =
+    (await priceLocator.count()) > 0
+      ? (await priceLocator.first().textContent()) ?? ""
+      : "";
+  const prices = parseFanzaPrices(priceText);
+
+  return { product: { productId, url: href, ...prices } };
+}
+
+async function collectProductCards(
+  page: Page,
+  currentPage: number,
+  products: Map<string, ProductSummary>,
+) {
+  const cards = page.locator('[data-e2eid="content-card"]');
+  const count = await cards.count();
+  console.log(`page ${currentPage}: cards=${count}`);
+
+  const issues: ProductCardIssue[] = [];
+  for (let index = 0; index < count; index++) {
+    try {
+      const result = await readProductFromCard(cards.nth(index));
+      if (result.product) products.set(result.product.productId, result.product);
+      else if (result.issue) {
+        issues.push({ page: currentPage, card: index + 1, reason: result.issue });
+      }
+    } catch (error) {
+      issues.push({
+        page: currentPage,
+        card: index + 1,
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+  return { cardCount: count, issues };
 }
 
 export async function getProductIds(
@@ -65,9 +134,7 @@ export async function getProductIds(
         .first()
         .textContent()) ?? "";
 
-    const totalPages = Number(
-      pageText.match(/全(\d+)ページ中/)?.[1] ?? 1
-    );
+    const totalPages = parseFanzaTotalPages(pageText);
 
     const products = new Map<
   string,
@@ -80,6 +147,8 @@ export async function getProductIds(
     : Math.min(totalPages, maxPages);
 
     const failedPages: number[] = [];
+    const cardIssues: ProductCardIssue[] = [];
+    let totalCards = 0;
 
     for (
   let currentPage = 1;
@@ -91,67 +160,24 @@ export async function getProductIds(
         await loadPage(`${baseUrl}&page=${currentPage}`, currentPage);
       }
 
-const cards = page.locator(
-  '[data-e2eid="content-card"]'
-);
+      const collected = await collectProductCards(page, currentPage, products);
+      totalCards += collected.cardCount;
+      cardIssues.push(...collected.issues);
+      if (collected.issues.length > 0) {
+        console.warn(
+          `[fanza-list] skipped ${collected.issues.length} unresolved card(s) on page=${currentPage}; sample=${collected.issues
+            .slice(0, 3)
+            .map((issue) => `card ${issue.card}: ${issue.reason}`)
+            .join(" | ")}`,
+        );
+      }
+    }
 
-const count = await cards.count();
-
-console.log(
-  `page ${currentPage}: cards=${count}`
-);
-
-      for (let i = 0; i < count; i++) {
-  const card = cards.nth(i);
-
-
-  const link = card.locator(
-  'a[href*="/content/?id="]'
-).first();
-
-const href =
-  await link.getAttribute("href");
-
-  if (!href) continue;
-
-  const productId =
-  href.match(/id=([^&]+)/)?.[1];
-
-if (!productId) continue;
-
-const priceLocator = card.locator(
-  '[data-e2eid="content-price"]'
-);
-
-const priceText =
-  (await priceLocator.count()) > 0
-    ? (await priceLocator.first().textContent()) ?? ""
-    : "";
-
-const numbers =
-  priceText.match(/\d[\d,]*/g)?.map((v) =>
-    Number(v.replace(/,/g, ""))
-  ) ?? [];
-
-let listPrice: number | null = null;
-let salePrice: number | null = null;
-
-if (numbers.length === 1) {
-  // 通常販売
-  listPrice = numbers[0];
-} else if (numbers.length >= 2) {
-  // セール中
-  listPrice = numbers[0];
-  salePrice = numbers[1];
-}
-
-products.set(productId, {
-  productId,
-  url: href,
-  listPrice,
-  salePrice,
-});
-}
+    const allowedSkippedCards = Math.max(3, Math.floor(totalCards * 0.001));
+    if (cardIssues.length > allowedSkippedCards) {
+      throw new Error(
+        `FANZA list extraction was incomplete: ${cardIssues.length}/${totalCards} cards could not be read (limit ${allowedSkippedCards}; pages ${[...new Set(cardIssues.map((issue) => issue.page)).values()].join(",")}).`,
+      );
     }
 
     console.log(
@@ -167,6 +193,7 @@ products.set(productId, {
   totalPages,
   requestedPages: pageLimit,
   failedPages,
+      cardIssues,
   products: [...products.values()],
 };
   } finally {

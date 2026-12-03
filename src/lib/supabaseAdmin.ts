@@ -1,7 +1,15 @@
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-const SUPABASE_FETCH_ATTEMPTS = 3;
+const SUPABASE_FETCH_ATTEMPTS = 6;
+const RETRYABLE_CONNECT_CODES = new Set([
+  "UND_ERR_CONNECT_TIMEOUT",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "EAI_NONAME",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+]);
 
 function getErrorCode(error: unknown): string | undefined {
   let current = error;
@@ -10,7 +18,9 @@ function getErrorCode(error: unknown): string | undefined {
     if (typeof current !== "object" || current === null) return undefined;
 
     const candidate = current as { code?: unknown; cause?: unknown };
-    if (typeof candidate.code === "string") return candidate.code;
+    if (typeof candidate.code === "string" && candidate.code.trim()) {
+      return candidate.code.trim().toUpperCase();
+    }
     current = candidate.cause;
   }
 
@@ -25,14 +35,15 @@ const fetchWithConnectRetry: typeof fetch = async (input, init) => {
     } catch (error) {
       const errorCode = getErrorCode(error);
       const shouldRetry =
-        errorCode === "UND_ERR_CONNECT_TIMEOUT" &&
+        errorCode !== undefined &&
+        RETRYABLE_CONNECT_CODES.has(errorCode) &&
         attempt < SUPABASE_FETCH_ATTEMPTS;
 
       if (!shouldRetry) throw error;
 
-      const delayMs = attempt * 1_000;
+      const delayMs = 1_000 * 2 ** (attempt - 1);
       console.warn(
-        `[supabase] connection timed out; retrying in ${delayMs}ms (${attempt}/${SUPABASE_FETCH_ATTEMPTS})`,
+        `[supabase] transient connection error ${errorCode}; retrying in ${delayMs}ms (${attempt}/${SUPABASE_FETCH_ATTEMPTS - 1})`,
       );
       await new Promise((resolve) => setTimeout(resolve, delayMs));
     }

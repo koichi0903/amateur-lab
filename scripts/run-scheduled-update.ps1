@@ -1,7 +1,9 @@
 param(
     [Parameter(Mandatory = $true)]
     [ValidateSet("daily-0030", "daily-1030", "tue-fri-1800", "sunday-1800")]
-    [string]$Group
+    [string]$Group,
+    [ValidateSet("amateur-api-catalog")]
+    [string]$Task
 )
 
 $ErrorActionPreference = "Stop"
@@ -15,9 +17,22 @@ $OutputEncoding = $utf8
 Remove-Item Env:NO_COLOR -ErrorAction SilentlyContinue
 $env:FORCE_COLOR = "0"
 $projectDir = Split-Path -Parent $PSScriptRoot
+# Pin project-scoped state, caches, and temporary files to the migrated F: profile.
+$runtimeNode = 'F:\HakkutsuLAB\runtime\nodejs'
+$localAppData = 'F:\HakkutsuLAB\workspace\Users\DELL\AppData\Local'
+$taskTemp = 'F:\HakkutsuLAB\migration\tmp'
+New-Item -ItemType Directory -Path $taskTemp -Force | Out-Null
+$env:Path = "$runtimeNode;$env:Path"
+$env:LOCALAPPDATA = $localAppData
+$env:npm_config_cache = Join-Path $localAppData 'npm-cache'
+$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $localAppData 'ms-playwright'
+$env:BIJYO_VIDEO_DESKTOP_DIR = 'F:\HakkutsuLAB\workspace\Users\DELL\OneDrive\Desktop'
+$env:TEMP = $taskTemp
+$env:TMP = $taskTemp
 $logDir = 'F:\HakkutsuLAB\workspace\Users\DELL\AppData\Local\HakkutsuLAB\scheduled-update-logs'
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
-$logPath = Join-Path $logDir "$timestamp-$Group.log"
+$taskSuffix = if ($Task) { "-task-$Task" } else { "" }
+$logPath = Join-Path $logDir "$timestamp-$Group$taskSuffix.log"
 $logFile = Split-Path -Leaf $logPath
 $runId = [guid]::NewGuid().ToString()
 $mutex = [System.Threading.Mutex]::new($false, "HakkutsuLAB-LocalUpdate")
@@ -66,13 +81,19 @@ try {
         exit 0
     }
 
-    "[$(Get-Date -Format o)] Starting scheduled update: $Group" |
+    $updateTarget = if ($Task) { $Task } else { $Group }
+    $taskDescription = if ($Task) { "$Group (task only: $Task)" } else { $Group }
+    "[$(Get-Date -Format o)] Starting scheduled update: $taskDescription" |
         Tee-Object -FilePath $logPath
+    # Leave PLAYWRIGHT_EXECUTABLE_PATH unset so browserManager resolves the
+    # Playwright-managed Chromium from the F: PLAYWRIGHT_BROWSERS_PATH above.
     Invoke-ScheduleMonitor -Status "running"
 
     $node = (Get-Command node.exe -ErrorAction Stop).Source
     $env:SCHEDULE_RUN_ID = $runId
     $env:SCHEDULE_PARENT_PID = $PID
+    $env:SCHEDULE_GROUP = $Group
+    $env:SCHEDULE_PROGRESS_FILE = Join-Path $logDir "$Group.progress.json"
     # Windows PowerShell converts a native process's stderr lines into
     # ErrorRecord objects. With ErrorActionPreference=Stop, a warning written
     # to stderr used to terminate the task before the updater started. Capture
@@ -81,7 +102,7 @@ try {
     $ErrorActionPreference = "Continue"
     try {
         $updateOutput = @(
-            & $node "scripts\local-admin-update.mjs" $Group 2>&1 |
+            & $node "scripts\local-admin-update.mjs" $updateTarget 2>&1 |
                 ForEach-Object {
                     if ($_ -is [System.Management.Automation.ErrorRecord] -and $_.Exception.Message) {
                         $_.Exception.Message
@@ -102,13 +123,18 @@ try {
         $failureDetail = $updateOutput |
             Where-Object { $_ -match '\[工程失敗\]' } |
             Select-Object -Last 1
+        if (-not $failureDetail) {
+            $failureDetail = $updateOutput |
+                Where-Object { $_ -match 'ECONNREFUSED' -or $_ -match 'readiness:timeout' } |
+                Select-Object -Last 1
+        }
         if ($failureDetail) {
             throw $failureDetail
         }
         throw "Scheduled update failed with exit code $nodeExitCode."
     }
 
-    "[$(Get-Date -Format o)] Completed scheduled update: $Group" |
+    "[$(Get-Date -Format o)] Completed scheduled update: $taskDescription" |
         Tee-Object -FilePath $logPath -Append
     $warningDetail = $updateOutput |
         Where-Object { $_ -match '^\[警告\]' } |
@@ -132,6 +158,8 @@ catch {
 finally {
     Remove-Item Env:SCHEDULE_RUN_ID -ErrorAction SilentlyContinue
     Remove-Item Env:SCHEDULE_PARENT_PID -ErrorAction SilentlyContinue
+    Remove-Item Env:SCHEDULE_GROUP -ErrorAction SilentlyContinue
+    Remove-Item Env:SCHEDULE_PROGRESS_FILE -ErrorAction SilentlyContinue
     if ($hasLock) {
         $mutex.ReleaseMutex()
     }

@@ -25,6 +25,57 @@ const allowedGroups = new Set([
   "sunday-1800",
 ]);
 const allowedStatuses = new Set(["running", "completed", "failed", "skipped", "heartbeat"]);
+const scheduleStatusFetchAttempts = 7;
+const retryableConnectionCodes = new Set([
+  "UND_ERR_CONNECT_TIMEOUT",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "EAI_NONAME",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+]);
+
+function getErrorCode(error) {
+  let current = error;
+
+  for (let depth = 0; depth < 4; depth += 1) {
+    if (typeof current !== "object" || current === null) return undefined;
+
+    const candidate = current;
+    if (typeof candidate.code === "string" && candidate.code.trim()) {
+      return candidate.code.trim().toUpperCase();
+    }
+    current = candidate.cause;
+  }
+
+  return undefined;
+}
+
+const fetchWithConnectionRetry = async (input, init) => {
+  for (let attempt = 1; attempt <= scheduleStatusFetchAttempts; attempt += 1) {
+    try {
+      const requestInput = input instanceof Request ? input.clone() : input;
+      return await fetch(requestInput, init);
+    } catch (error) {
+      const errorCode = getErrorCode(error);
+      if (
+        attempt === scheduleStatusFetchAttempts ||
+        !errorCode ||
+        !retryableConnectionCodes.has(errorCode)
+      ) {
+        throw error;
+      }
+
+      const delayMs = 1_000 * 2 ** (attempt - 1);
+      console.warn(
+        `[schedule-monitor] transient connection error ${errorCode}; retrying in ${delayMs}ms (${attempt}/${scheduleStatusFetchAttempts - 1})`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+
+  throw new Error("Schedule status request exhausted all connection attempts");
+};
 
 if (!runId || !allowedGroups.has(scheduleGroup) || !allowedStatuses.has(status)) {
   console.error("[schedule-monitor] invalid arguments");
@@ -41,6 +92,7 @@ if (!supabaseUrl || !serviceRoleKey) {
 
 const supabase = createClient(supabaseUrl, serviceRoleKey, {
   auth: { persistSession: false, autoRefreshToken: false },
+  global: { fetch: fetchWithConnectionRetry },
 });
 const now = new Date().toISOString();
 const payload = {
