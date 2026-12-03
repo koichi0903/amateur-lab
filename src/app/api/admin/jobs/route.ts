@@ -6,7 +6,7 @@ export async function GET() {
   const { data: jobs, error } = await supabaseAdmin
     .from("jobs")
     .select(
-      "job_name,status,processed_count,total_count,last_product_id,error_message,started_at,finished_at",
+      "job_name,status,processed_count,total_count,last_product_id,error_message,started_at,finished_at,updated_at",
     )
     .order("job_name");
 

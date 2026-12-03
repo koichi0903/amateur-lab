@@ -5,7 +5,7 @@ import { BIJYO_MANUAL_PAGE_SIZE, BIJYO_RESERVED_PAGE_SIZE, offsetPageBounds } fr
 import type { BijyoJob } from "@/lib/bijyoReservedAutoPost";
 
 const BIJYO_ACCOUNT = "bijyo1010";
-const HISTORY_PAGE_SIZE = 20;
+export const HISTORY_PAGE_SIZE = 20;
 const RESERVED_REGISTRATION_WINDOW_MS = 168 * 60 * 60 * 1000;
 const JOB_SELECT = "id,work_id,kind,slot_date,slot_index,scheduled_at,status,trim_start_seconds,trim_status,trim_reason,trim_failure_reason,main_text,reply_text,x_post_id,posted_at,failure_reason,skip_reason";
 
