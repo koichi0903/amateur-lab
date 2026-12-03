@@ -1,12 +1,12 @@
-import { getBijyoRecentReleasedWorks } from "@/lib/bijyoReservedAutoPost";
+import { getBijyoSalePopularWorks } from "@/lib/bijyoReservedAutoPost";
 import { getBijyoHistoryPage, getBijyoReservedQueueWorks } from "@/lib/bijyoReadPages";
 import { BijyoHistory } from "./BijyoHistory";
 import { ReservedBijyoWorks } from "./ReservedBijyoWorks";
-import { UpcomingBijyoReleases } from "./UpcomingBijyoReleases";
+import { SalePopularBijyoWorks } from "./SalePopularBijyoWorks";
 
-export async function BijyoUpcomingSection() {
-  const result = await getBijyoRecentReleasedWorks();
-  return <><UpcomingBijyoReleases works={result.recentReleased} />{result.error && <p role="alert" className="mt-3 rounded border border-rose-800 bg-rose-950/30 p-3 text-sm text-rose-200">発売予定を取得できませんでした: {result.error}</p>}</>;
+export async function BijyoSalePopularSection() {
+  const result = await getBijyoSalePopularWorks();
+  return <><SalePopularBijyoWorks works={result.salePopularWorks} />{result.error && <p role="alert" className="mt-3 rounded border border-rose-800 bg-rose-950/30 p-3 text-sm text-rose-200">セール作品を取得できませんでした: {result.error}</p>}</>;
 }
 
 export async function BijyoReservedSection() {
