@@ -21,6 +21,7 @@ type Job = {
   error_message?: string | null;
   started_at: string | null;
   finished_at: string | null;
+  updated_at?: string | null;
 };
 
 type UpdateResponse = {
@@ -701,24 +702,22 @@ const idleJobCount = displayedJobs.filter(
 })
     .map((job) => (
       <JobCard
-  key={job.job_name}
-  title={
-  JOB_REGISTRY[
-    job.job_name as keyof typeof JOB_REGISTRY
-  ]?.title ?? job.job_name
-}
-  status={job.status}
-  processed={job.processed_count}
-  total={job.total_count}
-  lastProductId={job.last_product_id}
-  lastProductTitle={job.last_product_title}
-  progressPhase={job.progress_phase}
-  phaseProcessed={job.phase_processed}
-  phaseTotal={job.phase_total}
-  errorMessage={job.error_message}
-  startedAt={job.started_at}
-  finishedAt={job.finished_at}
-/>
+        key={job.job_name}
+        jobName={job.job_name}
+        title={JOB_REGISTRY[job.job_name as keyof typeof JOB_REGISTRY]?.title ?? job.job_name}
+        status={job.status}
+        processed={job.processed_count}
+        total={job.total_count}
+        lastProductId={job.last_product_id}
+        lastProductTitle={job.last_product_title}
+        progressPhase={job.progress_phase}
+        phaseProcessed={job.phase_processed}
+        phaseTotal={job.phase_total}
+        errorMessage={job.error_message}
+        startedAt={job.started_at}
+        finishedAt={job.finished_at}
+        updatedAt={job.updated_at ?? null}
+      />
     ))}
 </div>
         )}
