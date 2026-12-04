@@ -9,10 +9,13 @@ import { pageMetadata } from "@/lib/seo";
 import { parseDatabaseDate } from "@/lib/dateTime";
 import { supabase } from "@/lib/supabase";
 import type { Work } from "@/types/work";
+import { formatCompactSaleValuePeriod, getSaleValueTiming } from "@/lib/saleValueTiming";
+import CampaignStatus from "./CampaignStatus";
 
 export const revalidate = 900;
 
 const PAGE_SIZE = 24;
+const RANKING_EXPLANATION = "作品ページに使う通常販売価格系列の記録最安値と現在価格を比較し、最安値を更新した作品・最安値タイを最上位に置き、その後は最安値からの乖離率が小さい順です。通常価格に対する割引率と90日間の価格推移もカードに表示します。価格は取得時点の記録です。";
 const CAMPAIGN_COLUMNS = "id,product_id,title,image_url,actress,genre,maker,series,price,sale_price,list_price,discount_rate,score,review_average,review_count,sale_end_at,sample_movie_url,is_bottom_price,lowest_price,ranking,realtime_rank,affiliate_url,updated_at";
 
 type CampaignWork = Pick<Work, "id" | "product_id" | "title" | "image_url" | "actress" | "genre" | "maker" | "series" | "price" | "sale_price" | "list_price" | "discount_rate" | "score" | "review_average" | "review_count" | "sale_end_at" | "sample_movie_url" | "is_bottom_price" | "lowest_price" | "ranking" | "realtime_rank" | "affiliate_url"> & { updated_at: string | null };
@@ -36,7 +39,7 @@ function rankValue(work: CampaignWork, now: number) {
   return { currentPrice, recordedLow: hasLow ? recordedLow : null, gapRate };
 }
 
-async function fetchCampaignWorks(campaign: NonNullable<ReturnType<typeof getSaleValueCampaign>>) {
+async function fetchCampaignWorks(campaign: NonNullable<ReturnType<typeof getSaleValueCampaign>>, ended: boolean) {
   const rows: CampaignWork[] = [];
   const pageSize = 500;
   let offset = 0;
@@ -44,11 +47,14 @@ async function fetchCampaignWorks(campaign: NonNullable<ReturnType<typeof getSal
   while (targetCount == null || offset < targetCount) {
     let query = supabase
       .from("works")
-      .select(CAMPAIGN_COLUMNS, { count: "exact" })
-      .eq("is_on_sale", true)
-      .eq("sale_price", campaign.salePrice)
-      .eq("sale_end_at", campaign.saleEndAtStored)
-      .gt("price", campaign.salePrice);
+      .select(CAMPAIGN_COLUMNS, { count: "exact" });
+    // Archived campaigns with known membership must survive the normal price refresh.
+    if (!(ended && campaign.productIds?.length)) {
+      query = query.eq("is_on_sale", true)
+        .eq("sale_price", campaign.salePrice)
+        .eq("sale_end_at", campaign.saleEndAtStored)
+        .gt("price", campaign.salePrice);
+    }
     if (campaign.productIds?.length) {
       query = query.in("product_id", campaign.productIds);
     }
@@ -81,8 +87,9 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
   const campaign = getSaleValueCampaign(slug);
   if (!campaign) notFound();
   const page = parsePage(query.page);
-  const allWorks = await fetchCampaignWorks(campaign);
   const now = Date.now();
+  const { status } = getSaleValueTiming(campaign.startsAt, campaign.endsAt, now);
+  const allWorks = await fetchCampaignWorks(campaign, status === "ended");
   const rankedWorks = allWorks
     .map((work) => ({ work, value: rankValue(work, now) }))
     .sort((a, b) =>
@@ -115,22 +122,37 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
       <Header />
       <main className="min-h-screen bg-[#f8fafc] text-slate-950">
         <section className="border-b border-slate-200 bg-white">
-          <div className="mx-auto max-w-[1500px] px-4 py-9 sm:px-6 sm:py-12 lg:px-8">
+          <div className="mx-auto max-w-[1500px] px-4 py-2 sm:px-6 sm:py-12 lg:px-8">
             <Link href="/sale" className="text-xs font-bold text-slate-500 hover:text-pink-600">開催中のFANZAセールを見る</Link>
-            <p className="mt-5 text-xs font-black tracking-widest text-pink-600">RECORDED LOW PRICE CHECK</p>
-            <h1 className="mt-2 text-3xl font-black sm:text-5xl">{campaign.name}</h1>
-            <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">定価からの割引率だけではなく、発掘LABの記録上の最安値と比べて、現在どれだけ近い価格かを確認できます。</p>
-            <dl className="mt-6 grid gap-3 text-sm sm:grid-cols-3">
+            <p className="mt-5 hidden text-xs font-black tracking-widest text-pink-600 sm:block">RECORDED LOW PRICE CHECK</p>
+            <h1 className="mt-1.5 text-2xl font-black sm:mt-2 sm:text-5xl">{campaign.name}</h1>
+            <CampaignStatus key={campaign.slug} startsAt={campaign.startsAt} endsAt={campaign.endsAt} initialNow={now} />
+            <p className="mt-3 hidden max-w-3xl text-sm leading-7 text-slate-600 sm:block">定価からの割引率だけではなく、発掘LABの記録上の最安値と比べて、現在どれだけ近い価格かを確認できます。</p>
+            <dl className="mt-2 grid grid-cols-[1.2fr_.8fr_1fr] divide-x divide-slate-200 rounded-lg border border-slate-200 bg-slate-50 text-[11px] leading-tight sm:hidden">
+              <div className="min-w-0 px-2 py-2">
+                <dt className="font-bold text-slate-500">セール期間</dt>
+                <dd className="mt-1 font-black" title={`${campaign.startsAtLabel}〜${campaign.endsAtLabel}`}>{formatCompactSaleValuePeriod(campaign.startsAt, campaign.endsAt)}</dd>
+              </div>
+              <div className="min-w-0 px-2 py-2">
+                <dt className="font-bold text-slate-500">対象件数</dt>
+                <dd className="mt-1 font-black">{rankedWorks.length.toLocaleString("ja-JP")}作品</dd>
+              </div>
+              <div className="min-w-0 px-2 py-2">
+                <dt className="font-bold text-slate-500">価格取得日</dt>
+                <dd className="mt-1 font-black">{priceDate}</dd>
+              </div>
+            </dl>
+            <dl className="mt-6 hidden gap-3 text-sm sm:grid sm:grid-cols-3">
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><dt className="text-xs font-bold text-slate-500">セール期間</dt><dd className="mt-1 font-black">{campaign.startsAtLabel}〜{campaign.endsAtLabel}</dd></div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><dt className="text-xs font-bold text-slate-500">対象件数</dt><dd className="mt-1 font-black">{rankedWorks.length.toLocaleString("ja-JP")}作品</dd></div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><dt className="text-xs font-bold text-slate-500">価格取得日</dt><dd className="mt-1 font-black">{priceDate}</dd></div>
             </dl>
           </div>
         </section>
-        <section className="mx-auto max-w-[1500px] px-4 py-7 sm:px-6 lg:px-8">
-          <div className="mb-5 rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm leading-6 text-emerald-950">
+        <section className="mx-auto max-w-[1500px] px-4 py-1.5 sm:px-6 sm:py-7 lg:px-8">
+          <div className="mb-5 hidden rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm leading-6 text-emerald-950 sm:block">
             <p className="font-black">並び順の根拠</p>
-            <p className="mt-1">作品ページに使う通常販売価格系列の記録最安値と現在価格を比較し、最安値を更新した作品・最安値タイを最上位に置き、その後は最安値からの乖離率が小さい順です。通常価格に対する割引率と90日間の価格推移もカードに表示します。価格は取得時点の記録です。</p>
+            <p className="mt-1">{RANKING_EXPLANATION}</p>
           </div>
           {pageWorks.length ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -141,6 +163,10 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
           ) : (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center"><p className="font-black">対象作品の価格データを確認できませんでした</p><p className="mt-2 text-sm text-slate-500">セールの登録条件と価格更新状況を確認してください。</p></div>
           )}
+          <details className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-sm leading-6 text-emerald-950 sm:hidden">
+            <summary className="cursor-pointer font-black">並び順の根拠</summary>
+            <p className="mt-2">{RANKING_EXPLANATION}</p>
+          </details>
           {pageCount > 1 && <nav aria-label="セールのお得度順ページ送り" className="mt-8 flex items-center justify-center gap-4 text-sm font-bold">
             {safePage > 1 ? <Link href={pageHref(safePage - 1)} className="rounded-full border border-slate-200 bg-white px-4 py-2">前へ</Link> : <span />}
             <span>{safePage} / {pageCount}</span>
