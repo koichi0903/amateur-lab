@@ -36,7 +36,7 @@ export default function Hero({
             </div>
           )}
           <p className="mt-2 text-sm leading-6 text-slate-600">{isAmateur ? "素人作品だけを、レビュー・キャンペーン・新着の棚から探せます。" : "現在価格、過去最安値、レビュー、セール終了時期を見ながら、今チェックしたい作品を探せます。"}</p>
-          {!isAmateur && mobileSummary}
+          {mobileSummary}
           <div className="mt-4">
             <WorkCategorySwitch active={activeCatalog} />
           </div>
@@ -46,16 +46,14 @@ export default function Hero({
             </Link>
           )}
         </div>
-        {!isAmateur && (
-          <details className="rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 sm:hidden">
-            <summary className="min-h-11 cursor-pointer py-3 font-black">
-              <span aria-hidden="true" className="mr-1.5">💡</span>使い方ガイド
-            </summary>
-            <div className="pb-4">{guideContent}</div>
-          </details>
-        )}
+        <details className="rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 sm:hidden">
+          <summary className="min-h-11 cursor-pointer py-3 font-black">
+            <span aria-hidden="true" className="mr-1.5">💡</span>使い方ガイド
+          </summary>
+          <div className="pb-4">{guideContent}</div>
+        </details>
         {isOpen && (
-          <div className={`rounded-2xl border border-slate-200 bg-white px-5 py-5 shadow-sm sm:px-7 ${isAmateur ? "" : "hidden sm:block"}`}>
+          <div className="hidden rounded-2xl border border-slate-200 bg-white px-5 py-5 shadow-sm sm:block sm:px-7">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-2 text-sm font-black text-slate-900"><span className="text-amber-500">💡</span>使い方ガイド</div>
               <button type="button" aria-label="使い方ガイドを閉じる" onClick={() => setIsOpen(false)} className="text-xl leading-none text-slate-400 transition hover:text-slate-700">×</button>

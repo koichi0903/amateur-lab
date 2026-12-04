@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Header from "@/components/layout/Header";
 import Hero from "@/components/home/hero/Hero";
+import HomeSaleSummary from "@/components/home/hero/HomeSaleSummary";
+import { Suspense } from "react";
 import AmateurHomeSections from "@/components/catalog/AmateurHomeSections";
 import { getFanzaAmateurHomeSections } from "@/lib/dmm/fanzaAmateurCatalog";
 import { pageMetadata } from "@/lib/seo";
@@ -29,7 +31,14 @@ export default async function AmateurPage() {
     <>
       <Header />
       <main className="min-h-screen bg-[#f8fafc] text-slate-950">
-        <Hero activeCatalog="amateur" />
+        <Hero
+          activeCatalog="amateur"
+          mobileSummary={
+            <Suspense fallback={null}>
+              <HomeSaleSummary catalog="amateur" campaign={null} />
+            </Suspense>
+          }
+        />
 
         {errorMessage ? (
           <section className="mx-auto max-w-[1500px] px-4 py-10 sm:px-6 lg:px-8">
