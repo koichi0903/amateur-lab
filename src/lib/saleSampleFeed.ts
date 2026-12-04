@@ -3,6 +3,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { supabase } from "@/lib/supabase";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { hasRecordedLow, summarizeSaleSampleFeedWorks } from "@/lib/saleSampleFeedSummary";
 
 export const SALE_SAMPLE_FEED_PAGE_SIZE = 50;
 
@@ -28,11 +29,6 @@ export type SaleSampleFeedPage = {
   nextOffset: number;
   hasMore: boolean;
 };
-
-function hasRecordedLow(work: SaleSampleFeedWork) {
-  return work.is_lowest_price === true ||
-    (work.lowest_price != null && work.lowest_price > 0 && work.sale_price <= work.lowest_price);
-}
 
 const SALE_SAMPLE_FEED_QUERY_PAGE_SIZE = 750;
 
@@ -113,6 +109,10 @@ export async function getSaleSampleFeedPage(offset: number): Promise<SaleSampleF
     nextOffset: Math.min(offset + SALE_SAMPLE_FEED_PAGE_SIZE, works.length),
     hasMore: offset + SALE_SAMPLE_FEED_PAGE_SIZE < works.length,
   };
+}
+
+export async function getSaleSampleFeedSummary() {
+  return summarizeSaleSampleFeedWorks(await getEligibleSaleSampleWorks());
 }
 
 export async function getLatestSalePriceBatchFinishedAt(): Promise<string | null> {
