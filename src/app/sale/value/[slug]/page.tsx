@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import FanzaStyleWorkCard from "@/components/catalog/FanzaStyleWorkCard";
 import Header from "@/components/layout/Header";
-import { buildInsightsForWorks, type HomePriceInsightWork } from "@/lib/getHomePriceInsights";
+import { getSaleValueComparisons } from "@/lib/getSaleValueComparisons";
+import { compareSaleValue, compareSaleValueRank, type SaleValueComparison } from "@/lib/saleValuePriceSeries";
 import { getSaleValueCampaign, saleValueCampaigns } from "@/lib/saleValueCampaigns";
 import { pageMetadata } from "@/lib/seo";
 import { parseDatabaseDate } from "@/lib/dateTime";
@@ -15,28 +16,14 @@ import CampaignStatus from "./CampaignStatus";
 export const revalidate = 900;
 
 const PAGE_SIZE = 24;
-const RANKING_EXPLANATION = "作品ページに使う通常販売価格系列の記録最安値と現在価格を比較し、最安値を更新した作品・最安値タイを最上位に置き、その後は最安値からの乖離率が小さい順です。通常価格に対する割引率と90日間の価格推移もカードに表示します。価格は取得時点の記録です。";
-const CAMPAIGN_COLUMNS = "id,product_id,title,image_url,actress,genre,maker,series,price,sale_price,list_price,discount_rate,score,review_average,review_count,sale_end_at,sample_movie_url,is_bottom_price,lowest_price,ranking,realtime_rank,affiliate_url,updated_at";
+const RANKING_EXPLANATION = "現在価格と同じ販売形式・視聴期間の過去90日間の記録最安値を比較し、乖離率（現在価格 − 記録最安値）÷ 記録最安値が小さい順に並べます。比較できる履歴がない作品は最後に表示します。価格は取得時点の記録です。";
+const CAMPAIGN_COLUMNS = "id,product_id,title,image_url,actress,genre,maker,series,price,sale_price,list_price,discount_rate,score,review_average,review_count,sale_end_at,sample_movie_url,is_bottom_price,ranking,realtime_rank,affiliate_url,updated_at";
 
-type CampaignWork = Pick<Work, "id" | "product_id" | "title" | "image_url" | "actress" | "genre" | "maker" | "series" | "price" | "sale_price" | "list_price" | "discount_rate" | "score" | "review_average" | "review_count" | "sale_end_at" | "sample_movie_url" | "is_bottom_price" | "lowest_price" | "ranking" | "realtime_rank" | "affiliate_url"> & { updated_at: string | null };
+type CampaignWork = Pick<Work, "id" | "product_id" | "title" | "image_url" | "actress" | "genre" | "maker" | "series" | "price" | "sale_price" | "list_price" | "discount_rate" | "score" | "review_average" | "review_count" | "sale_end_at" | "sample_movie_url" | "is_bottom_price" | "ranking" | "realtime_rank" | "affiliate_url"> & { updated_at: string | null };
 
 function parsePage(value?: string) {
   const page = Number(value);
   return Number.isInteger(page) && page > 0 ? page : 1;
-}
-
-function displayedPrice(work: CampaignWork, now: number) {
-  const endAt = parseDatabaseDate(work.sale_end_at)?.getTime();
-  const saleActive = work.sale_price > 0 && work.price > work.sale_price && (endAt == null || endAt > now);
-  return saleActive ? work.sale_price : work.price;
-}
-
-function rankValue(work: CampaignWork, now: number) {
-  const currentPrice = displayedPrice(work, now);
-  const recordedLow = work.lowest_price;
-  const hasLow = recordedLow != null && recordedLow > 0;
-  const gapRate = hasLow ? (currentPrice - recordedLow) / recordedLow : Number.POSITIVE_INFINITY;
-  return { currentPrice, recordedLow: hasLow ? recordedLow : null, gapRate };
 }
 
 async function fetchCampaignWorks(campaign: NonNullable<ReturnType<typeof getSaleValueCampaign>>, ended: boolean) {
@@ -90,27 +77,19 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
   const now = Date.now();
   const { status } = getSaleValueTiming(campaign.startsAt, campaign.endsAt, now);
   const allWorks = await fetchCampaignWorks(campaign, status === "ended");
+  let comparisons = new Map<number, SaleValueComparison>();
+  try {
+    // Compute from the whole campaign before ranking or paginating.
+    comparisons = await getSaleValueComparisons(allWorks, now);
+  } catch (error) {
+    console.warn("[sale-value] comparable price histories are temporarily unavailable", error);
+  }
   const rankedWorks = allWorks
-    .map((work) => ({ work, value: rankValue(work, now) }))
-    .sort((a, b) =>
-      Number(a.value.recordedLow == null) - Number(b.value.recordedLow == null) ||
-      Number(a.value.gapRate > 0) - Number(b.value.gapRate > 0) ||
-      a.value.gapRate - b.value.gapRate ||
-      a.work.id - b.work.id,
-    );
+    .map((work) => ({ work, value: comparisons.get(work.id) ?? compareSaleValue(work, [], [], now) }))
+    .sort(compareSaleValueRank);
   const pageCount = Math.max(1, Math.ceil(rankedWorks.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount);
   const pageWorks = rankedWorks.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-  const insightWorks = pageWorks.map(({ work }) => work as unknown as HomePriceInsightWork);
-  let insights: HomePriceInsightWork[] = [];
-  if (insightWorks.length) {
-    try {
-      insights = await buildInsightsForWorks(insightWorks, new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString(), { requireBuyTimingSignal: false });
-    } catch (error) {
-      console.warn("[sale-value] price histories are temporarily unavailable", error);
-    }
-  }
-  const insightById = new Map(insights.map((insight) => [insight.id, insight]));
   const lastUpdated = allWorks.reduce<string | null>((latest, work) => work.updated_at && (!latest || work.updated_at > latest) ? work.updated_at : latest, null);
   const priceDate = lastUpdated
     ? new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric" }).format(parseDatabaseDate(lastUpdated) ?? new Date(lastUpdated))
@@ -157,7 +136,7 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
           {pageWorks.length ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {pageWorks.map(({ work, value }, index) => (
-                <FanzaStyleWorkCard key={work.id} work={work as unknown as Work} sourcePage="sale" itemListName={`sale-value-${campaign.slug}`} rank={(safePage - 1) * PAGE_SIZE + index + 1} insight={insightById.get(work.id)} valueComparison={{ currentPrice: value.currentPrice, recordedLow: value.recordedLow }} />
+                <FanzaStyleWorkCard key={work.id} work={work as unknown as Work} sourcePage="sale" itemListName={`sale-value-${campaign.slug}`} rank={(safePage - 1) * PAGE_SIZE + index + 1} valueComparison={value} />
               ))}
             </div>
           ) : (

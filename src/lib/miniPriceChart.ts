@@ -34,6 +34,7 @@ export function buildMiniPriceChartGeometry(input: {
   windowEndAt: string;
   width: number;
   height: number;
+  lowPrice?: number;
   top?: number;
   right?: number;
   bottom?: number;
@@ -87,7 +88,9 @@ export function buildMiniPriceChartGeometry(input: {
   const areaPath = stepPath
     ? `${stepPath} L ${points.at(-1)!.x.toFixed(2)} ${plotBottom.toFixed(2)} L ${points[0].x.toFixed(2)} ${plotBottom.toFixed(2)} Z`
     : "";
-  const lowY = top + ((yMaximum - minimum) / yRange) * (plotBottom - top);
+  const lowReference = input.lowPrice != null && input.lowPrice >= minimum && input.lowPrice <= maximum
+    ? input.lowPrice : minimum;
+  const lowY = top + ((yMaximum - lowReference) / yRange) * (plotBottom - top);
 
   return { points, stepPath, areaPath, lowY, plotBottom, plotLeft: left, plotRight };
 }

@@ -66,6 +66,7 @@ export default function MiniPriceHistoryChart({
     points,
     windowStartAt,
     windowEndAt,
+    lowPrice,
     width: size.width,
     height: size.height,
     bottom: showDetail ? 22 : 18,

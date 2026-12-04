@@ -10,6 +10,7 @@ import FavoriteButton from "@/components/favorites/FavoriteButton";
 import type { HomePriceInsightWork } from "@/lib/getHomePriceInsights";
 import type { AffiliateSource } from "@/lib/affiliateTracking";
 import TrackedWorkLink from "@/app/components/TrackedWorkLink";
+import type { SaleValueComparison } from "@/lib/saleValuePriceSeries";
 
 const releaseDateOf = (work: Work) => {
   const value = work.release_date ?? work.product_release_date;
@@ -31,14 +32,21 @@ const tagsOf = (work: Work) => {
     : genres.slice(0, 4).map((genre) => ({ label: genre, href: `/genre/${encodeURIComponent(genre)}` }));
 };
 
-export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemListName, insight, rank, compact = false, showChart = true, dark = false, valueComparison }: { work: Work; sourcePage?: AffiliateSource; itemListName?: string; insight?: HomePriceInsightWork; rank?: number; compact?: boolean; showChart?: boolean; dark?: boolean; valueComparison?: { currentPrice: number; recordedLow: number | null } }) {
+export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemListName, insight, rank, compact = false, showChart = true, dark = false, valueComparison }: { work: Work; sourcePage?: AffiliateSource; itemListName?: string; insight?: HomePriceInsightWork; rank?: number; compact?: boolean; showChart?: boolean; dark?: boolean; valueComparison?: SaleValueComparison }) {
   const saleEndAt = parseDatabaseDate(work.sale_end_at)?.getTime();
   // Sale state must follow the real-time end timestamp, even while page data is cached.
   // eslint-disable-next-line react-hooks/purity -- time-sensitive sale expiry is intentional.
   const saleNotExpired = !work.sale_end_at || (saleEndAt != null && saleEndAt > Date.now());
-  const isSale = work.sale_price > 0 && work.price > work.sale_price && saleNotExpired;
-  const price = isSale ? work.sale_price : work.price;
-  const discountRate = discountRateOf(work);
+  const isSale = valueComparison?.isSale ?? (work.sale_price > 0 && work.price > work.sale_price && saleNotExpired);
+  const price = valueComparison?.currentPrice ?? (isSale ? work.sale_price : work.price);
+  const discountRate = valueComparison && isSale ? Math.round((1 - price / work.price) * 100) : discountRateOf(work);
+  const chart = valueComparison ? (valueComparison.chart && { ...valueComparison.chart, currentPrice: price }) : insight ? {
+    currentPrice: insight.currentPrice,
+    points: insight.priceHistory,
+    windowStartAt: insight.priceWindowStartAt,
+    windowEndAt: insight.priceWindowEndAt,
+    lowPrice: insight.low90Price,
+  } : null;
   const selectionListName = itemListName ?? sourcePage;
   return (
     <article className={`group flex h-full min-w-0 flex-col rounded-2xl border p-2.5 shadow-sm transition hover:-translate-y-1 ${dark ? "border-zinc-800 bg-zinc-900 hover:border-pink-500" : "border-slate-200 bg-white hover:border-pink-200 hover:shadow-lg"} ${compact ? "sm:p-2" : "sm:p-3"}`}>
@@ -60,18 +68,18 @@ export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemLi
       <div className={`mt-3 flex min-h-[56px] items-end justify-between gap-2 border-t pt-2 ${dark ? "border-zinc-800" : "border-slate-100"}`}>
         <div className="min-w-0">
           {isSale && <p className="text-[10px] font-bold text-slate-400 line-through">¥{work.price.toLocaleString("ja-JP")}</p>}
-          <p className={`text-base font-black ${isSale ? "text-pink-500" : dark ? "text-white" : "text-slate-900"}`}>{price > 0 ? `¥${price.toLocaleString("ja-JP")}` : "価格未取得"}</p>
+          <p title={valueComparison?.seriesLabel ?? undefined} className={`text-base font-black ${isSale ? "text-pink-500" : dark ? "text-white" : "text-slate-900"}`}>{price > 0 ? `¥${price.toLocaleString("ja-JP")}` : "価格未取得"}</p>
         </div>
         {isSale && work.sale_end_at && <SaleCountdown saleEndAt={work.sale_end_at} />}
       </div>
       {valueComparison && <div className={`mt-2 rounded-lg px-2 py-1.5 text-[10px] font-black ${dark ? "bg-zinc-800 text-zinc-300" : "bg-emerald-50 text-emerald-800"}`}>
-        {valueComparison.recordedLow != null && valueComparison.recordedLow > 0 ? <>
-          <p>{valueComparison.currentPrice < valueComparison.recordedLow ? "記録上の最安値を更新" : valueComparison.currentPrice === valueComparison.recordedLow ? "記録上の最安値タイ" : "記録上の最安値より上"}</p>
-          <p className="mt-0.5 font-bold">記録最安 ¥{valueComparison.recordedLow.toLocaleString("ja-JP")} / 現在との差 {valueComparison.currentPrice - valueComparison.recordedLow > 0 ? "+" : ""}¥{(valueComparison.currentPrice - valueComparison.recordedLow).toLocaleString("ja-JP")}</p>
+        {valueComparison.recordedLow != null && valueComparison.difference != null ? <>
+          <p>{valueComparison.difference < 0 ? "記録上の最安値を更新" : valueComparison.difference === 0 ? "記録上の最安値タイ" : "記録上の最安値より上"}</p>
+          <p className="mt-0.5 font-bold">記録最安 ¥{valueComparison.recordedLow.toLocaleString("ja-JP")} / 現在との差 {valueComparison.difference > 0 ? "+" : valueComparison.difference < 0 ? "-" : ""}¥{Math.abs(valueComparison.difference).toLocaleString("ja-JP")}</p>
         </> : <p>記録上の最安値データなし</p>}
       </div>}
       <div className={`mt-2 flex min-h-5 items-center justify-between text-[11px] font-bold ${dark ? "text-zinc-500" : "text-slate-500"}`}><span className="text-amber-500">★ {work.review_average > 0 ? work.review_average.toFixed(1) : "-"}</span><span>({work.review_count ?? 0})</span></div>
-      {showChart && insight && <div className="mt-2 rounded-lg border border-slate-100 bg-slate-50 px-2 py-1"><MiniPriceHistoryChart points={insight.priceHistory} windowStartAt={insight.priceWindowStartAt} windowEndAt={insight.priceWindowEndAt} lowPrice={insight.low90Price} currentPrice={insight.currentPrice} variant="compact" /></div>}
+      {showChart && chart && <div className="mt-2 rounded-lg border border-slate-100 bg-slate-50 px-2 py-1"><MiniPriceHistoryChart {...chart} variant="compact" /></div>}
       <div className="mt-auto flex flex-col gap-1.5 pt-2"><>{work.affiliate_url ? <AffiliateLink href={work.affiliate_url} workId={work.id} placement="listing-card" sourcePage={sourcePage} className="flex min-h-9 w-full items-center justify-center rounded-lg bg-pink-600 px-2 text-[11px] font-black text-white hover:bg-pink-700">FANZAで見る</AffiliateLink> : <span className={`flex min-h-9 w-full items-center justify-center rounded-lg px-2 text-[11px] font-black ${dark ? "bg-zinc-800 text-zinc-500" : "bg-slate-100 text-slate-400"}`}>FANZAで見る</span>}</><TrackedWorkLink href={workDetailHref(work.id, sourcePage)} workId={work.id} title={work.title} itemListName={selectionListName} index={rank} className={`flex min-h-8 w-full items-center justify-center rounded-lg border px-2 text-[10px] font-black ${dark ? "border-zinc-700 text-zinc-300 hover:bg-zinc-800" : "border-pink-200 text-pink-700 hover:bg-pink-50"}`}>詳細を見る</TrackedWorkLink></div>
     </article>
   );
