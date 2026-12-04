@@ -1,10 +1,18 @@
 import Link from "next/link";
 import SaleCountdown from "@/components/home/SaleCountdown";
 import { getSaleSampleFeedSummary } from "@/lib/saleSampleFeed";
+import { getAmateurSaleSummary } from "@/lib/dmm/getAmateurSaleSummary";
 import type { SaleValueCampaign } from "@/lib/saleValueCampaigns";
 
-export default async function HomeSaleSummary({ campaign }: { campaign: SaleValueCampaign | null }) {
-  const summary = await getSaleSampleFeedSummary().catch((error: unknown) => {
+export default async function HomeSaleSummary({
+  campaign,
+  catalog = "fanza",
+}: {
+  campaign: SaleValueCampaign | null;
+  catalog?: "fanza" | "amateur";
+}) {
+  const loadSummary = catalog === "amateur" ? getAmateurSaleSummary : getSaleSampleFeedSummary;
+  const summary = await loadSummary().catch((error: unknown) => {
     const message = error instanceof Error ? error.message : "unknown error";
     console.warn(`[home] sale feed summary unavailable: ${message}`);
     return null;
