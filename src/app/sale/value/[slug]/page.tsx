@@ -74,6 +74,7 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
   const campaign = getSaleValueCampaign(slug);
   if (!campaign) notFound();
   const page = parsePage(query.page);
+  // eslint-disable-next-line react-hooks/purity -- one server timestamp keeps active prices and the history window consistent.
   const now = Date.now();
   const { status } = getSaleValueTiming(campaign.startsAt, campaign.endsAt, now);
   const allWorks = await fetchCampaignWorks(campaign, status === "ended");
