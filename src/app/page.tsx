@@ -1,6 +1,8 @@
 import Header from "@/components/layout/Header";
 import type { Metadata } from "next";
 import Hero from "@/components/home/hero/Hero";
+import HomeSaleSummary from "@/components/home/hero/HomeSaleSummary";
+import { Suspense } from "react";
 import RankingSection from "@/components/home/ranking/RankingSection";
 import { AmateurSaleSection, NewSection, SaleSection } from "@/components/home/HomeSections";
 import { supabase } from "@/lib/supabase";
@@ -45,6 +47,7 @@ async function recoverHomeData<T>(
 
 export default async function Home() {
   const now = new Date();
+  const activeCampaign = getActiveSaleValueCampaign(now);
   const [rankingResult, saleResult, amateurCampaignResult, newResult, vrRankingResult] =
     await Promise.all([
       recoverHomeData("ranking", getHomeRanking(), []),
@@ -94,7 +97,14 @@ export default async function Home() {
     <>
       <Header />
       <main className="min-h-screen bg-[#f8fafc] text-slate-950">
-        <Hero activeCampaign={getActiveSaleValueCampaign(now)} />
+        <Hero
+          activeCampaign={activeCampaign}
+          mobileSummary={
+            <Suspense fallback={null}>
+              <HomeSaleSummary campaign={activeCampaign} />
+            </Suspense>
+          }
+        />
         <RankingSection works={rankingWorks} priceInsightsByWorkId={topCardPriceInsightsById} />
         <SaleSection works={saleWorks} priceInsightsByWorkId={topCardPriceInsightsById} />
         <AmateurSaleSection cards={amateurCampaignCards} />
