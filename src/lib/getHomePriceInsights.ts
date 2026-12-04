@@ -358,7 +358,7 @@ export const getHeroPriceDrop = unstable_cache(async () => {
   return eligible[stableHash(seed) % eligible.length] ?? null;
 }, ["hero-ai-price-drop-v2"], { revalidate: 86400, tags: ["hero-price-drop", "home-daily-discovery"] });
 
-async function fetchPriceHistory(productIds: string[], since: string) {
+export async function fetchPriceHistory(productIds: string[], since: string) {
   const history: PriceHistoryRow[] = [];
 
   for (let start = 0; start < productIds.length; start += HOME_PRICE_HISTORY_BATCH_SIZE) {
@@ -373,6 +373,7 @@ async function fetchPriceHistory(productIds: string[], since: string) {
         .order("display_name", { ascending: true })
         .order("period", { ascending: true, nullsFirst: true })
         .order("changed_at", { ascending: false })
+        .order("id", { ascending: true })
         .range(offset, offset + HOME_PRICE_HISTORY_PAGE_SIZE - 1);
       if (error) throw error;
       history.push(...((data ?? []) as PriceHistoryRow[]));
