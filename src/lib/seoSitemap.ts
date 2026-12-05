@@ -26,6 +26,8 @@ type SitemapWork = {
   id: number;
   created_at: string | null;
   updated_at: string | null;
+  product_id: string | null;
+  latest_price_changed_at: string | null;
   stage: string | null;
   price: number | null;
   image_url: string | null;
@@ -34,7 +36,7 @@ type SitemapWork = {
 
 const PAGE_SIZE = 1000;
 const AMATEUR_ACTRESS_PAGE_SIZE = 1000;
-const CACHE_CONTROL = "public, s-maxage=3600, stale-while-revalidate=86400";
+const CACHE_CONTROL = "public, s-maxage=300, stale-while-revalidate=86400";
 const staticEntries: SitemapEntry[] = [
   { url: SITE_URL, changeFrequency: "daily", priority: 1 },
   ...["ranking", "new", "sale", "deals", "discovery", "price-insights", "vr", "feed"].map((path) => ({
@@ -109,7 +111,7 @@ const staticEntries: SitemapEntry[] = [
 ];
 
 const QUALITY_WORK_COLUMNS = [
-  "id", "created_at", "updated_at", "stage", "price", "image_url", "affiliate_url",
+  "id", "created_at", "updated_at", "product_id", "stage", "price", "image_url", "affiliate_url",
 ].join(",");
 
 const getQualityWorkCount = unstable_cache(
@@ -147,10 +149,26 @@ const getQualityWorkPage = unstable_cache(
       .range(from, from + PAGE_SIZE - 1);
 
     if (error) throw error;
-    return ((data ?? []) as unknown as SitemapWork[]).filter(isWorkIndexable);
+    const works = ((data ?? []) as unknown as SitemapWork[]).filter(isWorkIndexable);
+    const productIds = [...new Set(works.map((work) => work.product_id).filter((id): id is string => Boolean(id)))];
+    if (!productIds.length) return works;
+
+    const { data: priceSummaries, error: summaryError } = await supabaseAdmin
+      .from("work_latest_price_history")
+      .select("product_id,latest_changed_at")
+      .in("product_id", productIds);
+    if (summaryError) throw summaryError;
+    const latestByProductId = new Map(
+      (priceSummaries ?? []).map((summary) => [summary.product_id as string, summary.latest_changed_at as string]),
+    );
+
+    return works.map((work) => ({
+      ...work,
+      latest_price_changed_at: work.product_id ? latestByProductId.get(work.product_id) ?? null : null,
+    }));
   },
-  ["seo-sitemap-quality-work-page-v2"],
-  { revalidate: 3600 },
+  ["seo-sitemap-quality-work-page-v3"],
+  { revalidate: 300 },
 );
 
 type AmateurWorkSitemapRow = {
@@ -221,6 +239,15 @@ export async function getWorkSitemapPaths(): Promise<string[]> {
   );
 }
 
+function latestWorkLastModified(work: SitemapWork): string | null {
+  const candidates = [work.updated_at, work.latest_price_changed_at, work.created_at]
+    .filter((value): value is string => Boolean(value))
+    .map((value) => ({ value, timestamp: Date.parse(value) }))
+    .filter((entry) => Number.isFinite(entry.timestamp))
+    .sort((a, b) => b.timestamp - a.timestamp);
+  return candidates[0]?.value ?? null;
+}
+
 export async function getWorkSitemapEntries(
   chunkNumber: number,
 ): Promise<SitemapEntry[]> {
@@ -230,7 +257,7 @@ export async function getWorkSitemapEntries(
 
   return works.map((work) => ({
     url: `${SITE_URL}/works/${work.id}`,
-    lastModified: work.updated_at ?? work.created_at,
+    lastModified: latestWorkLastModified(work),
     changeFrequency: "weekly",
     priority: 0.8,
   }));
