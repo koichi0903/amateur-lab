@@ -5,6 +5,7 @@ import Header from "@/components/layout/Header";
 import FanzaAmateurTopCard from "@/components/catalog/FanzaAmateurTopCard";
 import FanzaAmateurDetailHero from "@/components/catalog/FanzaAmateurDetailHero";
 import Breadcrumb from "@/app/components/Breadcrumb";
+import ProductJsonLd from "@/app/components/ProductJsonLd";
 import { addConfirmedPerformersToAmateurItems, getFanzaAmateurCatalogWork, getFanzaAmateurRelatedWorks, getFanzaAmateurSamplePlayerUrl, type FanzaAmateurCatalogItem, type FanzaAmateurHomeCard } from "@/lib/dmm/fanzaAmateurCatalog";
 import { pageMetadata } from "@/lib/seo";
 
@@ -102,6 +103,15 @@ export default async function FanzaAmateurWorkPage({ params }: { params: Promise
       <main className="min-h-screen bg-gray-100 py-8 pb-24 text-slate-950 md:pb-8">
         <div className="mx-auto max-w-[1500px] px-4 sm:px-6">
           <Breadcrumb variant="compact" items={[{ label: "トップ", href: "/" }, { label: "FANZA素人作品", href: "/amateur" }, { label: "作品詳細" }]} />
+          <ProductJsonLd work={{
+            title: item.title,
+            image_url: item.imageUrl,
+            product_id: item.product_id || item.content_id,
+            maker: item.iteminfo?.maker?.[0]?.name?.trim() || null,
+            sale_price: null,
+            price: item.currentPrice,
+            affiliate_url: item.affiliateURL,
+          }} />
           <section className="mt-0 p-0 sm:p-8">
             <FanzaAmateurDetailHero item={itemWithPerformers} fetchedAt={fetchedAt} volume={textValue(rawItem.volume)} officialSampleEmbedUrl={getFanzaAmateurSamplePlayerUrl(item)} sampleMovieMp4Url={mp4Url} sampleImages={samples} priceHistory={priceHistory} />
           </section>
