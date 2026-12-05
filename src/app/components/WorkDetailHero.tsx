@@ -24,6 +24,7 @@ import { getSampleMovieFallbackCopy } from "@/lib/sampleMovieFallback";
 import { isOfficialSampleMovieUrl } from "@/lib/officialSampleMovie";
 import SaleCountdown from "@/components/home/SaleCountdown";
 import { useWorkDetailPurchasePrice } from "./WorkDetailPurchase";
+import BuyerFirstPurchaseNote from "./BuyerFirstPurchaseNote";
 
 type Props = {
   work: Work;
@@ -136,6 +137,19 @@ export default function WorkDetailHero({ work, sampleImages, sampleMovieUrl, off
   const hasDiscount = Boolean(displayPrice && regularPrice && regularPrice > displayPrice);
   const selectedPriceSummary = getPriceSeriesSummary(priceHistory, activePriceSeriesKey);
   const selectedSeriesPrice = selectedPriceSummary?.latest.price ?? displayPrice;
+  const ninetyDaysAgo = Date.now() - 90 * 24 * 60 * 60 * 1000;
+  const selectedSeries90DayPrices = priceHistory
+    .filter((item) =>
+      item.display_name.replace(/\s+/g, "").trim() === selectedPriceSummary?.series.displayName &&
+      (item.period ?? null) === (selectedPriceSummary?.series.period ?? null) &&
+      Date.parse(item.changed_at) >= ninetyDaysAgo,
+    )
+    .map((item) => item.sale_price != null && item.sale_price > 0 ? item.sale_price : item.normal_price ?? 0)
+    .filter((price) => price > 0);
+  const lowestSelectedSeries90Days = selectedSeries90DayPrices.length ? Math.min(...selectedSeries90DayPrices) : null;
+  const distanceTo90DayLow = selectedSeriesPrice != null && lowestSelectedSeries90Days != null && selectedSeriesPrice > lowestSelectedSeries90Days
+    ? selectedSeriesPrice - lowestSelectedSeries90Days
+    : null;
   const isSelectedSeriesAtRecordLow = Boolean(
     selectedPriceSummary && selectedPriceSummary.latest.price === selectedPriceSummary.lowestPrice,
   );
@@ -171,7 +185,9 @@ export default function WorkDetailHero({ work, sampleImages, sampleMovieUrl, off
     <div className="min-w-0 border-y border-slate-200 py-3 lg:col-start-2 lg:row-start-2 lg:mt-5 lg:py-4">
       <div className="mb-1 text-xs font-semibold text-slate-500">現在の代表価格</div>
       <div className="flex items-end gap-3"><strong className="text-[48px] font-black leading-none text-pink-600">{currentLabel}</strong>{hasDiscount && <><span className="text-sm text-slate-400 line-through">¥{regularPrice?.toLocaleString("ja-JP")}</span><span className="rounded bg-pink-100 px-2 py-1 text-xs font-black text-pink-700">{discountRate}%OFF</span></>}</div>
+      {distanceTo90DayLow != null && <p className="mt-2 text-sm font-bold text-amber-800">記録上の最安値まで あと¥{distanceTo90DayLow.toLocaleString("ja-JP")}</p>}
       {work.affiliate_url && <AffiliateLink href={work.affiliate_url} workId={work.id} placement="detail-sidebar" sourcePage="direct" ariaLabel={work.title + "を表示中の系列価格でFANZA購入する"} className="mt-3 flex min-h-12 w-full items-center justify-center rounded-lg bg-pink-600 px-4 py-3 text-sm font-black text-white shadow-sm hover:bg-pink-700">FANZAで購入する{selectedSeriesPrice != null && selectedSeriesPrice > 0 ? ` ¥${selectedSeriesPrice.toLocaleString("ja-JP")}` : ""}</AffiliateLink>}
+      <BuyerFirstPurchaseNote />
       <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm text-slate-500"><span>発売日：<strong className="text-slate-800">{formatDate(work.release_date)}</strong></span>{durationLabel && <span>{durationLabel}</span>}<span>レビュー：<strong className="text-slate-800">★ {work.review_average > 0 ? work.review_average.toFixed(1) : "—"}（{work.review_count ?? 0}件）</strong></span></div>
     </div>
     <div className="min-w-0 lg:col-start-1 lg:row-span-3 lg:row-start-1">
