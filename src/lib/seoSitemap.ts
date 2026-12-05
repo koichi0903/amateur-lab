@@ -57,6 +57,7 @@ const staticEntries: SitemapEntry[] = [
   { url: `${SITE_URL}/amateur/genre`, changeFrequency: "daily", priority: 0.8 },
   { url: `${SITE_URL}/amateur/maker`, changeFrequency: "daily", priority: 0.8 },
   { url: `${SITE_URL}/guides`, changeFrequency: "weekly", priority: 0.9 },
+  { url: `${SITE_URL}/guide/first-purchase`, changeFrequency: "monthly", priority: 0.9 },
   { url: `${SITE_URL}/compare-guide`, changeFrequency: "monthly", priority: 0.9 },
   ...analyzerGuideArticles.map((guide) => ({
     url: `${SITE_URL}/guides/${guide.slug}`,

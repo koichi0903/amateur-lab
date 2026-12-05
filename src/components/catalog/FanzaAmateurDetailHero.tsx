@@ -8,6 +8,7 @@ import SaleCountdown from "@/components/home/SaleCountdown";
 import FanzaAmateurAffiliateLink from "@/components/catalog/FanzaAmateurAffiliateLink";
 import AmateurFavoriteButton from "@/components/favorites/AmateurFavoriteButton";
 import FanzaAmateurPriceAlertButton from "@/components/catalog/FanzaAmateurPriceAlertButton";
+import BuyerFirstPurchaseNote from "@/app/components/BuyerFirstPurchaseNote";
 import type { FanzaAmateurCatalogItem, FanzaAmateurPriceHistoryEntry } from "@/lib/dmm/fanzaAmateurCatalog";
 
 const priceTypeOrder = ["stream", "download", "hd", "iosdl", "androiddl", "4k"];
@@ -138,6 +139,14 @@ export default function FanzaAmateurDetailHero({ item, fetchedAt, volume, offici
     price,
   }));
   const lowestPrice = activeHistory.length ? Math.min(...activeHistory.map(({ price }) => price)) : null;
+  const ninetyDaysAgo = Date.now() - 90 * 24 * 60 * 60 * 1000;
+  const recentActiveHistoryPrices = activeHistory
+    .filter(({ entry }) => Date.parse(entry.observed_at) >= ninetyDaysAgo)
+    .map(({ price }) => price);
+  const lowestActivePlan90Days = recentActiveHistoryPrices.length ? Math.min(...recentActiveHistoryPrices) : null;
+  const distanceTo90DayLow = selectedPlanPrice != null && lowestActivePlan90Days != null && selectedPlanPrice > lowestActivePlan90Days
+    ? selectedPlanPrice - lowestActivePlan90Days
+    : null;
   const samplePlayerAvailable = Boolean(officialSampleEmbedUrl || playableMovieUrl);
   const fallbackSampleImage = sampleImages[0] ?? coverUrl;
   const activeCampaign = item.campaigns.find(({ dateBegin, dateEnd }) => {
@@ -203,9 +212,11 @@ export default function FanzaAmateurDetailHero({ item, fetchedAt, volume, offici
         <h1 className="mt-2 text-xl font-black leading-[1.375] text-slate-950 sm:text-2xl">{item.title}</h1>
         <div className="mt-5 border-y border-slate-200 py-4">
           <div className="flex flex-wrap items-end gap-3"><strong className="text-4xl font-black leading-none text-pink-600 sm:text-5xl">{selectedPlanPrice != null ? `¥${selectedPlanPrice.toLocaleString("ja-JP")}` : "価格未取得"}</strong>{discount > 0 && selectedPlanListPrice != null && <><span className="text-sm text-slate-400 line-through">¥{selectedPlanListPrice.toLocaleString("ja-JP")}</span><span className="rounded bg-pink-100 px-2 py-1 text-xs font-black text-pink-700">{discount}%OFF</span></>}</div>
+          {distanceTo90DayLow != null && <p className="mt-2 text-sm font-bold text-amber-800">記録上の最安値まで あと¥{distanceTo90DayLow.toLocaleString("ja-JP")}</p>}
           {lowestPrice != null && selectedPlanPrice === lowestPrice && <div className="mt-2 flex flex-wrap items-center gap-2"><span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-800">記録上の最安値</span><span className="text-sm font-bold text-emerald-800">今が買い時です</span></div>}
           {activeCampaign && <div className="mt-3 flex justify-start"><SaleCountdown saleEndAt={activeCampaign.dateEnd} /></div>}
           {item.affiliateURL && <FanzaAmateurAffiliateLink href={item.affiliateURL} contentId={item.content_id} sourcePage="amateur_detail" price={selectedPlanPrice} label="FANZAで購入する" /> }
+          <BuyerFirstPurchaseNote />
           <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm text-slate-500"><span>発売日：<strong className="text-slate-800">{item.date?.slice(0, 10) || "未取得"}</strong></span>{volume && <span>収録時間：<strong className="text-slate-800">{volume}</strong></span>}<span>レビュー：<strong className="text-slate-800">★ {item.reviewAverage != null ? item.reviewAverage.toFixed(1) : "—"}（{item.review?.count ?? 0}件）</strong></span></div>
         </div>
         <div className="flex min-w-0 flex-wrap gap-2">

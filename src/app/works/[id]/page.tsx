@@ -159,13 +159,32 @@ const getWorkDetailData = cache(
       }
     }
 
+    const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
+    const recentHistoryRows: typeof combinedPriceHistory = [];
+    for (let offset = 0; ; offset += 1000) {
+      const page = await supabase
+        .from("price_history")
+        .select("id,changed_at,display_name,type,period,price_kind,normal_price,sale_price")
+        .eq("product_id", productId)
+        .gte("changed_at", ninetyDaysAgo)
+        .order("changed_at", { ascending: false })
+        .range(offset, offset + 999);
+      if (page.error) {
+        console.error("[work-detail] failed to load recent price history", { productId, error: page.error });
+        break;
+      }
+      recentHistoryRows.push(...(page.data ?? []));
+      if ((page.data ?? []).length < 1000) break;
+    }
+    combinedPriceHistory = [...new Map([...combinedPriceHistory, ...recentHistoryRows].map((item) => [item.id, item])).values()];
+
     return {
       sampleImages: sampleImages.data ?? [],
       priceHistory: combinedPriceHistory,
       workPrices: workPrices.data ?? [],
     };
       },
-      ["work-detail-data-v6-seo-pilot-pinned-series", productId, defaultPriceSeries?.displayName ?? "", defaultPriceSeries?.period ?? "__null"],
+      ["work-detail-data-v7-recent-90-day-series", productId, defaultPriceSeries?.displayName ?? "", defaultPriceSeries?.period ?? "__null"],
       { revalidate: WORK_DETAIL_REVALIDATE_SECONDS, tags: [workDetailProductCacheTag(productId)] },
     )(),
 );
