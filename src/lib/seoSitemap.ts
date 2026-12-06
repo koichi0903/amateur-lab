@@ -236,7 +236,7 @@ export async function getWorkSitemapEntries(
 }
 
 export async function getCatalogSitemapEntries(): Promise<SitemapEntry[]> {
-  const kinds: EntityIndexKind[] = ["actress", "genre", "maker"];
+  const kinds: EntityIndexKind[] = ["actress", "genre", "maker", "series"];
   const entries: SitemapEntry[] = [];
 
   // These calls share one cached RPC result. Keeping them sequential also avoids

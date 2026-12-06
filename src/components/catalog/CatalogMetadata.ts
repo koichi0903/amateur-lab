@@ -6,7 +6,7 @@ import {
 } from "@/lib/catalog/entityIndexSummaries";
 import { getEntityWorksPage } from "@/lib/catalog/entityWorks";
 
-export type CatalogKind = "maker" | "genre";
+export type CatalogKind = "maker" | "genre" | "series";
 
 export function decodeCatalogName(value: string) {
   try {
