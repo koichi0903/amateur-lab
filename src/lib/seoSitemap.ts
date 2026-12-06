@@ -1,4 +1,5 @@
 import { unstable_cache } from "next/cache";
+import { gunzipSync, gzipSync } from "node:zlib";
 import {
   getEntityIndexSummaries,
   isEntityIndexable,
@@ -391,11 +392,16 @@ async function buildSitemapResponse(name: string): Promise<Response | null> {
 }
 
 const getCachedSitemapXml = unstable_cache(
-  async (name: string): Promise<{ xml: string; generatedAt: number } | null> => {
+  async (name: string): Promise<{ compressedXml: string; generatedAt: number } | null> => {
     const response = await buildSitemapResponse(name);
-    return response ? { xml: await response.text(), generatedAt: Date.now() } : null;
+    if (!response) return null;
+    const xml = await response.text();
+    return {
+      compressedXml: gzipSync(xml).toString("base64"),
+      generatedAt: Date.now(),
+    };
   },
-  ["seo-sitemap-rendered-xml-v1"],
+  ["seo-sitemap-rendered-xml-v2-gzip"],
   { revalidate: 86_400, tags: ["seo-sitemap-rendered"] },
 );
 
@@ -409,7 +415,8 @@ export async function getSitemapResponse(name: string): Promise<Response | null>
         headers: { "Cache-Control": "no-store", "Retry-After": "60" },
       });
     }
-    return xmlResponse(cached.xml);
+    const xml = gunzipSync(Buffer.from(cached.compressedXml, "base64")).toString("utf8");
+    return xmlResponse(xml);
   } catch (error) {
     console.error("[sitemap] generation failed", { name, error });
     return new Response("Sitemap temporarily unavailable", {
