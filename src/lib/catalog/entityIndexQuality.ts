@@ -7,7 +7,7 @@ export const ENTITY_INDEX_THRESHOLDS: Record<
   actress: { minWorks: 1 },
   genre: { minWorks: 10 },
   maker: { minWorks: 5 },
-  series: { minWorks: 5 },
+  series: { minWorks: 3 },
 };
 
 type EntityQualitySummary = {

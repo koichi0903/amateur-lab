@@ -38,6 +38,6 @@ test("他カテゴリの現行作品数条件を維持する", () => {
   assert.equal(isEntityIndexable("genre", { ...qualityEntity, count: 10 }), true);
   assert.equal(isEntityIndexable("maker", { ...qualityEntity, count: 4 }), false);
   assert.equal(isEntityIndexable("maker", { ...qualityEntity, count: 5 }), true);
-  assert.equal(isEntityIndexable("series", { ...qualityEntity, count: 4 }), false);
-  assert.equal(isEntityIndexable("series", { ...qualityEntity, count: 5 }), true);
+  assert.equal(isEntityIndexable("series", { ...qualityEntity, count: 2 }), false);
+  assert.equal(isEntityIndexable("series", { ...qualityEntity, count: 3 }), true);
 });

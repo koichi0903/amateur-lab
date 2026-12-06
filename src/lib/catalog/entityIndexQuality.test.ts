@@ -46,6 +46,6 @@ test("genre, maker, and series work thresholds are unchanged", () => {
   assert.equal(isEntityIndexable("genre", { ...summary, count: 10 }), true);
   assert.equal(isEntityIndexable("maker", { ...summary, count: 4 }), false);
   assert.equal(isEntityIndexable("maker", { ...summary, count: 5 }), true);
-  assert.equal(isEntityIndexable("series", { ...summary, count: 4 }), false);
-  assert.equal(isEntityIndexable("series", { ...summary, count: 5 }), true);
+  assert.equal(isEntityIndexable("series", { ...summary, count: 2 }), false);
+  assert.equal(isEntityIndexable("series", { ...summary, count: 3 }), true);
 });
