@@ -34,6 +34,11 @@ export async function revalidatePublicCacheForTasks(
   const knownTasks = [...new Set(tasks)].filter((task) => PUBLIC_CACHE_TASKS.has(task));
   if (knownTasks.length === 0) return { tasks: [], paths: [], tags: [] };
 
+  // Sitemap XML is cached as a complete last-known-good document. Mark all
+  // sitemap variants stale after scheduled data changes; the local scheduler
+  // then requests every index entry to regenerate the cache in the background.
+  revalidateTag("seo-sitemap-rendered", "max");
+
   const paths = new Set<string>();
   const tags = new Set<string>();
   const productIds = [...(options.workIds ?? [])]
@@ -70,7 +75,7 @@ export async function revalidatePublicCacheForTasks(
   }
   if (knownTasks.some((task) => PRICE_TASKS.has(task))) {
     paths.add("/");
-    for (const path of ["/sale", "/deals", "/ranking"]) paths.add(path);
+    for (const path of ["/sale", "/deals", "/ranking", "/sitemap.xml"]) paths.add(path);
     tags.add("home-price-insights");
     tags.add("hero-price-drop");
     tags.add("deals");

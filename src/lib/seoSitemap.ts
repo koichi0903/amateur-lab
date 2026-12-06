@@ -36,7 +36,7 @@ type SitemapWork = {
 
 const PAGE_SIZE = 1000;
 const AMATEUR_ACTRESS_PAGE_SIZE = 1000;
-const CACHE_CONTROL = "public, s-maxage=300, stale-while-revalidate=86400";
+const CACHE_CONTROL = "public, s-maxage=300, stale-while-revalidate=86100";
 const staticEntries: SitemapEntry[] = [
   { url: SITE_URL, changeFrequency: "daily", priority: 1 },
   ...["ranking", "new", "sale", "deals", "discovery", "price-insights", "vr", "feed"].map((path) => ({
@@ -354,6 +354,69 @@ export async function getAmateurWorkSitemapEntries(chunkNumber: number): Promise
     changeFrequency: "weekly",
     priority: 0.8,
   }));
+}
+
+async function buildSitemapResponse(name: string): Promise<Response | null> {
+  if (name === "index") {
+    return renderSitemapIndex(await getSitemapIndexEntries());
+  }
+  if (name === "static.xml") return renderSitemap(getStaticSitemapEntries());
+  if (name === "works.xml") return renderSitemapIndex(await getWorkSitemapPaths());
+  if (name === "catalog.xml") return renderSitemap(await getCatalogSitemapEntries());
+
+  const amateurActressChunk = /^amateur-actress-(\d+)\.xml$/.exec(name);
+  if (amateurActressChunk) {
+    const chunkNumber = Number.parseInt(amateurActressChunk[1], 10);
+    const paths = await getAmateurActressSitemapPaths();
+    if (chunkNumber < 1 || chunkNumber > paths.length) return null;
+    return renderSitemap(await getAmateurActressSitemapEntries(chunkNumber));
+  }
+
+  const amateurWorkChunk = /^amateur-works-(\d+)\.xml$/.exec(name);
+  if (amateurWorkChunk) {
+    const chunkNumber = Number.parseInt(amateurWorkChunk[1], 10);
+    const paths = await getAmateurWorkSitemapPaths();
+    if (chunkNumber < 1 || chunkNumber > paths.length) return null;
+    return renderSitemap(await getAmateurWorkSitemapEntries(chunkNumber));
+  }
+
+  const workChunk = /^works-(\d+)\.xml$/.exec(name);
+  if (workChunk) {
+    const chunkNumber = Number.parseInt(workChunk[1], 10);
+    if (chunkNumber < 1 || chunkNumber > 1000) return null;
+    return renderSitemap(await getWorkSitemapEntries(chunkNumber));
+  }
+
+  return null;
+}
+
+const getCachedSitemapXml = unstable_cache(
+  async (name: string): Promise<{ xml: string; generatedAt: number } | null> => {
+    const response = await buildSitemapResponse(name);
+    return response ? { xml: await response.text(), generatedAt: Date.now() } : null;
+  },
+  ["seo-sitemap-rendered-xml-v1"],
+  { revalidate: 86_400, tags: ["seo-sitemap-rendered"] },
+);
+
+export async function getSitemapResponse(name: string): Promise<Response | null> {
+  try {
+    const cached = await getCachedSitemapXml(name);
+    if (!cached) return null;
+    if (Date.now() - cached.generatedAt > 86_400_000) {
+      return new Response("Sitemap temporarily unavailable", {
+        status: 503,
+        headers: { "Cache-Control": "no-store", "Retry-After": "60" },
+      });
+    }
+    return xmlResponse(cached.xml);
+  } catch (error) {
+    console.error("[sitemap] generation failed", { name, error });
+    return new Response("Sitemap temporarily unavailable", {
+      status: 503,
+      headers: { "Cache-Control": "no-store", "Retry-After": "60" },
+    });
+  }
 }
 
 function escapeXml(value: string): string {
