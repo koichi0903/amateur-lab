@@ -8,7 +8,7 @@ import { preserveWorkOrderByIds } from "./entityWorksProjection";
 export const ENTITY_PAGE_SIZE = 60;
 export const CATALOG_PAGE_SIZE = 24;
 export type GenreWorkSort = "popular" | "release-desc" | "release-asc" | "price-asc" | "price-desc";
-export type CatalogWorkKind = "genre" | "maker";
+export type CatalogWorkKind = "genre" | "maker" | "series";
 
 type EntityWorksResult = {
   error: { code: string; message: string; details: string; hint: string } | null;

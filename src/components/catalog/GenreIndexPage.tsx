@@ -6,11 +6,11 @@ import { getEntityIndexSummaries, isEntityIndexable } from "@/lib/catalog/entity
 import { getPaginationItems } from "@/lib/catalog/pagination";
 
 type SearchParams = { q?: string; page?: string; sort?: string };
-type EntityKind = "genre" | "maker";
+type EntityKind = "genre" | "maker" | "series";
 
 export default async function GenreIndexPage({ kind = "genre", searchParams }: { kind?: EntityKind; searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
-  const label = kind === "maker" ? "メーカー" : "ジャンル";
+  const label = kind === "maker" ? "メーカー" : kind === "series" ? "シリーズ" : "ジャンル";
   const Icon = kind === "maker" ? Building2 : Tags;
   const query = (params.q ?? "").trim().slice(0, 100);
   const requestedPage = Number.parseInt(params.page ?? "1", 10);
