@@ -405,24 +405,61 @@ const getCachedSitemapXml = unstable_cache(
   { revalidate: 86_400, tags: ["seo-sitemap-rendered"] },
 );
 
-export async function getSitemapResponse(name: string): Promise<Response | null> {
-  try {
-    const cached = await getCachedSitemapXml(name);
-    if (!cached) return null;
-    if (Date.now() - cached.generatedAt > 86_400_000) {
-      return new Response("Sitemap temporarily unavailable", {
-        status: 503,
-        headers: { "Cache-Control": "no-store", "Retry-After": "60" },
-      });
-    }
-    const xml = gunzipSync(Buffer.from(cached.compressedXml, "base64")).toString("utf8");
-    return xmlResponse(xml);
-  } catch (error) {
-    console.error("[sitemap] generation failed", { name, error });
+type CachedSitemapDocument = { compressedXml: string; generatedAt: number };
+
+function isDatabaseStatementTimeout(error: unknown): boolean {
+  return Boolean(
+    error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === "57014",
+  );
+}
+
+function responseFromCachedSitemap(cached: CachedSitemapDocument | null): Response | null {
+  if (!cached) return null;
+  if (Date.now() - cached.generatedAt > 86_400_000) {
     return new Response("Sitemap temporarily unavailable", {
       status: 503,
       headers: { "Cache-Control": "no-store", "Retry-After": "60" },
     });
+  }
+  const xml = gunzipSync(Buffer.from(cached.compressedXml, "base64")).toString("utf8");
+  return xmlResponse(xml);
+}
+
+function unavailableSitemapResponse(): Response {
+  return new Response("Sitemap temporarily unavailable", {
+    status: 503,
+    headers: { "Cache-Control": "no-store", "Retry-After": "60" },
+  });
+}
+
+export async function getSitemapResponse(name: string): Promise<Response | null> {
+  let cached: CachedSitemapDocument | null;
+  try {
+    cached = await getCachedSitemapXml(name);
+  } catch (error) {
+    if (!isDatabaseStatementTimeout(error)) {
+      console.error("[sitemap] generation failed", { name, error });
+      return unavailableSitemapResponse();
+    }
+
+    console.warn("[sitemap] database statement timed out; retrying once", { name });
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    try {
+      cached = await getCachedSitemapXml(name);
+    } catch (retryError) {
+      console.error("[sitemap] retry failed", { name, error: retryError });
+      return unavailableSitemapResponse();
+    }
+  }
+
+  try {
+    return responseFromCachedSitemap(cached);
+  } catch (error) {
+    console.error("[sitemap] cached document could not be decoded", { name, error });
+    return unavailableSitemapResponse();
   }
 }
 
