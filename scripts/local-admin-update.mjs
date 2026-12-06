@@ -101,7 +101,7 @@ async function revalidateProduction(tasks) {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
       console.log(`[再検証] 本番キャッシュを更新しました: ${tasks.join(", ")}`);
-      return;
+      return siteUrl;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       failures.push(`${siteUrl}: ${message}`);
@@ -109,6 +109,54 @@ async function revalidateProduction(tasks) {
   }
 
   throw new Error(`[再検証] 本番キャッシュの更新に失敗しました: ${failures.join(" / ")}`);
+}
+
+async function warmProductionSitemaps(siteUrl) {
+  const indexUrl = new URL("/sitemap.xml", siteUrl);
+  const indexResponse = await fetch(indexUrl, {
+    headers: { accept: "application/xml" },
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!indexResponse.ok) {
+    throw new Error(`[サイトマップ温め] sitemap.xml が HTTP ${indexResponse.status} です。`);
+  }
+
+  const indexXml = await indexResponse.text();
+  const sitemapUrls = [...indexXml.matchAll(/<loc>([^<]+)<\/loc>/g)]
+    .map((match) => match[1].replaceAll("&amp;", "&").trim())
+    .filter(Boolean)
+    .map((value) => new URL(value, siteUrl))
+    .filter((url) => url.origin === new URL(siteUrl).origin);
+  if (sitemapUrls.length === 0) {
+    throw new Error("[サイトマップ温め] sitemap.xml から子サイトマップURLを取得できませんでした。");
+  }
+
+  const pending = [...new Set(sitemapUrls.map((url) => url.toString()))];
+  const failures = [];
+  let succeeded = 0;
+  const worker = async () => {
+    while (pending.length > 0) {
+      const target = pending.shift();
+      if (!target) return;
+      try {
+        const response = await fetch(target, {
+          headers: { accept: "application/xml" },
+          signal: AbortSignal.timeout(120_000),
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        await response.arrayBuffer();
+        succeeded += 1;
+      } catch (error) {
+        failures.push(`${target}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+  };
+
+  await Promise.all(Array.from({ length: Math.min(6, pending.length) }, worker));
+  console.log(`[サイトマップ温め] ${succeeded}/${sitemapUrls.length} 成功`);
+  if (failures.length > 0) {
+    throw new Error(`[サイトマップ温め] ${failures.length}件失敗: ${failures.join(" / ")}`);
+  }
 }
 
 function usage() {
@@ -138,7 +186,8 @@ if (!requestedTask || (requestedTask !== "all" && !TASK_GROUPS[requestedTask] &&
       );
       try {
         console.log(`[再検証] ${requestedTask} の更新処理後に本番キャッシュを更新します。`);
-        await revalidateProduction(cacheTasks);
+        const siteUrl = await revalidateProduction(cacheTasks);
+        await warmProductionSitemaps(siteUrl);
       } catch (error) {
         console.error(
           "[再検証失敗]",
