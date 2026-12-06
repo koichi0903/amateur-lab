@@ -181,50 +181,70 @@ type AmateurWorkSitemapRow = {
   fetched_at: string | null;
 };
 
-const getQualityAmateurWorks = unstable_cache(
-  async (): Promise<Array<{ content_id: string; fetched_at: string | null }>> => {
-    const candidates: Array<{ content_id: string; fetched_at: string | null }> = [];
-    const queryPage = async (from: number) => {
-      const { data, error } = await supabaseAdmin
-        .from("fanza_amateur_works")
-        .select("content_id,is_listed,missing_since,image_url,affiliate_url,prices,fetched_at")
-        .eq("is_listed", true)
-        .is("missing_since", null)
-        .order("content_id", { ascending: true })
-        .range(from, from + PAGE_SIZE - 1);
-      if (error) throw error;
-      return (data ?? []) as AmateurWorkSitemapRow[];
-    };
-
-    // Fetch at most eight 1000-row pages concurrently to keep cold sitemap
-    // generation bounded without loading raw API payloads.
-    const batchSize = PAGE_SIZE * 8;
-    for (let from = 0; ; from += batchSize) {
-      const pages = await Promise.all(Array.from({ length: 8 }, (_, index) => queryPage(from + index * PAGE_SIZE)));
-      for (const rows of pages) {
-        for (const row of rows) {
-          const image = row.image_url && typeof row.image_url === "object" && !Array.isArray(row.image_url)
-            ? row.image_url as Record<string, unknown>
-            : {};
-          const imageUrl = [image.large, image.small, image.list]
-            .find((value): value is string => typeof value === "string" && value.trim().length > 0) ?? null;
-          if (!isAmateurWorkIndexable({
-            contentId: row.content_id,
-            isListed: row.is_listed,
-            missingSince: row.missing_since,
-            imageUrl,
-            affiliateUrl: row.affiliate_url,
-            price: getAmateurWorkPrice(row.prices),
-          })) continue;
-          candidates.push({ content_id: row.content_id, fetched_at: row.fetched_at });
-        }
-      }
-      if (pages.some((rows) => rows.length < PAGE_SIZE)) break;
-    }
-    return candidates;
+const getListedAmateurWorkCount = unstable_cache(
+  async (): Promise<number> => {
+    const { count, error } = await supabaseAdmin
+      .from("fanza_amateur_works")
+      .select("content_id", { count: "exact", head: true })
+      .eq("is_listed", true)
+      .is("missing_since", null);
+    if (error) throw error;
+    return count ?? 0;
   },
-  ["seo-sitemap-amateur-works-quality-v1"],
+  ["seo-sitemap-amateur-work-listed-count-v2"],
   { revalidate: 3600, tags: ["fanza-amateur-catalog"] },
+);
+
+const getQualityAmateurWorkPage = unstable_cache(
+  async (chunkNumber: number): Promise<Array<{ content_id: string; fetched_at: string | null }>> => {
+    const from = (chunkNumber - 1) * PAGE_SIZE;
+    const { data, error } = await supabaseAdmin
+      .from("fanza_amateur_works")
+      .select("content_id,is_listed,missing_since,image_url,affiliate_url,prices,fetched_at")
+      .eq("is_listed", true)
+      .is("missing_since", null)
+      .order("content_id", { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+
+    return ((data ?? []) as AmateurWorkSitemapRow[]).flatMap((row) => {
+      const image = row.image_url && typeof row.image_url === "object" && !Array.isArray(row.image_url)
+        ? row.image_url as Record<string, unknown>
+        : {};
+      const imageUrl = [image.large, image.small, image.list]
+        .find((value): value is string => typeof value === "string" && value.trim().length > 0) ?? null;
+      if (!isAmateurWorkIndexable({
+        contentId: row.content_id,
+        isListed: row.is_listed,
+        missingSince: row.missing_since,
+        imageUrl,
+        affiliateUrl: row.affiliate_url,
+        price: getAmateurWorkPrice(row.prices),
+      })) return [];
+      return [{ content_id: row.content_id, fetched_at: row.fetched_at }];
+    });
+  },
+  ["seo-sitemap-amateur-work-page-v2"],
+  { revalidate: 3600, tags: ["fanza-amateur-catalog"] },
+);
+
+const getSitemapIndexPaths = unstable_cache(
+  async (): Promise<string[]> => {
+    const [workSitemaps, amateurActressSitemaps, amateurWorkSitemaps] = await Promise.all([
+      getWorkSitemapPaths(),
+      getAmateurActressSitemapPaths(),
+      getAmateurWorkSitemapPaths(),
+    ]);
+    return [
+      "/sitemaps/static.xml",
+      "/sitemaps/catalog.xml",
+      ...amateurActressSitemaps,
+      ...amateurWorkSitemaps,
+      ...workSitemaps,
+    ];
+  },
+  ["seo-sitemap-index-paths-v2"],
+  { revalidate: 3600 },
 );
 
 export function getStaticSitemapEntries(): SitemapEntry[] {
@@ -237,6 +257,10 @@ export async function getWorkSitemapPaths(): Promise<string[]> {
     { length: Math.ceil(count / PAGE_SIZE) },
     (_, index) => `/sitemaps/works-${index + 1}.xml`,
   );
+}
+
+export async function getSitemapIndexEntries(): Promise<string[]> {
+  return getSitemapIndexPaths();
 }
 
 function latestWorkLastModified(work: SitemapWork): string | null {
@@ -318,14 +342,13 @@ export async function getAmateurActressSitemapEntries(chunkNumber: number): Prom
 }
 
 export async function getAmateurWorkSitemapPaths(): Promise<string[]> {
-  return buildAmateurWorkSitemapPaths((await getQualityAmateurWorks()).length);
+  return buildAmateurWorkSitemapPaths(await getListedAmateurWorkCount());
 }
 
 export async function getAmateurWorkSitemapEntries(chunkNumber: number): Promise<SitemapEntry[]> {
   if (!Number.isInteger(chunkNumber) || chunkNumber < 1) return [];
-  const works = await getQualityAmateurWorks();
-  const from = (chunkNumber - 1) * PAGE_SIZE;
-  return works.slice(from, from + PAGE_SIZE).map((work) => ({
+  const works = await getQualityAmateurWorkPage(chunkNumber);
+  return works.map((work) => ({
     url: `${SITE_URL}/amateur/${encodeURIComponent(work.content_id)}`,
     lastModified: work.fetched_at,
     changeFrequency: "weekly",
