@@ -46,7 +46,7 @@ export default async function HomeSaleSummary({
           </div>
         </dl>
       )}
-      {campaign && (
+      {campaign?.endsAt && (
         <Link
           href={`/sale/value/${campaign.slug}`}
           className={`flex min-h-10 items-center justify-between gap-2 px-1 text-xs font-black text-rose-900 ${summary ? "mt-2 border-t border-rose-100 pt-1" : ""}`}

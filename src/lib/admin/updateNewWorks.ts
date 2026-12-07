@@ -22,6 +22,11 @@ import { restoreDiscontinuedWorks } from "./restoreDiscontinuedWorks";
 import { updateWorkWithApiPrices } from "./updateWorkWithApiPrices";
 import { notifySeriesAlertsForProducts } from "@/lib/pushNotifications";
 import { shouldCaptureSampleMovie } from "./sampleMovieCapture";
+import {
+  exceedsNewRegisterMissLimit,
+  newRegisterWarningMessage,
+  retryEmptyResultOnce,
+} from "./newWorkRegistrationPolicy";
 
 type NewProduct = Awaited<ReturnType<typeof getNewItems>>["products"][number];
 
@@ -37,7 +42,11 @@ type NewWork = {
 };
 
 type NewWorkUpdateOutcome = "updated" | "unchanged" | "incomplete";
-type NewWorkUpdateFailure = { productId: string; reason: string };
+type NewWorkUpdateFailure = {
+  productId: string;
+  reason: string;
+  severity?: "warning" | "error";
+};
 
 export class NewWorkPartialUpdateError extends Error {
   constructor(message: string, public readonly workIds: string[]) {
@@ -148,21 +157,38 @@ async function registerMissingNewWorks(
     await Promise.all(
       batch.map(async (product) => {
         try {
-          const item = await getDmmItem(product.productId);
+          let item: Awaited<ReturnType<typeof getDmmItem>>;
+          try {
+            item = await retryEmptyResultOnce(() => getDmmItem(product.productId));
+          } catch (error) {
+            failures.push({
+              productId: product.productId,
+              reason: "DMM API取得エラー: " + (error instanceof Error ? error.message : String(error)),
+              severity: "warning",
+            });
+            console.warn("[NEW_REGISTER_DEFERRED] DMM API取得失敗、次回の新作更新で再試行 " + product.productId, error);
+            return;
+          }
 
           if (!item) {
-            failures.push({ productId: product.productId, reason: "DMM APIから作品情報を取得できませんでした" });
-            console.warn(`[NEW_REGISTER_SKIP] DMM API未取得 ${product.productId}`);
+            failures.push({
+              productId: product.productId,
+              reason: "DMM APIから作品情報を取得できませんでした",
+              severity: "warning",
+            });
+            console.warn("[NEW_REGISTER_DEFERRED] DMM API未取得、次回の新作更新で再試行 " + product.productId);
             return;
           }
 
           const saved = await saveDmmItem(item, undefined, "NEW");
 
           if (!saved) {
-            failures.push({ productId: product.productId, reason: "DB登録結果を確認できませんでした" });
-            console.warn(
-              `[NEW_REGISTER_SKIP] DB登録失敗または登録済み ${product.productId}`,
-            );
+            failures.push({
+              productId: product.productId,
+              reason: "DB登録結果を確認できませんでした",
+              severity: "warning",
+            });
+            console.warn("[NEW_REGISTER_DEFERRED] DB登録未確認、次回の新作更新で再試行 " + product.productId);
             return;
           }
 
@@ -187,9 +213,10 @@ async function registerMissingNewWorks(
           failures.push({
             productId: product.productId,
             reason: error instanceof Error ? error.name : "UnknownError",
+            severity: "warning",
           });
-          console.error(
-            `[NEW_REGISTER_ERROR] ${product.productId}`,
+          console.warn(
+            "[NEW_REGISTER_DEFERRED] 次回の新作更新で再試行 " + product.productId,
             error,
           );
         }
@@ -264,10 +291,24 @@ export async function updateNewWorks() {
           registrationFailures.at(-1)!.productId,
           message,
         );
-        throw new NewWorkPartialUpdateError(
-          `${message.replace(/^INFO: /, "")}。登録に失敗した作品を確認してください。`,
-          registrationFailures.map((failure) => failure.productId),
+        const fatalFailures = registrationFailures.filter((failure) => failure.severity !== "warning");
+        const exceededMissLimit = exceedsNewRegisterMissLimit(products.length, registrationFailures.length);
+        if (fatalFailures.length > 0 || exceededMissLimit) {
+          throw new NewWorkPartialUpdateError(
+            message.replace(/^INFO: /, "") + "。個別失敗数が許容上限を超えたため新作工程を失敗扱いにしました。",
+            registrationFailures.map((failure) => failure.productId),
+          );
+        }
+
+        const warningMessage = newRegisterWarningMessage(registrationFailures.length);
+        await finishJob(
+          JOBS.NEW_UPDATE,
+          warningMessage ? message + "。これらの作品は次回の新作更新で再試行します。" : message,
         );
+        return {
+          workIds: updatedWorkIds,
+          ...(warningMessage ? { warning: warningMessage } : {}),
+        };
       }
       return { workIds: updatedWorkIds };
     }
@@ -320,8 +361,9 @@ export async function updateNewWorks() {
               failures.push({
                 productId: work.product_id,
                 reason: error instanceof Error ? error.name : "UnknownError",
+                severity: "warning",
               });
-              console.error(`[ERROR] stage移行失敗 ${work.product_id}`, error);
+              console.warn(`[NEW_WORK_DEFERRED] stage移行失敗、次回の新作更新で再試行 ${work.product_id}`, error);
             }
             return;
           }
@@ -367,15 +409,20 @@ export async function updateNewWorks() {
             } else if (outcome === "unchanged") {
               unchangedCount += 1;
             } else {
-              failures.push({ productId: work.product_id, reason: "価格更新を確認できませんでした" });
-              console.error(`[ERROR] update未完了 ${work.product_id}: Playwright/API結果が未確定`);
+              failures.push({
+                productId: work.product_id,
+                reason: "価格更新を確認できませんでした",
+                severity: "warning",
+              });
+              console.warn(`[NEW_WORK_DEFERRED] update未完了、次回の新作更新で再試行 ${work.product_id}: Playwright/API結果が未確定`);
             }
           } catch (error) {
             failures.push({
               productId: work.product_id,
               reason: error instanceof Error ? error.name : "UnknownError",
+              severity: "warning",
             });
-            console.error(`[ERROR] update失敗 ${work.product_id}`, error);
+            console.warn(`[NEW_WORK_DEFERRED] update失敗、次回の新作更新で再試行 ${work.product_id}`, error);
           }
         }),
       );
@@ -428,25 +475,37 @@ export async function updateNewWorks() {
       priorResultsUnknown,
     });
 
-    if (unresolvedCount > 0 || priorResultsUnknown) {
+    const fatalFailures = failures.filter((failure) => failure.severity !== "warning");
+    const exceededMissLimit = exceedsNewRegisterMissLimit(
+      Math.max(products.length, works.length + registrationFailures.length),
+      unresolvedCount,
+    );
+    if (fatalFailures.length > 0 || exceededMissLimit || priorResultsUnknown) {
       const unresolvedIds = failures.map((failure) => failure.productId);
       const workIds = [...new Set([...updatedWorkIds, ...unresolvedIds])];
       throw new NewWorkPartialUpdateError(
         priorResultsUnknown
           ? `${resultSummary.replace(/^INFO: /, "")}。再開前に処理済みだった${processedCount}件の個別結果を確認できないため、全件成功とは判定できません。先頭から再実行してください。`
-          : `${resultSummary.replace(/^INFO: /, "")}。未完了作品を確認するため、ジョブを失敗扱いにしました。`,
+          : `${resultSummary.replace(/^INFO: /, "")}。個別失敗数が許容上限を超えたため新作工程を失敗扱いにしました。`,
         workIds,
       );
     }
 
-    await finishJob(JOBS.NEW_UPDATE, resultSummary);
+    const warningMessage = newRegisterWarningMessage(unresolvedCount);
+    await finishJob(
+      JOBS.NEW_UPDATE,
+      warningMessage ? `${resultSummary}。これらの作品は次回の新作更新で再試行します。` : resultSummary,
+    );
     try {
       await notifySeriesAlertsForProducts(updatedWorkIds);
     } catch (notificationError) {
       console.error("[push] series notifications failed", notificationError);
     }
     console.log("新作更新完了");
-    return { workIds: updatedWorkIds };
+    return {
+      workIds: updatedWorkIds,
+      ...(warningMessage ? { warning: warningMessage } : {}),
+    };
   } catch (error) {
     console.error("updateNewWorks エラー:", error);
 

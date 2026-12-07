@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { SaleValueCampaign } from "@/lib/saleValueCampaigns";
 
 export default function SaleValueCampaignBanner({ campaign }: { campaign: SaleValueCampaign | null }) {
-  if (!campaign) return null;
+  if (!campaign || !campaign.endsAt) return null;
 
   const endsAt = new Date(campaign.endsAt);
   const endLabel = new Intl.DateTimeFormat("ja-JP", {

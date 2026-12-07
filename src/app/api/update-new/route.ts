@@ -17,7 +17,10 @@ export async function POST() {
 
     return NextResponse.json({
       success: true,
-      message: "新作更新が完了しました",
+      message: result?.warning
+        ? `新作更新が完了しました。${result.warning}`
+        : "新作更新が完了しました",
+      ...(result?.warning ? { warning: result.warning } : {}),
     });
   } catch (error) {
     console.error(error);

@@ -43,6 +43,14 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      {
+        source: "/sitemap.xml",
+        headers: [{ key: "Cache-Control", value: "public, s-maxage=21600, stale-while-revalidate=86400" }],
+      },
+      {
+        source: "/sitemaps/:path*",
+        headers: [{ key: "Cache-Control", value: "public, s-maxage=21600, stale-while-revalidate=86400" }],
+      },
       ...["/actress", "/actress/:name", "/actress/:name/page/:page"].map((source) => ({
         source,
         headers: [{ key: "Cache-Control", value: "public, s-maxage=43200, stale-while-revalidate=86400" }],
