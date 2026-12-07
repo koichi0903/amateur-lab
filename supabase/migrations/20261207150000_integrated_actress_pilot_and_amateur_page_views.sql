@@ -92,7 +92,7 @@ as $$
   amateur_history as (
     select
       ph.content_id,
-      min(ph.price) as lowest_observed_price,
+      min(nullif(regexp_replace(coalesce(ph.price, ''), '[^0-9]', '', 'g'), '')::integer) as lowest_observed_price,
       count(*)::bigint as history_rows,
       min(ph.observed_at) as first_observed_at,
       max(ph.observed_at) as last_observed_at
