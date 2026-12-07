@@ -35,9 +35,14 @@ async function searchWorks(query: string, params: SearchParams) {
     .select("id,product_id,title,image_url,score,price,sale_price,list_price,discount_rate,actress,maker,series,genre,sample_movie_url,review_average,review_count,sale_end_at,affiliate_url", { count: "exact" });
 
   if (query) {
-    const pattern = `%${escapeLikePattern(query)}%`;
+    const productIdQuery = query.replace(/[-－\s]/g, "");
     const filter = SEARCH_COLUMNS
-      .map((column) => `${column}.ilike.${quoteFilterValue(pattern)}`)
+      .filter((column) => column !== "product_id" || productIdQuery.length > 0)
+      .map((column) => {
+        const value = column === "product_id" ? productIdQuery : query;
+        const pattern = `%${escapeLikePattern(value)}%`;
+        return `${column}.ilike.${quoteFilterValue(pattern)}`;
+      })
       .join(",");
     worksQuery = worksQuery.or(filter);
   }
