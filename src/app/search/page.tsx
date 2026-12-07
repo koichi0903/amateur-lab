@@ -7,6 +7,9 @@ import { supabase } from "@/lib/supabase";
 import type { Work } from "@/types/work";
 import FanzaStyleWorkCard from "@/components/catalog/FanzaStyleWorkCard";
 import { buildInsightsForWorks, type HomePriceInsightWork } from "@/lib/getHomePriceInsights";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { getFanzaAmateurActressIndex } from "@/lib/dmm/fanzaAmateurCatalog";
+import { getEntityIndexSummaries, isEntityIndexable } from "@/lib/catalog/entityIndexSummaries";
 
 export const metadata: Metadata = pageMetadata({ title: "作品検索 | 発掘LAB", description: "作品名、品番、女優、メーカー、シリーズ、ジャンルからFANZA作品を検索できます。", canonical: "/search", robots: { index: false, follow: true } });
 
@@ -97,6 +100,60 @@ async function getSearchPriceInsights(works: Work[]) {
   }
 }
 
+async function searchAmateurWorks(query: string) {
+  const safeQuery = query.trim().slice(0, MAX_QUERY_LENGTH);
+  if (!safeQuery) return [];
+  const productIdQuery = safeQuery.replace(/[-－\\s]/g, "");
+  const escape = (value: string) => value.replace(/[\\\\%_]/g, "\\\\function splitValues(value: string | null) {").replace(/[(),]/g, " ");
+  const terms = [
+    `title.ilike.%${escape(safeQuery)}%`,
+    ...(productIdQuery ? [`product_id.ilike.%${escape(productIdQuery)}%`] : []),
+  ];
+  const { data, error } = await supabaseAdmin
+    .from("fanza_amateur_works")
+    .select("content_id,product_id,title")
+    .or(terms.join(","))
+    .order("api_date", { ascending: false, nullsFirst: false })
+    .limit(8);
+  if (error) throw error;
+  return data ?? [];
+}
+
+function normalizeActressText(value: string) {
+  return value.normalize("NFKC").toLocaleLowerCase("ja")
+    .replace(/[ァ-ヶ]/g, (character) => String.fromCharCode(character.charCodeAt(0) - 0x60))
+    .replace(/\\s+/g, "");
+}
+
+async function searchRegularActresses(query: string) {
+  const safeQuery = query.trim().slice(0, MAX_QUERY_LENGTH);
+  if (!safeQuery) return [];
+  const kana = normalizeActressText(safeQuery);
+  const escape = (value: string) => value.replace(/[\\\\%_]/g, "\\\\function splitValues(value: string | null) {").replace(/[(),]/g, " ");
+  const pattern = `%${escape(safeQuery)}%`;
+  const kanaPattern = `%${escape(kana)}%`;
+  const { data, error } = await supabase
+    .from("actress_profiles")
+    .select("dmm_actress_id,name,ruby")
+    .or(`name.ilike.${pattern},ruby.ilike.${pattern},ruby.ilike.${kanaPattern}`)
+    .limit(40);
+  if (error) throw error;
+  const summaries = await getEntityIndexSummaries("actress");
+  const indexableNames = new Set(summaries.filter((summary) => isEntityIndexable("actress", summary)).map((summary) => summary.name));
+  const seen = new Set<string>();
+  return (data ?? []).filter((profile) => {
+    if (!indexableNames.has(profile.name) || seen.has(profile.name)) return false;
+    seen.add(profile.name);
+    return true;
+  }).slice(0, 8);
+}
+
+async function searchAmateurActresses(query: string) {
+  if (!query.trim()) return [];
+  const result = await getFanzaAmateurActressIndex({ query: query.trim().slice(0, MAX_QUERY_LENGTH), sort: "count-desc", page: 1 });
+  return result.items.slice(0, 8);
+}
+
 function splitValues(value: string | null) {
   return value?.split(" / ").map((item) => item.trim()).filter(Boolean) ?? [];
 }
@@ -122,9 +179,22 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const hasSearchConditions = Boolean(query || params.genres || releaseFrom || releaseTo || params.minPrice || params.maxPrice || params.sale === "1" || params.sample === "1" || params.sort);
   const { works, totalCount, page, error } = await searchWorks(query, params);
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  const [amateurWorksResult, regularActressesResult, amateurActressesResult] = query
+    ? await Promise.allSettled([
+      searchAmateurWorks(query),
+      searchRegularActresses(query),
+      searchAmateurActresses(query),
+    ])
+    : [];
+  const amateurWorks = amateurWorksResult?.status === "fulfilled" ? amateurWorksResult.value : [];
+  const regularActresses = regularActressesResult?.status === "fulfilled" ? regularActressesResult.value : [];
+  const amateurActresses = amateurActressesResult?.status === "fulfilled" ? amateurActressesResult.value : [];
+  const crossSearchFailed = [amateurWorksResult, regularActressesResult, amateurActressesResult]
+    .some((result) => result?.status === "rejected");
+  const hasCrossSearchResults = amateurWorks.length > 0 || regularActresses.length > 0 || amateurActresses.length > 0;
   const searchInsights = await getSearchPriceInsights(works);
   const searchInsightsById = new Map(searchInsights.map((work) => [work.id, work]));
-  const discoveryWorks = !hasSearchConditions || (!error && works.length === 0) ? await getDiscoveryWorks() : [];
+  const discoveryWorks = !hasSearchConditions || (!error && works.length === 0 && !hasCrossSearchResults) ? await getDiscoveryWorks() : [];
   const suggestions = Array.from(
     new Set(
       discoveryWorks.flatMap((work) => [
@@ -143,7 +213,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           <section className="border-b border-slate-200 bg-white">
             <div className="mx-auto flex max-w-[1500px] flex-col gap-4 px-4 py-5 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
               <div>
-                <h1 className="mt-2 flex items-baseline gap-3 text-2xl font-black tracking-tight sm:text-3xl">検索結果 <span className="text-sm font-bold text-slate-500 sm:text-base">{totalCount}件</span></h1>
+                <h1 className="mt-2 flex items-baseline gap-3 text-2xl font-black tracking-tight sm:text-3xl">検索結果 <span className="text-sm font-bold text-slate-500 sm:text-base">通常作品 {totalCount}件</span></h1>
               </div>
               <form action="/search" className="flex items-center gap-3">
                 <input type="hidden" name="q" value={query} />
@@ -192,6 +262,28 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 {page < totalPages ? <Link href={buildSearchHref(params, page + 1)} className="rounded-xl bg-slate-950 px-5 py-3 text-sm font-black text-white transition hover:bg-pink-600">次へ</Link> : <span className="rounded-xl bg-slate-200 px-5 py-3 text-sm font-black text-slate-400">次へ</span>}
               </nav>}
             </>
+          )}
+          {query && (
+            <div className="mt-10 space-y-10">
+              <section aria-labelledby="amateur-work-results">
+                <h2 id="amateur-work-results" className="border-b border-slate-200 pb-3 text-xl font-black">素人作品 <span className="text-sm text-slate-500">{amateurWorks.length}件</span></h2>
+                {amateurWorks.length ? <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{amateurWorks.map((item: { content_id: string; product_id: string | null; title: string }) => <li key={item.content_id} className="rounded-2xl border border-slate-200 bg-white p-4"><Link href={`/amateur/${encodeURIComponent(item.content_id)}`} className="font-bold text-slate-900 hover:text-pink-600">{item.title}</Link>{item.product_id && <p className="mt-1 text-xs text-slate-500">{item.product_id}</p>}</li>)}</ul> : <p className="mt-4 text-sm text-slate-500">一致する素人作品はありません。</p>}
+              </section>
+              <section aria-labelledby="actress-results">
+                <h2 id="actress-results" className="border-b border-slate-200 pb-3 text-xl font-black">女優</h2>
+                <div className="mt-5 grid gap-8 md:grid-cols-2">
+                  <div>
+                    <h3 className="font-black text-slate-800">通常作品の女優 <span className="text-xs font-bold text-slate-500">{regularActresses.length}件</span></h3>
+                    {regularActresses.length ? <ul className="mt-3 space-y-2">{regularActresses.map((profile: { dmm_actress_id: string; name: string; ruby: string | null }) => <li key={profile.dmm_actress_id}><Link href={`/actress/${encodeURIComponent(profile.name)}`} className="font-bold text-pink-700 hover:underline">{profile.name}</Link>{profile.ruby && <span className="ml-2 text-sm text-slate-500">{profile.ruby}</span>}</li>)}</ul> : <p className="mt-3 text-sm text-slate-500">一致する通常側女優プロフィールはありません。</p>}
+                  </div>
+                  <div>
+                    <h3 className="font-black text-slate-800">素人作品の女優 <span className="text-xs font-bold text-slate-500">{amateurActresses.length}件</span></h3>
+                    {amateurActresses.length ? <ul className="mt-3 space-y-2">{amateurActresses.map((actress: { name: string }) => <li key={actress.name}><Link href={`/amateur/actress/${encodeURIComponent(actress.name)}`} className="font-bold text-pink-700 hover:underline">{actress.name}</Link></li>)}</ul> : <p className="mt-3 text-sm text-slate-500">一致する素人側女優プロフィールはありません。</p>}
+                  </div>
+                </div>
+              </section>
+              {crossSearchFailed && <p role="status" className="text-xs text-amber-700">一部の検索区分を読み込めませんでした。通常作品の結果は表示しています。</p>}
+            </div>
           )}
         </div>
       </main>
