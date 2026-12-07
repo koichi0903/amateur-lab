@@ -103,7 +103,7 @@ async function getSearchPriceInsights(works: Work[]) {
 async function searchAmateurWorks(query: string) {
   const safeQuery = query.trim().slice(0, MAX_QUERY_LENGTH);
   if (!safeQuery) return [];
-  const productIdQuery = safeQuery.replace(/[-－\\s]/g, "");
+  const productIdQuery = safeQuery.replace(/[-－\s]/g, "");
   const safeFilterValue = (value: string) => value.replace(/[\\%_]/g, "").replace(/[(),]/g, " ");
   const titlePattern = safeFilterValue(safeQuery);
   const productPattern = safeFilterValue(productIdQuery);
