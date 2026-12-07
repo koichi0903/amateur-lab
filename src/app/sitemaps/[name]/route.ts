@@ -1,7 +1,6 @@
 import { getSitemapResponse } from "@/lib/seoSitemap";
 
-export const revalidate = 3600;
-export const dynamic = "force-dynamic";
+export const revalidate = 21600;
 
 type SitemapRouteContext = {
   params: Promise<{ name: string }>;
