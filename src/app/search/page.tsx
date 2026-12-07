@@ -107,7 +107,8 @@ async function searchAmateurWorks(query: string) {
   const safeFilterValue = (value: string) => value.replace(/[\\%_]/g, "").replace(/[(),]/g, " ");
   const titlePattern = safeFilterValue(safeQuery);
   const productPattern = safeFilterValue(productIdQuery);
-  const terms = [`title.ilike.%${titlePattern}%`, ...(productPattern ? [`product_id.ilike.%${productPattern}%`] : [])];
+  const rawProductPattern = safeFilterValue(safeQuery);
+  const terms = [`title.ilike.%${titlePattern}%`, ...(productPattern ? [`product_id.ilike.%${productPattern}%`] : []), ...(rawProductPattern !== productPattern ? [`product_id.ilike.%${rawProductPattern}%`] : [])];
   const { data, error } = await supabaseAdmin
     .from("fanza_amateur_works")
     .select("content_id,product_id,title")
@@ -152,56 +153,6 @@ async function searchAmateurActresses(query: string) {
   const result = await getFanzaAmateurActressIndex({ query: query.trim().slice(0, MAX_QUERY_LENGTH), sort: "count-desc", page: 1 });
   return result.items.slice(0, 8);
 }
-function splitValues(value: string | null) {").replace(/[(),]/g, " ");
-  const terms = [
-    `title.ilike.%${escape(safeQuery)}%`,
-    ...(productIdQuery ? [`product_id.ilike.%${escape(productIdQuery)}%`] : []),
-  ];
-  const { data, error } = await supabaseAdmin
-    .from("fanza_amateur_works")
-    .select("content_id,product_id,title")
-    .or(terms.join(","))
-    .order("api_date", { ascending: false, nullsFirst: false })
-    .limit(8);
-  if (error) throw error;
-  return data ?? [];
-}
-
-function normalizeActressText(value: string) {
-  return value.normalize("NFKC").toLocaleLowerCase("ja")
-    .replace(/[ァ-ヶ]/g, (character) => String.fromCharCode(character.charCodeAt(0) - 0x60))
-    .replace(/\s+/g, "");
-}
-
-async function searchRegularActresses(query: string) {
-  const safeQuery = query.trim().slice(0, MAX_QUERY_LENGTH);
-  if (!safeQuery) return [];
-  const kana = normalizeActressText(safeQuery);
-  const escape = (value: string) => value.replace(/[\\\\%_]/g, "\\\\function splitValues(value: string | null) {").replace(/[(),]/g, " ");
-  const pattern = `%${escape(safeQuery)}%`;
-  const kanaPattern = `%${escape(kana)}%`;
-  const { data, error } = await supabase
-    .from("actress_profiles")
-    .select("dmm_actress_id,name,ruby")
-    .or(`name.ilike.${pattern},ruby.ilike.${pattern},ruby.ilike.${kanaPattern}`)
-    .limit(40);
-  if (error) throw error;
-  const summaries = await getEntityIndexSummaries("actress");
-  const indexableNames = new Set(summaries.filter((summary) => isEntityIndexable("actress", summary)).map((summary) => summary.name));
-  const seen = new Set<string>();
-  return (data ?? []).filter((profile) => {
-    if (!indexableNames.has(profile.name) || seen.has(profile.name)) return false;
-    seen.add(profile.name);
-    return true;
-  }).slice(0, 8);
-}
-
-async function searchAmateurActresses(query: string) {
-  if (!query.trim()) return [];
-  const result = await getFanzaAmateurActressIndex({ query: query.trim().slice(0, MAX_QUERY_LENGTH), sort: "count-desc", page: 1 });
-  return result.items.slice(0, 8);
-}
-
 function splitValues(value: string | null) {
   return value?.split(" / ").map((item) => item.trim()).filter(Boolean) ?? [];
 }
