@@ -4,17 +4,24 @@ import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
 import { readExternalAttribution } from "@/app/components/Analytics";
 
-const GUIDE_SLUG = "fanza-subscription-guide";
-const CTA_ID = "fanza-tv-official-banner";
+const DEFAULT_GUIDE_SLUG = "fanza-subscription-guide";
+const DEFAULT_CTA_ID = "fanza-tv-official-banner";
+const DEFAULT_CTA_KEY = "fanza-tv-official-banner";
 const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content"] as const;
 
 type GuideCtaEventName = "guide_cta_view" | "guide_affiliate_click";
+type Props = {
+  children: ReactNode;
+  guideSlug?: string;
+  ctaId?: string;
+  ctaKey?: string;
+};
 
-function buildEventParams(): Record<string, string> {
+function buildEventParams(guideSlug: string, ctaId: string): Record<string, string> {
   const attribution = readExternalAttribution();
   const params: Record<string, string> = {
-    guide_slug: GUIDE_SLUG,
-    cta_id: CTA_ID,
+    guide_slug: guideSlug,
+    cta_id: ctaId,
     page_path: window.location.pathname + window.location.search,
     transport_type: "beacon",
   };
@@ -25,7 +32,6 @@ function buildEventParams(): Record<string, string> {
 
   const currentParams = new URLSearchParams(window.location.search);
   let landingParams: URLSearchParams | null = null;
-
   if (attribution?.landingPath) {
     try {
       landingParams = new URL(attribution.landingPath, window.location.origin).searchParams;
@@ -42,13 +48,41 @@ function buildEventParams(): Record<string, string> {
   return params;
 }
 
-function sendGuideCtaEvent(eventName: GuideCtaEventName) {
+function sendGuideCtaEvent(eventName: GuideCtaEventName, guideSlug: string, ctaId: string) {
   if (typeof window.gtag !== "function") return false;
-  window.gtag("event", eventName, buildEventParams());
+  window.gtag("event", eventName, buildEventParams(guideSlug, ctaId));
   return true;
 }
 
-export default function GuideAffiliateCtaTracker({ children }: { children: ReactNode }) {
+function recordGuideAffiliateClick(guideSlug: string, ctaKey: string) {
+  const requestId = typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
+  void fetch("/api/guide-affiliate-click", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ guideSlug, ctaKey, requestId }),
+    keepalive: true,
+  }).then((response) => {
+    if (!response.ok) {
+      console.error("[guide-affiliate-click] request failed", { guideSlug, ctaKey, status: response.status });
+    }
+  }).catch((error: unknown) => {
+    console.error("[guide-affiliate-click] request could not be sent", {
+      guideSlug,
+      ctaKey,
+      error: error instanceof Error ? error.message : "unknown",
+    });
+  });
+}
+
+export default function GuideAffiliateCtaTracker({
+  children,
+  guideSlug = DEFAULT_GUIDE_SLUG,
+  ctaId = DEFAULT_CTA_ID,
+  ctaKey = DEFAULT_CTA_KEY,
+}: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const viewSentRef = useRef(false);
 
@@ -73,11 +107,7 @@ export default function GuideAffiliateCtaTracker({ children }: { children: React
       if (candidateImage && (!candidateImage.complete || candidateImage.naturalWidth === 0)) {
         if (image !== candidateImage) {
           image = candidateImage;
-          candidateImage.addEventListener(
-            "load",
-            () => observeVisibleAnchor(candidate),
-            { once: true },
-          );
+          candidateImage.addEventListener("load", () => observeVisibleAnchor(candidate), { once: true });
         }
         return;
       }
@@ -101,7 +131,7 @@ export default function GuideAffiliateCtaTracker({ children }: { children: React
             isViewable &&
             candidate.isConnected &&
             document.visibilityState === "visible" &&
-            sendGuideCtaEvent("guide_cta_view")
+            sendGuideCtaEvent("guide_cta_view", guideSlug, ctaId)
           ) {
             viewSentRef.current = true;
           }
@@ -123,7 +153,8 @@ export default function GuideAffiliateCtaTracker({ children }: { children: React
       if (!(target instanceof Element)) return;
       const clickedAnchor = target.closest("a[href]");
       if (clickedAnchor && banner.contains(clickedAnchor)) {
-        sendGuideCtaEvent("guide_affiliate_click");
+        sendGuideCtaEvent("guide_affiliate_click", guideSlug, ctaId);
+        recordGuideAffiliateClick(guideSlug, ctaKey);
       }
     };
 
@@ -150,8 +181,7 @@ export default function GuideAffiliateCtaTracker({ children }: { children: React
       root.removeEventListener("click", handleClick, true);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, []);
+  }, [ctaId, ctaKey, guideSlug]);
 
   return <div ref={rootRef}>{children}</div>;
 }
-
