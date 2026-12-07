@@ -269,6 +269,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             </section>
           ) : (
             <>
+              <h2 id="regular-work-results" className="mb-4 text-xl font-black">通常作品 <span className="text-sm text-slate-500">{totalCount}件</span></h2>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">{works.map((work) => <FanzaStyleWorkCard key={work.id} work={work} sourcePage="search" insight={searchInsightsById.get(work.id)} />)}</div>
               {totalPages > 1 && <nav aria-label="検索結果のページ" className="mt-10 flex items-center justify-center gap-3">
                 {page > 1 ? <Link href={buildSearchHref(params, page - 1)} className="rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-black text-slate-700 transition hover:border-pink-300 hover:text-pink-600">前へ</Link> : <span className="rounded-xl border border-slate-200 bg-slate-100 px-5 py-3 text-sm font-black text-slate-400">前へ</span>}
