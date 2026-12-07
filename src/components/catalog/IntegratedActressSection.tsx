@@ -82,3 +82,8 @@ export default async function IntegratedActressSection({
       ) : <p className="mt-3 rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">このページ範囲の素人作品を表示できませんでした。</p>}
 
       {Number(summary.amateur_work_count) > 24 && <div className="mt-5 text-center"><Link href={amateurPageHref} className="inline-flex rounded bg-slate-950 px-5 py-3 text-sm font-black text-white">素人側の全作品を見る →</Link></div>}
+
+      <p className="mt-4 text-xs text-slate-500">統合件数は、通常作品の作品IDと、出演者照合が確定した素人作品のcontent_idを別々に数えた合計です。</p>
+    </section>
+  );
+}
