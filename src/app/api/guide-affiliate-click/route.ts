@@ -7,6 +7,8 @@ const GUIDE_CTA_KEYS: Record<string, ReadonlySet<string>> = {
   "fanza-sale-timing": new Set(["bottom"]),
   "fanza-registration": new Set(["inline", "bottom"]),
   "fanza-vr-guide": new Set(["service-1", "bottom"]),
+  "fanza-subscription-guide": new Set(["fanza-tv-official-banner"]),
+  "first-purchase": new Set(["fanza-tv-trial-banner"]),
 };
 
 export async function POST(request: Request) {
