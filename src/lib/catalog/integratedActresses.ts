@@ -44,11 +44,16 @@ const getCachedIntegratedActressSummary = unstable_cache(
 );
 
 export function getIntegratedActressSummary(actressName: string) {
-  return getCachedIntegratedActressSummary(actressName.trim().slice(0, 100));
+  const normalized = actressName.trim().slice(0, 100);
+  if (!INTEGRATED_ACTRESS_PILOT_NAMES.includes(normalized as (typeof INTEGRATED_ACTRESS_PILOT_NAMES)[number])) {
+    return Promise.resolve(null);
+  }
+  return getCachedIntegratedActressSummary(normalized);
 }
 
 export async function getIntegratedActressNames(performerNames: string[]) {
-  const names = [...new Set(performerNames.map((name) => name.trim()).filter(Boolean))];
+  const pilotNames = new Set<string>(INTEGRATED_ACTRESS_PILOT_NAMES);
+  const names = [...new Set(performerNames.map((name) => name.trim()).filter((name) => pilotNames.has(name)))];
   if (!names.length) return [];
 
   const { data, error } = await supabaseAdmin
