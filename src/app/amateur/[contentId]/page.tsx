@@ -6,6 +6,8 @@ import FanzaAmateurTopCard from "@/components/catalog/FanzaAmateurTopCard";
 import FanzaAmateurDetailHero from "@/components/catalog/FanzaAmateurDetailHero";
 import Breadcrumb from "@/app/components/Breadcrumb";
 import ProductJsonLd from "@/app/components/ProductJsonLd";
+import AmateurWorkPageViewTracker from "@/app/components/AmateurWorkPageViewTracker";
+import IntegratedActressLinks from "@/components/catalog/IntegratedActressLinks";
 import { addConfirmedPerformersToAmateurItems, getFanzaAmateurCatalogWork, getFanzaAmateurRelatedWorks, getFanzaAmateurSamplePlayerUrl, type FanzaAmateurCatalogItem, type FanzaAmateurHomeCard } from "@/lib/dmm/fanzaAmateurCatalog";
 import { pageMetadata } from "@/lib/seo";
 
@@ -101,6 +103,7 @@ export default async function FanzaAmateurWorkPage({ params }: { params: Promise
     <>
       <Header />
       <main className="min-h-screen bg-gray-100 py-8 pb-24 text-slate-950 md:pb-8">
+        <AmateurWorkPageViewTracker contentId={item.content_id} price={item.currentPrice ?? null} discountRate={(() => { const listPrice = Number(item.prices?.list_price?.match(/[0-9]+/)?.[0] ?? 0); return listPrice > (item.currentPrice ?? 0) ? Math.round((1 - (item.currentPrice ?? 0) / listPrice) * 100) : null; })()} />
         <div className="mx-auto max-w-[1500px] px-4 sm:px-6">
           <Breadcrumb variant="compact" items={[{ label: "トップ", href: "/" }, { label: "FANZA素人作品", href: "/amateur" }, { label: "作品詳細" }]} />
           <ProductJsonLd work={{
@@ -115,6 +118,7 @@ export default async function FanzaAmateurWorkPage({ params }: { params: Promise
           <section className="mt-0 p-0 sm:p-8">
             <FanzaAmateurDetailHero item={itemWithPerformers} fetchedAt={fetchedAt} volume={textValue(rawItem.volume)} officialSampleEmbedUrl={getFanzaAmateurSamplePlayerUrl(item)} sampleMovieMp4Url={mp4Url} sampleImages={samples} priceHistory={priceHistory} />
           </section>
+          <IntegratedActressLinks actressNames={itemWithPerformers.confirmedPerformers ?? []} />
 
           {relatedWorks.length > 0 && <section className="mt-12">
             <div className="mb-5 flex items-center gap-3"><span className="h-7 w-1 rounded-full bg-pink-500" aria-hidden="true" /><h2 className="text-2xl font-black text-zinc-900">関連作品</h2></div>
