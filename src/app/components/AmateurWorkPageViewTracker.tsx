@@ -11,7 +11,7 @@ type Props = {
   sourcePage?: AffiliateSource;
 };
 
-const PREFIX = "hakkutsu-lab:amateur-work-page-view:v1";
+const PREFIX = "hakkutsu-lab:amateur-work-page-view:v2";
 
 export default function AmateurWorkPageViewTracker({
   contentId,
