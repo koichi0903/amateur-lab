@@ -193,7 +193,7 @@ export default function ScheduleStatusPanel() {
                 ) : null}
                 {schedule.recoveredStages?.length ? (
                   <p className="mt-3 rounded-lg bg-emerald-500/10 p-2 text-xs text-emerald-300">
-                    失敗後に回復した工程: {schedule.recoveredStages.map((stage) => JOB_LABELS[stage] ?? stage).join("・")}
+                    失敗後に完了した工程（工程状態の記録）: {schedule.recoveredStages.map((stage) => JOB_LABELS[stage] ?? stage).join("・")}
                   </p>
                 ) : schedule.lastFailure && schedule.lastSuccess &&
                   Date.parse(schedule.lastSuccess.finished_at ?? "") > Date.parse(schedule.lastFailure.finished_at ?? "") ? (

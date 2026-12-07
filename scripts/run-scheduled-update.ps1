@@ -130,7 +130,7 @@ try {
     if ($nodeExitCode -ne 0) {
         # Prefer the terminal stage error. Earlier readiness ECONNREFUSED lines
         # can be transient and must not replace the actual failed-stage detail.
-        $terminalFailurePattern = '\[工程失敗\]|\[失敗\]|\[再検証失敗\]'
+        $terminalFailurePattern = '\[工程失敗\]|\[失敗\]|\[再検証失敗\]|\[再検証\]'
         $failureDetail = $updateOutput |
             Where-Object { $_ -match $terminalFailurePattern } |
             Select-Object -Last 1
