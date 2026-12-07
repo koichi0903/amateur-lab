@@ -2,13 +2,14 @@ export type SaleValueCampaign = {
   slug: string;
   name: string;
   startsAt: string;
-  endsAt: string;
+  endsAt: string | null;
   startsAtLabel: string;
-  endsAtLabel: string;
+  endsAtLabel: string | null;
   /** The timestamp as stored in public.works.sale_end_at (UTC wall-clock). */
-  saleEndAtStored: string;
-  salePrice: number;
+  saleEndAtStored: string | null;
+  salePrice: number | null;
   productIds?: string[];
+  selectionMode?: "campaign-products" | "current-active-sales";
   description: string;
 };
 
@@ -18,6 +19,18 @@ export type SaleValueCampaign = {
  * end timestamp, price, period labels, and public slug.
  */
 export const saleValueCampaigns: SaleValueCampaign[] = [
+  {
+    slug: "year-end-2026",
+    name: "FANZA年末セール｜記録最安値順",
+    startsAt: "2026-12-20T15:00:00Z",
+    endsAt: null,
+    startsAtLabel: "2026年12月21日（開始予定）",
+    endsAtLabel: null,
+    saleEndAtStored: null,
+    salePrice: null,
+    selectionMode: "current-active-sales",
+    description: "年末セールに向けた先行ページです。現在開催中として発掘LABに登録されているセール作品から、価格履歴と現在価格を比較できる作品を掲載しています。年末セール開始時に対象内容へ更新します。",
+  },
   {
     slug: "100yen-2026-first-wave",
     name: "厳選！ビデオ100円セール 第1弾",
@@ -73,6 +86,7 @@ export function getSaleValueCampaign(slug: string) {
 export function getActiveSaleValueCampaign(now = new Date()) {
   return saleValueCampaigns
     .filter((campaign) => {
+      if (campaign.selectionMode === "current-active-sales" || !campaign.endsAt) return false;
       const startsAt = Date.parse(campaign.startsAt);
       const endsAt = Date.parse(campaign.endsAt);
       return Number.isFinite(startsAt) && Number.isFinite(endsAt) && now.getTime() >= startsAt && now.getTime() <= endsAt;

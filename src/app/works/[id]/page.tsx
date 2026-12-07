@@ -36,6 +36,28 @@ type WorkDetail = Work & {
 };
 
 const WORK_DETAIL_REVALIDATE_SECONDS = 15 * 60;
+const RELATED_WORKS_LOG_INTERVAL_MS = 5 * 60 * 1000;
+let lastRelatedWorksFailureLogAt = 0;
+let suppressedRelatedWorksFailureCount = 0;
+
+function logRelatedWorksFailure(workId: number, error: unknown) {
+  const now = Date.now();
+  if (now - lastRelatedWorksFailureLogAt < RELATED_WORKS_LOG_INTERVAL_MS) {
+    suppressedRelatedWorksFailureCount += 1;
+    return;
+  }
+  const suppressedCount = suppressedRelatedWorksFailureCount;
+  lastRelatedWorksFailureLogAt = now;
+  suppressedRelatedWorksFailureCount = 0;
+  const row = error && typeof error === "object" ? error as { code?: unknown; message?: unknown } : {};
+  console.warn("[work-detail] related works query failed; optional section omitted", {
+    workId,
+    code: typeof row.code === "string" ? row.code : "unknown",
+    message: typeof row.message === "string" ? row.message : "unknown error",
+    suppressedCount,
+  });
+}
+
 const workDetailCacheTag = (workId: string | number) => `work-detail:${String(workId)}`;
 const workDetailProductCacheTag = (productId: string) => `work-detail-product:${productId}`;
 
@@ -209,7 +231,7 @@ const getRelatedWorks = cache(
       p_maker: mainMaker || null,
     });
     if (error) {
-      console.error("[work-detail] failed to load related works", { workId, error });
+      logRelatedWorksFailure(workId, error);
       return [];
     }
 

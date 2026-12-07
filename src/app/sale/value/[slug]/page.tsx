@@ -26,8 +26,31 @@ function parsePage(value?: string) {
   return Number.isInteger(page) && page > 0 ? page : 1;
 }
 
-async function fetchCampaignWorks(campaign: NonNullable<ReturnType<typeof getSaleValueCampaign>>, ended: boolean) {
+async function fetchCampaignWorks(campaign: NonNullable<ReturnType<typeof getSaleValueCampaign>>, ended: boolean, now: number) {
   const rows: CampaignWork[] = [];
+  if (campaign.selectionMode === "current-active-sales") {
+    const { data, error } = await supabase
+      .from("works")
+      .select(CAMPAIGN_COLUMNS)
+      .eq("is_on_sale", true)
+      .gt("sale_end_at", new Date(now).toISOString().replace(/Z$/, ""))
+      .not("sale_price", "is", null)
+      .gt("sale_price", 0)
+      .not("image_url", "is", null)
+      .neq("image_url", "")
+      .not("affiliate_url", "is", null)
+      .neq("affiliate_url", "")
+      .order("discount_rate", { ascending: false, nullsFirst: false })
+      .order("id", { ascending: true })
+      .limit(300);
+    if (error) throw new Error("Failed to load prelaunch sale works.");
+    return ((data ?? []) as unknown as CampaignWork[]).filter((work) =>
+      work.price > 0 && work.sale_price != null && work.sale_price > 0 && work.sale_price < work.price &&
+      Boolean(work.image_url && work.affiliate_url),
+    );
+  }
+
+  if (campaign.salePrice == null || campaign.saleEndAtStored == null) return rows;
   const pageSize = 500;
   let offset = 0;
   let targetCount: number | null = null;
@@ -76,8 +99,10 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
   const page = parsePage(query.page);
   // eslint-disable-next-line react-hooks/purity -- one server timestamp keeps active prices and the history window consistent.
   const now = Date.now();
-  const { status } = getSaleValueTiming(campaign.startsAt, campaign.endsAt, now);
-  const allWorks = await fetchCampaignWorks(campaign, status === "ended");
+  const status = campaign.selectionMode === "current-active-sales"
+    ? "prelaunch"
+    : getSaleValueTiming(campaign.startsAt, campaign.endsAt ?? campaign.startsAt, now).status;
+  const allWorks = await fetchCampaignWorks(campaign, status === "ended", now);
   let comparisons = new Map<number, SaleValueComparison>();
   try {
     // Compute from the whole campaign before ranking or paginating.
@@ -96,6 +121,9 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
     ? new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric" }).format(parseDatabaseDate(lastUpdated) ?? new Date(lastUpdated))
     : "取得日時不明";
   const pageHref = (target: number) => target <= 1 ? `/sale/value/${slug}` : `/sale/value/${slug}?page=${target}`;
+  const periodLabel = campaign.selectionMode === "current-active-sales"
+    ? `2026年12月21日開始予定｜開催中セールから割引率上位 ${rankedWorks.length} 作品（${priceDate}時点）`
+    : `${campaign.startsAtLabel}〜${campaign.endsAtLabel ?? "期間未確定"}`;
 
   return (
     <>
@@ -106,12 +134,16 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
             <Link href="/sale" className="text-xs font-bold text-slate-500 hover:text-pink-600">開催中のFANZAセールを見る</Link>
             <p className="mt-5 hidden text-xs font-black tracking-widest text-pink-600 sm:block">RECORDED LOW PRICE CHECK</p>
             <h1 className="mt-1.5 text-2xl font-black sm:mt-2 sm:text-5xl">{campaign.name}</h1>
-            <CampaignStatus key={campaign.slug} startsAt={campaign.startsAt} endsAt={campaign.endsAt} initialNow={now} />
+            {campaign.selectionMode === "current-active-sales" ? (
+              <p className="mt-2 text-xs font-bold text-slate-600">年末セール開始前の先行ページ｜掲載内容は現在開催中セールの上位作品です</p>
+            ) : campaign.endsAt ? (
+              <CampaignStatus key={campaign.slug} startsAt={campaign.startsAt} endsAt={campaign.endsAt} initialNow={now} />
+            ) : null}
             <p className="mt-3 hidden max-w-3xl text-sm leading-7 text-slate-600 sm:block">定価からの割引率だけではなく、発掘LABの記録上の最安値と比べて、現在どれだけ近い価格かを確認できます。</p>
             <dl className="mt-2 grid grid-cols-[1.2fr_.8fr_1fr] divide-x divide-slate-200 rounded-lg border border-slate-200 bg-slate-50 text-[11px] leading-tight sm:hidden">
               <div className="min-w-0 px-2 py-2">
                 <dt className="font-bold text-slate-500">セール期間</dt>
-                <dd className="mt-1 font-black" title={`${campaign.startsAtLabel}〜${campaign.endsAtLabel}`}>{formatCompactSaleValuePeriod(campaign.startsAt, campaign.endsAt)}</dd>
+                <dd className="mt-1 font-black" title={periodLabel}>{campaign.selectionMode === "current-active-sales" ? "12/21開始予定" : campaign.endsAt ? formatCompactSaleValuePeriod(campaign.startsAt, campaign.endsAt) : "期間未確定"}</dd>
               </div>
               <div className="min-w-0 px-2 py-2">
                 <dt className="font-bold text-slate-500">対象件数</dt>
@@ -123,7 +155,7 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
               </div>
             </dl>
             <dl className="mt-6 hidden gap-3 text-sm sm:grid sm:grid-cols-3">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><dt className="text-xs font-bold text-slate-500">セール期間</dt><dd className="mt-1 font-black">{campaign.startsAtLabel}〜{campaign.endsAtLabel}</dd></div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><dt className="text-xs font-bold text-slate-500">掲載内容</dt><dd className="mt-1 font-black">{periodLabel}</dd></div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><dt className="text-xs font-bold text-slate-500">対象件数</dt><dd className="mt-1 font-black">{rankedWorks.length.toLocaleString("ja-JP")}作品</dd></div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><dt className="text-xs font-bold text-slate-500">価格取得日</dt><dd className="mt-1 font-black">{priceDate}</dd></div>
             </dl>
