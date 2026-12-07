@@ -33,11 +33,19 @@ const getCachedIntegratedActressSummary = unstable_cache(
     if (mappingError) throw new Error(`統合女優の対応付けを読み込めませんでした: ${mappingError.message}`);
     if (!mapping?.standard_actress_name) return null;
 
-    const { data, error } = await supabaseAdmin.rpc("get_integrated_actress_summary", {
+    let result = await supabaseAdmin.rpc("get_integrated_actress_summary", {
       p_actress_name: actressName,
     });
-    if (error) throw new Error(`統合女優の集計を読み込めませんでした: ${error.message}`);
-    return ((data ?? [])[0] ?? null) as IntegratedActressSummary | null;
+    if (result.error && /statement timeout|canceling statement/i.test(result.error.message)) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      result = await supabaseAdmin.rpc("get_integrated_actress_summary", {
+        p_actress_name: actressName,
+      });
+    }
+    if (result.error) {
+      throw new Error(`統合女優の集計を読み込めませんでした: ${result.error.message}`);
+    }
+    return ((result.data ?? [])[0] ?? null) as IntegratedActressSummary | null;
   },
   ["integrated-actress-summary-v1"],
   { revalidate: 3_600, tags: ["integrated-actress-pilot"] },
