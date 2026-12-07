@@ -1,6 +1,8 @@
 $ErrorActionPreference = "Stop"
 $runner = Join-Path $PSScriptRoot "run-scheduled-update.ps1"
+$retryCheck = Join-Path $PSScriptRoot "daily-0030-retry.mjs"
 $powershell = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+$node = "F:\HakkutsuLAB\runtime\nodejs\node.exe"
 $settings = New-ScheduledTaskSettingsSet `
     -StartWhenAvailable `
     -WakeToRun `
@@ -25,6 +27,13 @@ $definitions = @(
         Trigger = New-ScheduledTaskTrigger -Daily -At "10:30"
     },
     @{
+        Name = "HakkutsuLAB-0100-Retry-0030"
+        Script = $retryCheck
+        Executable = $node
+        Arguments = "`"$retryCheck`""
+        Trigger = New-ScheduledTaskTrigger -Daily -At "01:00"
+    },
+    @{
         Name = "HakkutsuLAB-TueFri-1800"
         Group = "tue-fri-1800"
         Trigger = New-ScheduledTaskTrigger -Weekly -WeeksInterval 1 -DaysOfWeek Tuesday, Friday -At "18:00"
@@ -37,15 +46,20 @@ $definitions = @(
 )
 
 foreach ($definition in $definitions) {
-    $arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$runner`" $($definition.Group)"
-    $action = New-ScheduledTaskAction -Execute $powershell -Argument $arguments -WorkingDirectory (Split-Path -Parent $PSScriptRoot)
+    $descriptionGroup = if ($definition.Group) { $definition.Group } else { "daily-0030 retry check" }
+    if ($definition.Script) {
+        $action = New-ScheduledTaskAction -Execute $definition.Executable -Argument $definition.Arguments -WorkingDirectory (Split-Path -Parent $PSScriptRoot)
+    } else {
+        $arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$runner`" $($definition.Group)"
+        $action = New-ScheduledTaskAction -Execute $powershell -Argument $arguments -WorkingDirectory (Split-Path -Parent $PSScriptRoot)
+    }
     Register-ScheduledTask `
         -TaskName $definition.Name `
         -Action $action `
         -Trigger $definition.Trigger `
         -Settings $settings `
         -Principal $principal `
-        -Description "HakkutsuLAB local update: $($definition.Group)" `
+        -Description "HakkutsuLAB local update: $descriptionGroup" `
         -Force | Out-Null
     Write-Host "Registered: $($definition.Name)"
 }

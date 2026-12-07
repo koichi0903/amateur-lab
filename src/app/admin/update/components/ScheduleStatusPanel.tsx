@@ -19,6 +19,12 @@ type Schedule = {
   latest: Run | null;
   lastSuccess: Run | null;
   lastFailure: Run | null;
+  recoveredStages: string[];
+};
+
+type PriceFreshness = {
+  latestPriceJobCompletedAt: string | null;
+  priceDataDateJst: string | null;
 };
 
 const LABELS: Record<string, string> = {
@@ -44,9 +50,23 @@ const STATUS_COLORS: Record<Run["status"], string> = {
   stale: "text-orange-300",
 };
 
+const JOB_LABELS: Record<string, string> = {
+  reserve: "予約作品",
+  new_update: "新作",
+  semi_new: "準新作",
+  old: "旧作",
+  sale: "セール",
+  ended_sale: "終了セール",
+  ranking: "ランキング",
+  score: "スコア",
+  amateur_api_catalog: "素人作品カタログ",
+  missing_prices: "価格補完",
+};
+
 function formatDate(value: string | null | undefined) {
   if (!value) return "記録なし";
   return new Intl.DateTimeFormat("ja-JP", {
+    timeZone: "Asia/Tokyo",
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
@@ -67,6 +87,7 @@ function formatElapsed(value: string | null | undefined) {
 
 export default function ScheduleStatusPanel() {
   const [schedules, setSchedules] = useState<Schedule[]>([]);
+  const [priceFreshness, setPriceFreshness] = useState<PriceFreshness | null>(null);
   const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {
@@ -78,10 +99,12 @@ export default function ScheduleStatusPanel() {
         if (!response.ok) return;
         const payload = (await response.json()) as {
           schedules?: Schedule[];
+          priceFreshness?: PriceFreshness;
           unavailable?: boolean;
         };
         if (!cancelled) {
           setSchedules(payload.schedules ?? []);
+          setPriceFreshness(payload.priceFreshness ?? null);
           setUnavailable(Boolean(payload.unavailable));
         }
       } catch (error) {
@@ -112,6 +135,15 @@ export default function ScheduleStatusPanel() {
           監視テーブルのSQL適用後、次回の自動実行から履歴が表示されます。
         </p>
       ) : (
+        <>
+        <div className="mb-4 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm">
+          <p className="font-bold text-zinc-200">全体の価格データ</p>
+          <p className="mt-1 text-zinc-400">
+            最終価格工程の完了: {formatDate(priceFreshness?.latestPriceJobCompletedAt)}
+            <span className="mx-2 text-zinc-600">·</span>
+            価格取得日: {priceFreshness?.priceDataDateJst ?? "記録なし"}（JST）
+          </p>
+        </div>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {schedules.map((schedule) => {
             const status = schedule.latest?.status;
@@ -159,10 +191,21 @@ export default function ScheduleStatusPanel() {
                     {schedule.latest.error_message}
                   </p>
                 ) : null}
+                {schedule.recoveredStages?.length ? (
+                  <p className="mt-3 rounded-lg bg-emerald-500/10 p-2 text-xs text-emerald-300">
+                    失敗後に回復した工程: {schedule.recoveredStages.map((stage) => JOB_LABELS[stage] ?? stage).join("・")}
+                  </p>
+                ) : schedule.lastFailure && schedule.lastSuccess &&
+                  Date.parse(schedule.lastSuccess.finished_at ?? "") > Date.parse(schedule.lastFailure.finished_at ?? "") ? (
+                  <p className="mt-3 rounded-lg bg-emerald-500/10 p-2 text-xs text-emerald-300">
+                    失敗後の後続成功を確認（工程別の回復記録なし）
+                  </p>
+                ) : null}
               </article>
             );
           })}
         </div>
+        </>
       )}
     </section>
   );

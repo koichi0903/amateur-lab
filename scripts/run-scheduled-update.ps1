@@ -3,7 +3,9 @@ param(
     [ValidateSet("daily-0030", "daily-1030", "tue-fri-1800", "sunday-1800")]
     [string]$Group,
     [ValidateSet("amateur-api-catalog")]
-    [string]$Task
+    [string]$Task,
+    [ValidatePattern("^[0-9a-fA-F-]{36}$")]
+    [string]$RetryOfRunId
 )
 
 $ErrorActionPreference = "Stop"
@@ -32,7 +34,8 @@ $env:TMP = $taskTemp
 $logDir = 'F:\HakkutsuLAB\workspace\Users\DELL\AppData\Local\HakkutsuLAB\scheduled-update-logs'
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $taskSuffix = if ($Task) { "-task-$Task" } else { "" }
-$logPath = Join-Path $logDir "$timestamp-$Group$taskSuffix.log"
+$retrySuffix = if ($RetryOfRunId) { "-retry-$($RetryOfRunId.Substring(0, 8))" } else { "" }
+$logPath = Join-Path $logDir "$timestamp-$Group$taskSuffix$retrySuffix.log"
 $logFile = Split-Path -Leaf $logPath
 $runId = [guid]::NewGuid().ToString()
 $mutex = [System.Threading.Mutex]::new($false, "HakkutsuLAB-LocalUpdate")
@@ -93,6 +96,11 @@ try {
     $env:SCHEDULE_RUN_ID = $runId
     $env:SCHEDULE_PARENT_PID = $PID
     $env:SCHEDULE_GROUP = $Group
+    if ($RetryOfRunId) {
+        $env:SCHEDULE_RETRY_OF_RUN_ID = $RetryOfRunId
+        "[$(Get-Date -Format o)] Retry of original run: $RetryOfRunId" |
+            Tee-Object -FilePath $logPath -Append
+    }
     $env:SCHEDULE_PROGRESS_FILE = Join-Path $logDir "$Group.progress.json"
     # Windows PowerShell converts a native process's stderr lines into
     # ErrorRecord objects. With ErrorActionPreference=Stop, a warning written
@@ -120,12 +128,15 @@ try {
     }
 
     if ($nodeExitCode -ne 0) {
+        # Prefer the terminal stage error. Earlier readiness ECONNREFUSED lines
+        # can be transient and must not replace the actual failed-stage detail.
+        $terminalFailurePattern = '\[工程失敗\]|\[失敗\]|\[再検証失敗\]'
         $failureDetail = $updateOutput |
-            Where-Object { $_ -match '\[工程失敗\]' } |
+            Where-Object { $_ -match $terminalFailurePattern } |
             Select-Object -Last 1
-        if (-not $failureDetail) {
-            $failureDetail = $updateOutput |
-                Where-Object { $_ -match 'ECONNREFUSED' -or $_ -match 'readiness:timeout' } |
+        if (-not $failureDetail -and (Test-Path -LiteralPath $logPath)) {
+            $failureDetail = Get-Content -LiteralPath $logPath |
+                Where-Object { $_ -match $terminalFailurePattern } |
                 Select-Object -Last 1
         }
         if ($failureDetail) {
@@ -160,6 +171,7 @@ finally {
     Remove-Item Env:SCHEDULE_PARENT_PID -ErrorAction SilentlyContinue
     Remove-Item Env:SCHEDULE_GROUP -ErrorAction SilentlyContinue
     Remove-Item Env:SCHEDULE_PROGRESS_FILE -ErrorAction SilentlyContinue
+    Remove-Item Env:SCHEDULE_RETRY_OF_RUN_ID -ErrorAction SilentlyContinue
     if ($hasLock) {
         $mutex.ReleaseMutex()
     }
