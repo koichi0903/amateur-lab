@@ -11,6 +11,7 @@ import { supabase } from "@/lib/supabase";
 import { analyzerGuideArticles } from "@/lib/analyzerGuideContent";
 import { editorialGuides, reportDefinitions } from "@/lib/editorialContent";
 import { saleValueCampaigns } from "@/lib/saleValueCampaigns";
+import { INTEGRATED_ACTRESS_PILOT_NAMES } from "@/lib/catalog/integratedActresses";
 import { getFanzaAmateurActressIndex } from "@/lib/dmm/fanzaAmateurCatalog";
 import { getAmateurActressSitemapPaths as buildAmateurActressSitemapPaths, getAmateurActressSitemapUrls } from "@/lib/amateurActressSitemap";
 import { getAmateurWorkPrice, getAmateurWorkSitemapPaths as buildAmateurWorkSitemapPaths, isAmateurWorkIndexable } from "@/lib/amateurWorkIndexability";
@@ -352,7 +353,13 @@ export async function getCatalogSitemapEntries(): Promise<SitemapEntry[]> {
     );
   }
 
-  return entries;
+  entries.push(...INTEGRATED_ACTRESS_PILOT_NAMES.map((name) => ({
+    url: `${SITE_URL}/actress/${encodeURIComponent(name)}`,
+    changeFrequency: "weekly" as const,
+    priority: 0.7,
+  })));
+
+  return [...new Map(entries.map((entry) => [entry.url, entry])).values()];
 }
 
 export async function getAmateurActressSitemapPaths(): Promise<string[]> {

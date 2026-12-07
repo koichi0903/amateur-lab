@@ -8,6 +8,7 @@ import Breadcrumb from "@/app/components/Breadcrumb";
 import BreadcrumbJsonLd from "@/app/components/BreadcrumbJsonLd";
 import ProductJsonLd from "@/app/components/ProductJsonLd";
 import WorkPageViewTracker from "@/app/components/WorkPageViewTracker";
+import IntegratedActressLinks from "@/components/catalog/IntegratedActressLinks";
 import { pageMetadata, SITE_URL } from "@/lib/seo";
 import { isOfficialSampleMovieUrl } from "@/lib/officialSampleMovie";
 import { HAKKUTSU_SITE_DMM_AFFILIATE_ID } from "@/lib/dmm/siteAffiliateUrl";
@@ -468,6 +469,7 @@ export default async function WorkDetailPage(
   discountRate={mobileDisplayDiscountRate}
 />
       </section>
+      <IntegratedActressLinks actressNames={(work.actress ?? "").split(/[,、/|・]+/).map((name) => name.trim()).filter(Boolean)} />
 
       {purchaseAlternatives.length > 0 && (
         <section className="mt-8" aria-labelledby="purchase-alternatives-title">
