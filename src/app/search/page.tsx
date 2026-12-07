@@ -121,7 +121,7 @@ async function searchAmateurWorks(query: string) {
 function normalizeActressText(value: string) {
   return value.normalize("NFKC").toLocaleLowerCase("ja")
     .replace(/[ァ-ヶ]/g, (character) => String.fromCharCode(character.charCodeAt(0) - 0x60))
-    .replace(/\\s+/g, "");
+    .replace(/\s+/g, "");
 }
 
 async function searchRegularActresses(query: string) {
@@ -170,7 +170,7 @@ function splitValues(value: string | null) {").replace(/[(),]/g, " ");
 function normalizeActressText(value: string) {
   return value.normalize("NFKC").toLocaleLowerCase("ja")
     .replace(/[ァ-ヶ]/g, (character) => String.fromCharCode(character.charCodeAt(0) - 0x60))
-    .replace(/\\s+/g, "");
+    .replace(/\s+/g, "");
 }
 
 async function searchRegularActresses(query: string) {
