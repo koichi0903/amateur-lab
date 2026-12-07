@@ -127,7 +127,7 @@ function normalizeActressText(value: string) {
 async function searchRegularActresses(query: string) {
   const safeQuery = query.trim().slice(0, MAX_QUERY_LENGTH);
   if (!safeQuery) return [];
-  const kana = normalizeActressText(safeQuery);
+  const kana = normalizeActressText(safeQuery).replace(/[ぁ-ゖ]/g, (character) => String.fromCharCode(character.charCodeAt(0) + 0x60));
   const safeFilterValue = (value: string) => value.replace(/[\\%_]/g, "").replace(/[(),]/g, " ");
   const pattern = `%${safeFilterValue(safeQuery)}%`;
   const kanaPattern = `%${safeFilterValue(kana)}%`;
