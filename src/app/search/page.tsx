@@ -153,6 +153,14 @@ async function searchAmateurActresses(query: string) {
   const result = await getFanzaAmateurActressIndex({ query: query.trim().slice(0, MAX_QUERY_LENGTH), sort: "count-desc", page: 1 });
   return result.items.slice(0, 8);
 }
+async function captureSearchResult<T>(search: () => Promise<T[]>) {
+  try {
+    return { items: await search(), failed: false };
+  } catch {
+    return { items: [] as T[], failed: true };
+  }
+}
+
 function splitValues(value: string | null) {
   return value?.split(" / ").map((item) => item.trim()).filter(Boolean) ?? [];
 }
@@ -178,18 +186,21 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const hasSearchConditions = Boolean(query || params.genres || releaseFrom || releaseTo || params.minPrice || params.maxPrice || params.sale === "1" || params.sample === "1" || params.sort);
   const { works, totalCount, page, error } = await searchWorks(query, params);
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-  const [amateurWorksResult, regularActressesResult, amateurActressesResult] = query
-    ? await Promise.allSettled([
-      searchAmateurWorks(query),
-      searchRegularActresses(query),
-      searchAmateurActresses(query),
-    ])
-    : [];
-  const amateurWorks = amateurWorksResult?.status === "fulfilled" ? amateurWorksResult.value : [];
-  const regularActresses = regularActressesResult?.status === "fulfilled" ? regularActressesResult.value : [];
-  const amateurActresses = amateurActressesResult?.status === "fulfilled" ? amateurActressesResult.value : [];
-  const crossSearchFailed = [amateurWorksResult, regularActressesResult, amateurActressesResult]
-    .some((result) => result?.status === "rejected");
+  let amateurWorks: Awaited<ReturnType<typeof searchAmateurWorks>> = [];
+  let regularActresses: Awaited<ReturnType<typeof searchRegularActresses>> = [];
+  let amateurActresses: Awaited<ReturnType<typeof searchAmateurActresses>> = [];
+  let crossSearchFailed = false;
+  if (query) {
+    const [amateurWorksResult, regularActressesResult, amateurActressesResult] = await Promise.all([
+      captureSearchResult(() => searchAmateurWorks(query)),
+      captureSearchResult(() => searchRegularActresses(query)),
+      captureSearchResult(() => searchAmateurActresses(query)),
+    ]);
+    amateurWorks = amateurWorksResult.items;
+    regularActresses = regularActressesResult.items;
+    amateurActresses = amateurActressesResult.items;
+    crossSearchFailed = amateurWorksResult.failed || regularActressesResult.failed || amateurActressesResult.failed;
+  }
   const hasCrossSearchResults = amateurWorks.length > 0 || regularActresses.length > 0 || amateurActresses.length > 0;
   const searchInsights = await getSearchPriceInsights(works);
   const searchInsightsById = new Map(searchInsights.map((work) => [work.id, work]));
