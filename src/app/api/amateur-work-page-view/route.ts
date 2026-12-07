@@ -56,6 +56,7 @@ export async function POST(request: Request) {
       sourcePage,
       code: error.code,
     });
+    return NextResponse.json({ error: "Unable to record page view" }, { status: 500 });
   }
 
   return new NextResponse(null, { status: 204 });

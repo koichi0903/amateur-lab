@@ -11,7 +11,7 @@ type Props = {
   sourcePage?: AffiliateSource;
 };
 
-const PREFIX = "hakkutsu-lab:amateur-work-page-view:v1";
+const PREFIX = "hakkutsu-lab:amateur-work-page-view:v2";
 
 export default function AmateurWorkPageViewTracker({
   contentId,
@@ -20,10 +20,10 @@ export default function AmateurWorkPageViewTracker({
   sourcePage,
 }: Props) {
   const sentRef = useRef(false);
+  const inFlightRef = useRef(false);
 
   useEffect(() => {
-    if (sentRef.current) return;
-    sentRef.current = true;
+    if (sentRef.current || inFlightRef.current) return;
 
     let source: AffiliateSource = "direct";
     try {
@@ -34,25 +34,49 @@ export default function AmateurWorkPageViewTracker({
 
     const key = `${PREFIX}:${contentId}:${source}`;
     try {
-      if (window.sessionStorage.getItem(key)) return;
-      window.sessionStorage.setItem(key, "1");
+      if (window.sessionStorage.getItem(key)) {
+        sentRef.current = true;
+        return;
+      }
     } catch {
       // Continue when browser storage is unavailable.
     }
 
-    void fetch("/api/amateur-work-page-view", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      keepalive: true,
-      body: JSON.stringify({
-        contentId,
-        sourcePage: source,
-        price,
-        discountRate,
-        externalAttribution: readExternalAttribution(),
-        xPostKey: readXPostKey(),
-      }),
-    }).catch(() => undefined);
+    inFlightRef.current = true;
+    void (async () => {
+      try {
+        const response = await fetch("/api/amateur-work-page-view", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          keepalive: true,
+          body: JSON.stringify({
+            contentId,
+            sourcePage: source,
+            price,
+            discountRate,
+            externalAttribution: readExternalAttribution(),
+            xPostKey: readXPostKey(),
+          }),
+        });
+        if (!response.ok) {
+          console.warn("[amateur-work-page-view] request failed", { status: response.status });
+          return;
+        }
+
+        try {
+          window.sessionStorage.setItem(key, "1");
+        } catch {
+          // Keep the successful request even when browser storage is unavailable.
+        }
+        sentRef.current = true;
+      } catch (error) {
+        console.warn("[amateur-work-page-view] request failed", {
+          message: error instanceof Error ? error.message : "unknown",
+        });
+      } finally {
+        inFlightRef.current = false;
+      }
+    })();
   }, [contentId, discountRate, price, sourcePage]);
 
   return null;
