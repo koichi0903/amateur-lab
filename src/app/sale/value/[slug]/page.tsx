@@ -89,7 +89,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const campaign = getSaleValueCampaign(slug);
   if (!campaign) return {};
-  const title = campaign.name.includes("記録最安値順")
+  const title = campaign.name.endsWith("｜記録最安値順")
     ? `${campaign.name} | 発掘LAB`
     : `${campaign.name}｜記録最安値順 | 発掘LAB`;
   return pageMetadata({ title, description: campaign.description, canonical: `/sale/value/${campaign.slug}` });
