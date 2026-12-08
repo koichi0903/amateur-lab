@@ -11,7 +11,7 @@ export function jstDateKey(date = new Date()) {
 }
 
 export function getDaily1030WindowUtc(dateKey) {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(dateKey);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
   if (!match) throw new Error("dateKey must be YYYY-MM-DD");
   const [, year, month, day] = match;
   const localMidnightUtc = Date.UTC(Number(year), Number(month) - 1, Number(day)) - 9 * 60 * 60 * 1000;
