@@ -2,6 +2,7 @@ $taskNames = @(
     "HakkutsuLAB-0030",
     "HakkutsuLAB-1030",
     "HakkutsuLAB-0100-Retry-0030",
+    "HakkutsuLAB-1100-Retry-1030",
     "HakkutsuLAB-TueFri-1800",
     "HakkutsuLAB-Sunday-1800"
 )

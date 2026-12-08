@@ -1,6 +1,7 @@
 $ErrorActionPreference = "Stop"
 $runner = Join-Path $PSScriptRoot "run-scheduled-update.ps1"
 $retryCheck = Join-Path $PSScriptRoot "daily-0030-retry.mjs"
+$retryCheck1030 = Join-Path $PSScriptRoot "daily-1030-retry.mjs"
 $powershell = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
 $node = "F:\HakkutsuLAB\runtime\nodejs\node.exe"
 $settings = New-ScheduledTaskSettingsSet `
@@ -32,6 +33,14 @@ $definitions = @(
         Executable = $node
         Arguments = "`"$retryCheck`""
         Trigger = New-ScheduledTaskTrigger -Daily -At "01:00"
+    },
+    @{
+        Name = "HakkutsuLAB-1100-Retry-1030"
+        Group = "daily-1030-retry-check"
+        Script = $retryCheck1030
+        Executable = $node
+        Arguments = "`"$retryCheck1030`""
+        Trigger = New-ScheduledTaskTrigger -Daily -At "11:00"
     },
     @{
         Name = "HakkutsuLAB-TueFri-1800"
