@@ -2,6 +2,7 @@ $ErrorActionPreference = "Stop"
 $runner = Join-Path $PSScriptRoot "run-scheduled-update.ps1"
 $retryCheck = Join-Path $PSScriptRoot "daily-0030-retry.mjs"
 $retryCheck1030 = Join-Path $PSScriptRoot "daily-1030-retry.mjs"
+$myfansDailyRunner = Join-Path $PSScriptRoot "run-myfans-public-daily-capture.ps1"
 $powershell = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
 $node = "F:\HakkutsuLAB\runtime\nodejs\node.exe"
 $settings = New-ScheduledTaskSettingsSet `
@@ -41,6 +42,14 @@ $definitions = @(
         Executable = $node
         Arguments = "`"$retryCheck1030`""
         Trigger = New-ScheduledTaskTrigger -Daily -At "11:00"
+    },
+    @{
+        Name = "HakkutsuLAB-MyFans-Public-Daily"
+        Group = "MyFans public daily capture"
+        Script = $myfansDailyRunner
+        Executable = $powershell
+        Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$myfansDailyRunner`""
+        Trigger = New-ScheduledTaskTrigger -Daily -At "13:00"
     },
     @{
         Name = "HakkutsuLAB-TueFri-1800"
