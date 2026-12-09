@@ -11,10 +11,16 @@ export default function Hero({
   activeCatalog = "fanza",
   activeCampaign = null,
   mobileSummary,
+  newUserEntry,
+  trackedWorksCount,
+  lowestUpdatesCount,
 }: {
   activeCatalog?: "fanza" | "amateur";
   activeCampaign?: SaleValueCampaign | null;
   mobileSummary?: ReactNode;
+  newUserEntry?: ReactNode;
+  trackedWorksCount?: number | null;
+  lowestUpdatesCount?: number;
 }) {
   const [isOpen, setIsOpen] = useState(true);
   const isAmateur = activeCatalog === "amateur";
@@ -30,12 +36,13 @@ export default function Hero({
       <div className="mx-auto max-w-[1500px]">
         <div className="px-1 pb-4 sm:px-2">
           <h1 className="text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">{isAmateur ? "FANZA素人作品" : "FANZA作品の価格と買い時を比較"}</h1>
-          {!isAmateur && (
-            <div className="hidden sm:block">
-              <SaleValueCampaignBanner campaign={activeCampaign} />
-            </div>
-          )}
-          <p className="mt-2 text-sm leading-6 text-slate-600">{isAmateur ? "素人作品だけを、レビュー・キャンペーン・新着の棚から探せます。" : "現在価格、過去最安値、レビュー、セール終了時期を見ながら、今チェックしたい作品を探せます。"}</p>
+          {!isAmateur && <SaleValueCampaignBanner campaign={activeCampaign} />}
+          <p className="mt-2 text-sm leading-6 text-slate-600">{isAmateur ? "素人作品だけを、レビュー・キャンペーン・新着の棚から探せます。" : "価格履歴・最安値との距離・セールの動きをもとに、今チェックしたいFANZA作品を探せます。"}</p>
+          {!isAmateur && <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold text-slate-600">
+            {trackedWorksCount != null && <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5">価格を記録中 約{trackedWorksCount.toLocaleString("ja-JP")}作品</span>}
+            {lowestUpdatesCount != null && lowestUpdatesCount > 0 && <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5">最安値タイ・更新のピックアップ {lowestUpdatesCount}件</span>}
+          </div>}
+          {!isAmateur && newUserEntry}
           {mobileSummary}
           <div className="mt-4">
             <WorkCategorySwitch active={activeCatalog} />

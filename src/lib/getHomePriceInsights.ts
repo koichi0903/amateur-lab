@@ -60,6 +60,8 @@ export type HomePriceInsightWork = Pick<
   priceHistory: HomePricePoint[];
   priceWindowStartAt: string;
   priceWindowEndAt: string;
+  seriesDisplayName?: string;
+  seriesPeriod?: string | null;
 };
 
 export type HomePricePoint = {
@@ -230,6 +232,8 @@ function buildHeroInsight(
     priceHistory,
     priceWindowStartAt: windowStartAt,
     priceWindowEndAt: windowEndAt,
+    seriesDisplayName: currentRow.display_name,
+    seriesPeriod: currentPeriod,
   };
 }
 
@@ -297,6 +301,8 @@ export function buildPriceInsightFromRows(
     priceHistory,
     priceWindowStartAt: windowStartAt,
     priceWindowEndAt: windowEndAt,
+    seriesDisplayName: seriesLatest.display_name,
+    seriesPeriod: seriesLatest.period ?? null,
   };
 }
 
@@ -384,13 +390,14 @@ export async function fetchPriceHistory(productIds: string[], since: string) {
   return history;
 }
 
-export async function buildInsightsForWorks(
+export async function buildInsightsForWorksMeasured(
   works: HomePriceInsightWork[],
   since: string,
   options: { requireBuyTimingSignal?: boolean } = {},
 ) {
+  const startedAt = performance.now();
   const productIds = [...new Set(works.map((work) => work.product_id).filter(Boolean))];
-  if (!productIds.length) return [];
+  if (!productIds.length) return { insights: [] as HomePriceInsightWork[], historyRowCount: 0, elapsedMs: performance.now() - startedAt };
 
   const history = await fetchPriceHistory(productIds, since);
   const rowsByProduct = new Map<string, PriceHistoryRow[]>();
@@ -401,7 +408,7 @@ export async function buildInsightsForWorks(
   }
 
   const windowEndAt = new Date().toISOString();
-  return works
+  const insights = works
     .map((work) =>
       buildPriceInsightFromRows(
         work,
@@ -412,6 +419,16 @@ export async function buildInsightsForWorks(
       ),
     )
     .filter((work): work is HomePriceInsightWork => work !== null);
+  return { insights, historyRowCount: history.length, elapsedMs: performance.now() - startedAt };
+}
+
+export async function buildInsightsForWorks(
+  works: HomePriceInsightWork[],
+  since: string,
+  options: { requireBuyTimingSignal?: boolean } = {},
+) {
+  const result = await buildInsightsForWorksMeasured(works, since, options);
+  return result.insights;
 }
 
 export async function buildInsightsForWorkIds(
@@ -568,4 +585,3 @@ export const getHomePriceInsights = unstable_cache(
     tags: ["home-price-insights"],
   }
 );
-
