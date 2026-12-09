@@ -68,7 +68,7 @@ function extractFields(item) {
   else notes.is_on_sale = "公開表示にセール状態を明示する文言が見当たらない";
 
   const views = readExplicitMetric(item.metricNodes ?? [], [/閲覧|再生|views?/i]);
-  const likes = readExplicitMetric(item.metricNodes ?? [], [/いいね|likes?/i]);
+  const likes = readExplicitMetric(item.metricNodes ?? [], [/いいね|likes?|heart/i]);
   const saves = readExplicitMetric(item.metricNodes ?? [], [/保存|ブックマーク|saves?/i]);
   if (!views) notes.view_count = "公開カードに閲覧数のラベルと値の組が確認できない";
   else if (views.value === null) notes.view_count = `丸め表示のため整数化しない: ${views.display}`;
@@ -89,14 +89,20 @@ function extractFields(item) {
 }
 
 async function passAgeGate(page) {
-  const bodyText = await page.locator("body").innerText().catch(() => "");
-  if (!/18歳以上|年齢確認|年齢制限/.test(bodyText)) return;
-  for (const label of ["はい", "18歳以上です", "一般アダルト"]) {
-    const button = page.getByText(label, { exact: true }).first();
-    if (await button.count().catch(() => 0)) {
-      await button.click({ timeout: 2_000 }).catch(() => {});
-      await page.waitForTimeout(500);
-    }
+  const yesButton = page.getByRole("button", { name: "はい", exact: true });
+  await yesButton.waitFor({ state: "visible", timeout: 10_000 }).catch(() => {});
+  if (await yesButton.isVisible().catch(() => false)) {
+    await yesButton.click({ timeout: 10_000 });
+  }
+
+  // MyFans may show a second content-category dialog after age confirmation.
+  const adultCategory = page.getByText("一般アダルト", { exact: true }).first();
+  await adultCategory.waitFor({ state: "visible", timeout: 8_000 }).catch(() => {});
+  if (await adultCategory.isVisible().catch(() => false)) {
+    await adultCategory.click({ timeout: 10_000 });
+    const applyButton = page.getByRole("button", { name: "反映する", exact: true });
+    await applyButton.waitFor({ state: "visible", timeout: 5_000 });
+    await applyButton.click({ timeout: 10_000 });
   }
 }
 
@@ -111,8 +117,10 @@ async function collectCreator(browser, creator) {
     await page.waitForLoadState("domcontentloaded", { timeout: 15_000 }).catch(() => {});
 
     const singleSaleTab = page.getByText("単品販売", { exact: true }).first();
-    if (!(await singleSaleTab.count().catch(() => 0))) {
-      throw new Error("公開プロフィールに「単品販売」タブが表示されません。");
+    await singleSaleTab.waitFor({ state: "visible", timeout: 15_000 }).catch(() => {});
+    if (!(await singleSaleTab.isVisible().catch(() => false))) {
+      const bodyText = await page.locator("body").innerText().catch(() => "");
+      throw new Error(`公開プロフィールに「単品販売」タブが表示されません。画面末尾: ${bodyText.slice(-500)}`);
     }
     await singleSaleTab.click({ timeout: 10_000 });
     await page.waitForTimeout(1_000);
@@ -154,7 +162,8 @@ async function collectCreator(browser, creator) {
             };
           })
           .filter((node) => node.ariaLabel || node.title || node.testId || node.iconClass || node.iconName);
-        const title = anchor.getAttribute("aria-label")
+        const title = anchor.querySelector("img[alt]")?.getAttribute("alt")
+          || anchor.getAttribute("aria-label")
           || anchor.getAttribute("title")
           || displayText.slice(0, 500);
         result.push({ href, title: title.slice(0, 500), displayText: displayText.slice(0, 1200), metricNodes });
