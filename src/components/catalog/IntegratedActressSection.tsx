@@ -4,6 +4,7 @@ import Link from "next/link";
 import FanzaAmateurTopCard from "@/components/catalog/FanzaAmateurTopCard";
 import { getFanzaAmateurActressWorks } from "@/lib/dmm/fanzaAmateurCatalog";
 import { getIntegratedActressSummary } from "@/lib/catalog/integratedActresses";
+import MiniPriceHistoryChart from "@/components/home/MiniPriceHistoryChart";
 
 function number(value: number | string | null | undefined) {
   return Number(value ?? 0).toLocaleString("ja-JP");
@@ -68,6 +69,29 @@ export default async function IntegratedActressSection({
         <p className="mt-1">通常側：{number(summary.regular_history_work_count)}作品・{number(summary.regular_history_row_count)}件（{date(summary.regular_history_first_at)}〜{date(summary.regular_history_last_at)}）。素人側：{number(summary.amateur_history_work_count)}作品・{number(summary.amateur_history_row_count)}件（{date(summary.amateur_history_first_at)}〜{date(summary.amateur_history_last_at)}）。</p>
         <p className="mt-1 text-slate-500">最安値判定と価格観測は各作品側の保存履歴を使用します。両チャンネルの履歴定義が異なるため、観測件数は分けて表示しています。</p>
       </div>
+
+      {amateurPage?.cards.some((card) => card.item.currentPrice != null && card.priceHistory.some((point) => !point.isCurrent)) && (
+        <div className="mt-4 rounded-lg border border-slate-200 p-3 sm:p-4">
+          <h3 className="text-sm font-black text-slate-900">素人作品の代表価格推移（直近90日）</h3>
+          <p className="mt-1 text-xs leading-5 text-slate-500">確定照合された作品の先頭24件を対象に、API保存の代表価格を表示します。プラン別履歴が揃わないため、プランを分けたセール周期の推定には使いません。</p>
+          <div className="mt-3 grid gap-3 lg:grid-cols-3">
+            {amateurPage.cards
+              .filter((card) => card.item.currentPrice != null && card.priceHistory.some((point) => !point.isCurrent))
+              .slice(0, 3)
+              .map((card) => {
+                const current = card.item.currentPrice as number;
+                const low = card.lowestObservedPrice ?? current;
+                const gap = Math.max(0, current - low);
+                return <article key={card.item.content_id} className="rounded-lg bg-slate-50 p-3">
+                  <h4 className="line-clamp-2 min-h-10 text-xs font-black">{card.item.title}</h4>
+                  <p className="mt-1 text-xs font-bold">現在 ¥{current.toLocaleString("ja-JP")} · 観測最安 ¥{low.toLocaleString("ja-JP")}{gap ? ` · 差 ¥${gap.toLocaleString("ja-JP")}` : " · 最安値タイ"}</p>
+                  <div className="mt-2 rounded-md border border-slate-200 bg-white p-2"><MiniPriceHistoryChart points={card.priceHistory} windowStartAt={card.priceWindowStartAt} windowEndAt={card.priceWindowEndAt} lowPrice={low} currentPrice={current} variant="compact" /></div>
+                  <p className="mt-1 text-[11px] text-slate-500">価格観測 {card.priceHistory.filter((point) => !point.isCurrent).length}件 · 代表価格</p>
+                </article>;
+              })}
+          </div>
+        </div>
+      )}
 
       <div className="mt-6 flex items-center gap-2"><span className="h-6 w-1 rounded bg-pink-500" /><h2 className="text-lg font-black">FANZA素人の統合作品一覧</h2><span className="text-xs font-bold text-slate-500">({number(summary.amateur_work_count)}件)</span></div>
       {amateurPage?.cards.length ? (
