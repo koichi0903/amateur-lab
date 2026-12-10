@@ -10,7 +10,6 @@ export default function RankingSection({
   moreHref = "/ranking",
   eyebrow = "RANKING",
   tone = "white",
-  tone = "white",
 }: {
   works: Work[];
   priceInsightsByWorkId?: ReadonlyMap<number, HomePriceInsightWork>;
