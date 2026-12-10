@@ -180,7 +180,7 @@ function MoreCard({ href, spanFullRow = false }: { href: string; spanFullRow?: b
   );
 }
 
-function SignalCard({ work, color, itemListName, index, rank }: { work: SignalWork; color: "blue" | "green"; itemListName: string; index: number; rank?: number }) {
+function SignalCard({ work, color, itemListName, index, rank, showSourceLabel = false }: { work: SignalWork; color: "blue" | "green"; itemListName: string; index: number; rank?: number; showSourceLabel?: boolean }) {
   const featured = itemListName === "buy_timing";
   const cardClass = featured
     ? "group min-w-0 overflow-hidden rounded-xl border-2 border-amber-200 bg-white shadow-md transition hover:-translate-y-0.5 hover:border-pink-300 hover:shadow-lg md:rounded-2xl"
@@ -192,7 +192,7 @@ function SignalCard({ work, color, itemListName, index, rank }: { work: SignalWo
           <div className="relative aspect-[4/3] w-full md:aspect-square">
             <WorkImage src={work.imageUrl} alt={work.title} className="object-cover transition duration-300 group-hover:scale-105" sizes="(max-width: 640px) 45vw, 180px" />
             {rank != null && <span className="absolute left-2 top-2 flex h-7 w-7 items-center justify-center rounded-md bg-white/95 text-base font-black text-slate-950 shadow-sm md:h-9 md:w-9 md:rounded-lg md:text-xl">{rank}</span>}
-            {work.channel === "amateur" && <span className="absolute right-2 top-2 rounded-md bg-slate-950/90 px-1.5 py-1 text-[10px] font-black text-white shadow-sm sm:px-2 sm:text-[12px]">FANZA素人</span>}
+            {showSourceLabel && <span className="absolute right-2 top-2 rounded-md bg-slate-950/90 px-1.5 py-1 text-[10px] font-black text-white shadow-sm sm:px-2 sm:text-[12px]">{work.channel === "amateur" ? "FANZA素人" : "FANZA作品"}</span>}
           </div>
         </div>
         <PriceFields work={work} color={color} />
@@ -215,7 +215,7 @@ function SignalCard({ work, color, itemListName, index, rank }: { work: SignalWo
   return <Link href={work.href} className={cardClass}>{body}</Link>;
 }
 
-function InsightRow({ eyebrow, title, href, works, kind }: { eyebrow: string; title: string; href?: string; works: SignalWork[]; kind: "lowest" | "drops" | "buy" }) {
+function InsightRow({ eyebrow, title, href, works, kind, showSourceLabel }: { eyebrow: string; title: string; href?: string; works: SignalWork[]; kind: "lowest" | "drops" | "buy"; showSourceLabel: boolean }) {
   if (!works.length) return null;
   const color = kind === "lowest" ? "green" : "blue";
   const visibleWorks = works.slice(0, kind === "buy" ? 3 : 5);
@@ -224,12 +224,12 @@ function InsightRow({ eyebrow, title, href, works, kind }: { eyebrow: string; ti
       <HomeSectionHeader eyebrow={eyebrow} title={title} href={href} hideMoreOnMobile nowrapSuffix={kind === "buy" ? "ランキング" : undefined} />
       {kind === "buy" ? (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-1 md:gap-5 lg:grid-cols-3">
-          {visibleWorks.map((work, index) => <SignalCard key={work.key} work={work} color="pink" itemListName="buy_timing" index={index + 1} rank={index + 1} />)}
+          {visibleWorks.map((work, index) => <SignalCard key={work.key} work={work} color="pink" itemListName="buy_timing" index={index + 1} rank={index + 1} showSourceLabel={showSourceLabel} />)}
           {href && <MoreCard href={href} spanFullRow={visibleWorks.length % 2 === 0} />}
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-5">
-          {visibleWorks.map((work, index) => <div key={work.key} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}><SignalCard work={work} color={color} itemListName={kind === "lowest" ? "record_low" : "price_drop"} index={index + 1} /></div>)}
+          {visibleWorks.map((work, index) => <div key={work.key} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}><SignalCard work={work} color={color} itemListName={kind === "lowest" ? "record_low" : "price_drop"} index={index + 1} showSourceLabel={showSourceLabel} /></div>)}
           {href && <MoreCard href={href} spanFullRow={visibleWorks.length % 2 === 0} />}
         </div>
       )}
@@ -244,9 +244,9 @@ export default function PriceInsightTabSections({ regularCandidates, amateurCard
   const showingAmateurOnly = filter === "amateur";
   return (
     <div className="space-y-16">
-      <InsightRow eyebrow="LOWEST UPDATE" title="過去最安値タイ・更新" href={showingAmateurOnly ? undefined : "/deals/lowest-price"} works={rows.lowestUpdates} kind="lowest" />
-      <InsightRow eyebrow="PRICE DROP" title="価格急落" href={showingAmateurOnly ? undefined : "/sale"} works={rows.priceDrops} kind="drops" />
-      <InsightRow eyebrow="BUY TIMING" title="今日の買い時ランキング" href={showingAmateurOnly ? undefined : "/price-insights"} works={rows.buyTiming} kind="buy" />
+      <InsightRow eyebrow="LOWEST UPDATE" title="過去最安値タイ・更新" href={showingAmateurOnly ? undefined : "/deals/lowest-price"} works={rows.lowestUpdates} kind="lowest" showSourceLabel={filter === "all"} />
+      <InsightRow eyebrow="PRICE DROP" title="価格急落" href={showingAmateurOnly ? undefined : "/sale"} works={rows.priceDrops} kind="drops" showSourceLabel={filter === "all"} />
+      <InsightRow eyebrow="BUY TIMING" title="今日の買い時ランキング" href={showingAmateurOnly ? undefined : "/price-insights"} works={rows.buyTiming} kind="buy" showSourceLabel={filter === "all"} />
     </div>
   );
 }
