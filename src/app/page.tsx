@@ -9,7 +9,7 @@ import ManufacturerSaleCycleSection from "@/components/home/ManufacturerSaleCycl
 import HomeActressSaleSection from "@/components/home/HomeActressSaleSection";
 import { supabase } from "@/lib/supabase";
 import type { Work } from "@/types/work";
-import { buildInsightsForWorks, getHomePriceInsights, type HomePriceInsightWork } from "@/lib/getHomePriceInsights";
+import { buildInsightsForWorks, getHomeDailyRecordLowCount, type HomePriceInsightWork } from "@/lib/getHomePriceInsights";
 import { getHomeRanking } from "@/lib/getHomeRanking";
 import { NON_VR_GENRE_OR_FILTER, isNonVrWork, isVrWork } from "@/lib/vr";
 import { sortTrendingWorks } from "@/lib/trendingRanking";
@@ -96,8 +96,8 @@ export default async function Home() {
     [],
   );
   const topCardPriceInsightsById = new Map(topCardPriceInsights.map((work) => [work.id, work]));
-  const [homePriceSignals, homeStats] = await Promise.all([
-    recoverHomeData("price intelligence", getHomePriceInsights(), { priceDrops: [], lowestUpdates: [], buyTiming: [], all: [], lowestUpdatesCount: null }),
+  const [lowestUpdatesCount, homeStats] = await Promise.all([
+    recoverHomeData("today record-low count", getHomeDailyRecordLowCount(), null),
     recoverHomeData("site statistics", (async () => {
       const { data, error } = await supabase
         .from("site_statistics")
@@ -109,6 +109,23 @@ export default async function Home() {
       return data;
     })(), null),
   ]);
+  const homePriceSignals = {
+    // Reuse the same-series 90-day history already loaded for the visible home
+    // catalog cards. The all-catalog refresh below previously timed out at DB
+    // statement_timeout and left the entire intelligence block empty.
+    lowestUpdates: topCardPriceInsights
+      .filter((work) => work.currentPrice <= work.low90Price)
+      .sort((a, b) => b.buyScore - a.buyScore || a.id - b.id)
+      .slice(0, 5),
+    priceDrops: topCardPriceInsights
+      .filter((work) => work.dropAmount > 0)
+      .sort((a, b) => b.dropRate - a.dropRate || b.dropAmount - a.dropAmount)
+      .slice(0, 5),
+    buyTiming: [...topCardPriceInsights]
+      .sort((a, b) => b.buyScore - a.buyScore || a.id - b.id)
+      .slice(0, 60),
+    lowestUpdatesCount,
+  };
   const trackedWorksCount = homeStats?.total_works ?? null;
   const makerCount = homeStats?.total_makers ?? null;
   const featuredWork = homePriceSignals.lowestUpdates[0] ?? homePriceSignals.priceDrops[0] ?? homePriceSignals.buyTiming[0] ?? null;
