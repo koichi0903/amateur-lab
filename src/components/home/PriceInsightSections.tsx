@@ -27,18 +27,18 @@ function PriceFields({ work, color = "pink" }: { work: HomePriceInsightWork; col
       <p className={`mt-0.5 text-lg font-black tabular-nums md:mt-1 md:text-xl ${colorClass}`}>{formatPrice(work.currentPrice)}</p>
       <p className="mt-0.5 text-[12px] font-bold text-slate-600 md:mt-1 md:text-[14px]">通常価格 <span className="line-through">{formatPrice(normal)}</span></p>
       <p className="mt-1 text-[11px] font-bold text-emerald-800 md:mt-2 md:text-[13px]">記録最安（90日） {formatPrice(work.low90Price)}</p>
-      <p className="mt-1 inline-flex rounded-md bg-pink-50 px-1.5 py-0.5 text-[11px] font-black text-pink-800 md:px-2 md:py-1 md:text-[13px]">{discountRate(work)}% OFF</p>
+      <p className="mt-1 inline-flex rounded-md bg-pink-50 px-1.5 py-0.5 text-[11px] font-black text-pink-800 md:mt-2 md:px-2 md:py-1 md:text-[13px]">{discountRate(work)}% OFF</p>
     </div>
   );
 }
 
 function InsightCard({ work, color, itemListName, index }: { work: HomePriceInsightWork; color: "blue" | "green"; itemListName: string; index: number }) {
   return (
-    <TrackedWorkLink href={workDetailHref(work.id, "home")} workId={work.id} title={work.title} itemListName={itemListName} index={index} className="group min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:border-pink-300 hover:shadow-md md:rounded-2xl">
+    <TrackedWorkLink href={workDetailHref(work.id, "home")} workId={work.id} title={work.title} itemListName={itemListName} index={index} className="group min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:border-pink-300 hover:shadow-md">
       <div className="grid grid-cols-1 gap-2 p-2 md:grid-cols-[42%_minmax(0,1fr)] md:gap-3 md:p-3">
-        <div className="relative self-start overflow-hidden rounded-lg bg-slate-100 md:rounded-xl">
+        <div className="relative self-start overflow-hidden rounded-lg bg-slate-100">
           <div className="relative aspect-[4/3] w-full md:aspect-square">
-            <WorkImage src={work.image_url} alt={work.title} className="object-cover transition duration-300 group-hover:scale-105" sizes="(max-width: 767px) 45vw, 180px" />
+            <WorkImage src={work.image_url} alt={work.title} className="object-cover transition duration-300 group-hover:scale-105" sizes="(max-width: 640px) 45vw, 180px" />
           </div>
         </div>
         <PriceFields work={work} color={color} />
@@ -59,7 +59,7 @@ function BuyTimingFeature({ work, rank }: { work: HomePriceInsightWork; rank: nu
       <div className="grid grid-cols-1 items-start gap-2 p-2 md:grid-cols-[42%_minmax(0,1fr)] md:gap-3 md:p-3">
         <div className="relative self-start overflow-hidden rounded-lg bg-slate-100 md:rounded-xl">
           <div className="relative aspect-[4/3] w-full md:aspect-square">
-            <WorkImage src={work.image_url} alt={work.title} className="object-cover transition duration-300 group-hover:scale-105" sizes="(max-width: 767px) 45vw, 300px" />
+            <WorkImage src={work.image_url} alt={work.title} className="object-cover transition duration-300 group-hover:scale-105" sizes="(max-width: 640px) 45vw, 300px" />
             <span className="absolute left-2 top-2 flex h-7 w-7 items-center justify-center rounded-md bg-white/95 text-base font-black text-slate-950 shadow-sm md:h-9 md:w-9 md:rounded-lg md:text-xl">{rank}</span>
           </div>
         </div>
