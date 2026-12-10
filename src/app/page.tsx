@@ -2,8 +2,7 @@ import Header from "@/components/layout/Header";
 import Link from "next/link";
 import type { Metadata } from "next";
 import Hero from "@/components/home/hero/Hero";
-import RankingSection from "@/components/home/ranking/RankingSection";
-import { AmateurSaleSection, NewSection, SaleSection } from "@/components/home/HomeSections";
+import HomeWorkCatalog from "@/components/home/HomeWorkCatalog";
 import PriceInsightSections from "@/components/home/PriceInsightSections";
 import ManufacturerSaleCycleSection from "@/components/home/ManufacturerSaleCycleSection";
 import HomeActressSaleSection from "@/components/home/HomeActressSaleSection";
@@ -63,7 +62,7 @@ export default async function Home() {
         .order("realtime_rank", { ascending: true, nullsFirst: false })
         .order("review_count", { ascending: false, nullsFirst: false })
         .limit(20))(), { success: true, data: [], error: null, count: 0, status: 200, statusText: "OK" }),
-      recoverHomeData("amateur sale", getFanzaAmateurHomeSections().then((sections) => sections.campaign), []),
+      recoverHomeData("amateur sections", getFanzaAmateurHomeSections(), { popular: [], campaign: [], latest: [], totalCount: 0 }),
       recoverHomeData("new", (async () => supabase
         .from("works")
         .select("id,product_id,title,image_url,actress,genre,maker,score,price,sale_price,list_price,discount_rate,review_average,review_count,release_date,sale_end_at,affiliate_url")
@@ -81,7 +80,9 @@ export default async function Home() {
 
   const rankingWorks = rankingResult as Work[];
   const saleWorks = ((saleResult.data ?? []) as Work[]).filter(isNonVrWork).slice(0, 20);
-  const amateurCampaignCards = amateurCampaignResult.slice(0, 12);
+  const amateurCampaignCards = amateurCampaignResult.campaign.slice(0, 12);
+  const amateurPopularCards = amateurCampaignResult.popular.slice(0, 12);
+  const amateurLatestCards = amateurCampaignResult.latest.slice(0, 12);
   const newWorks = ((newResult.data ?? []) as Work[]).filter(isNonVrWork).slice(0, 12);
   const vrWorks = sortTrendingWorks(((vrRankingResult.data ?? []) as Work[]).filter(isVrWork)).slice(0, 12);
   const topCardPriceInsights = await recoverHomeData(
@@ -150,11 +151,16 @@ export default async function Home() {
         <ManufacturerSaleCycleSection works={saleCycleWorks} />
         <HomeActressSaleSection />
         <FanzaTvTrialAffiliateCta />
-        <SaleSection works={saleWorks} priceInsightsByWorkId={topCardPriceInsightsById} />
-        <AmateurSaleSection cards={amateurCampaignCards} />
-        <NewSection works={newWorks} priceInsightsByWorkId={topCardPriceInsightsById} />
-        <RankingSection works={rankingWorks} priceInsightsByWorkId={topCardPriceInsightsById} />
-        <RankingSection works={vrWorks} priceInsightsByWorkId={topCardPriceInsightsById} title="VR人気ランキング" moreHref="/vr" eyebrow="VR × 人気 × レビュー" tone="slate" />
+        <HomeWorkCatalog
+          saleWorks={saleWorks}
+          amateurCampaignCards={amateurCampaignCards}
+          newWorks={newWorks}
+          amateurLatestCards={amateurLatestCards}
+          rankingWorks={rankingWorks}
+          amateurPopularCards={amateurPopularCards}
+          vrWorks={vrWorks}
+          priceInsights={topCardPriceInsights}
+        />
         <p className="mx-auto max-w-[1200px] px-4 pb-6 text-[13px] leading-5 text-slate-500">FANZA作品の価格を記録し、買い時を数字で確かめられる価格履歴サイトです。現在価格・過去の記録最安値・価格推移を同じ画面で比べられます。</p>
       </main>
     </>
