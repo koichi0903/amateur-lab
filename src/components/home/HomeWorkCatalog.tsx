@@ -39,6 +39,7 @@ function CatalogSection({
   priceInsightsByWorkId,
   itemListName,
   hideChart = false,
+  showRecordedLow = false,
   tone = "slate",
 }: {
   title: string;
@@ -49,6 +50,7 @@ function CatalogSection({
   priceInsightsByWorkId: ReadonlyMap<number, HomePriceInsightWork>;
   itemListName: string;
   hideChart?: boolean;
+  showRecordedLow?: boolean;
   tone?: "white" | "slate";
 }) {
   const visibleEntries = entries.slice(0, 5);
@@ -76,7 +78,7 @@ function CatalogSection({
                     card={entry.item}
                     showChart={!hideChart}
                     showRank={false}
-                    showRecordedLow={false}
+                    showRecordedLow={showRecordedLow}
                     sourcePage="amateur"
                     homeLayout
                     sourceLabel={filter === "all" ? "素人" : undefined}
@@ -132,7 +134,7 @@ export default function HomeWorkCatalog({
 
   return (
     <>
-      <CatalogSection title="セールの人気順" eyebrow="SALE RANKING" href={amateurOnly ? "/amateur/sale" : "/sale"} entries={saleEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-sale" />
+      <CatalogSection title="セールの人気順" eyebrow="SALE RANKING" href={amateurOnly ? "/amateur/sale" : "/sale"} entries={saleEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-sale" showRecordedLow />
       <CatalogSection title="新着作品" eyebrow="NEW RELEASES" href={amateurOnly ? "/amateur/search" : "/new"} entries={newestEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-new" hideChart tone="white" />
       <CatalogSection title="注目ランキング" eyebrow="RANKING" href={amateurOnly ? "/amateur/search?sort=rank" : "/ranking"} entries={rankingEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-ranking" tone="white" />
       {filter !== "amateur" && (
