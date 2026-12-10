@@ -1,14 +1,13 @@
 "use client";
 
-import { useState } from "react";
 import type { Work } from "@/types/work";
 import type { FanzaAmateurHomeCard } from "@/lib/dmm/fanzaAmateurCatalog";
 import type { HomePriceInsightWork } from "@/lib/getHomePriceInsights";
 import FanzaStyleWorkCard from "@/components/catalog/FanzaStyleWorkCard";
 import FanzaAmateurTopCard from "@/components/catalog/FanzaAmateurTopCard";
 import HomeSectionHeader from "@/components/home/HomeSectionHeader";
+import { useHomeCatalogFilter, type HomeCatalogFilter } from "@/components/home/HomeCatalogFilter";
 
-type Filter = "all" | "fanza" | "amateur";
 type Entry =
   | { channel: "fanza"; item: Work; position: number }
   | { channel: "amateur"; item: FanzaAmateurHomeCard; position: number };
@@ -46,7 +45,7 @@ function CatalogSection({
   eyebrow: string;
   href: string;
   entries: Entry[];
-  filter: Filter;
+  filter: HomeCatalogFilter;
   priceInsightsByWorkId: ReadonlyMap<number, HomePriceInsightWork>;
   itemListName: string;
   hideChart?: boolean;
@@ -111,7 +110,7 @@ export default function HomeWorkCatalog({
   vrWorks: Work[];
   priceInsights: HomePriceInsightWork[];
 }) {
-  const [filter, setFilter] = useState<Filter>("all");
+  const { filter } = useHomeCatalogFilter();
   const priceInsightsByWorkId = new Map(priceInsights.map((work) => [work.id, work]));
   const normalOnly = filter === "fanza";
   const amateurOnly = filter === "amateur";
@@ -131,31 +130,8 @@ export default function HomeWorkCatalog({
       ? mergeRanked([], amateurPopularCards)
       : mergeRanked(rankingWorks, amateurPopularCards);
 
-  const tabs: Array<{ id: Filter; label: string }> = [
-    { id: "all", label: "すべて" },
-    { id: "fanza", label: "FANZA作品" },
-    { id: "amateur", label: "素人作品" },
-  ];
   return (
     <>
-      <div className="bg-white pt-8">
-        <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
-          <div role="tablist" aria-label="作品表示" className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={filter === tab.id}
-                onClick={() => setFilter(tab.id)}
-                className={`rounded-lg px-4 py-2 text-sm font-black transition ${filter === tab.id ? "bg-white text-pink-700 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
       <CatalogSection title="セールの人気順" eyebrow="SALE RANKING" href={amateurOnly ? "/amateur/sale" : "/sale"} entries={saleEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-sale" />
       <CatalogSection title="新着作品" eyebrow="NEW RELEASES" href={amateurOnly ? "/amateur/search" : "/new"} entries={newestEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-new" hideChart tone="white" />
       <CatalogSection title="注目ランキング" eyebrow="RANKING" href={amateurOnly ? "/amateur/search?sort=rank" : "/ranking"} entries={rankingEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-ranking" tone="white" />
