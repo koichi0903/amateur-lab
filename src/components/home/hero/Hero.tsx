@@ -86,7 +86,7 @@ export default function Hero({
           {featuredWork ? (
             <Link href={`/works/${featuredWork.id}`} className="group min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md transition hover:border-pink-300 hover:shadow-lg">
               <div className="px-4 pt-4">
-                <span className="inline-flex rounded-full bg-slate-950 px-3 py-2 text-[13px] font-black text-white">価格記録のピックアップ</span>
+                <span className="inline-flex rounded-full bg-slate-950 px-3 py-2 text-[13px] font-black text-white">{featuredWork.badge ?? "価格記録のピックアップ"}</span>
               </div>
               {featuredWork.image_url ? (
                 <img src={featuredWork.image_url} alt={featuredWork.title} className="mt-4 block h-auto w-full" />
@@ -95,7 +95,6 @@ export default function Hero({
               )}
               <div className="p-4">
                 <h2 className="line-clamp-2 text-[15px] font-black leading-6 text-slate-900">{featuredWork.title}</h2>
-                <p className="mt-4 text-[13px] font-bold text-slate-600">{featuredWork.badge ?? "価格履歴あり"}</p>
                 <p className="mt-2 text-xl font-black text-pink-700">{yen(featuredWork.currentPrice)}</p>
               </div>
             </Link>
