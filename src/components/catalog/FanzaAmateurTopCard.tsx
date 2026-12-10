@@ -66,27 +66,27 @@ export default function FanzaAmateurTopCard({ card, showChart = true, showRank =
             }} onError={() => {
               if (!useSampleImage && sampleImageUrl) setUseSampleImage(true);
               else setImageFailed(true);
-            }} /> : <span className="flex h-full items-center justify-center text-xs font-black tracking-widest text-slate-400">NO IMAGE</span>}
+            }} /> : <span className="flex h-full items-center justify-center text-[13px] font-black tracking-widest text-slate-500">NO IMAGE</span>}
           </Link>
-          {showRank && card.rank != null && <span className="absolute left-2 top-2 rounded-md bg-white/95 px-2 py-1 text-xs font-black text-slate-900 shadow-sm">{card.rank}位</span>}
-          {discountRate > 0 && <span className="absolute bottom-2 left-2 rounded-full bg-pink-600 px-2 py-1 text-[10px] font-black text-white shadow-sm">{discountRate}%OFF</span>}
+          {showRank && card.rank != null && <span className="absolute left-2 top-2 rounded-md bg-white/95 px-2 py-1 ${homeLayout ? "text-[13px]" : "text-xs"} font-black text-slate-900 shadow-sm">{card.rank}位</span>}
+          {discountRate > 0 && <span className="absolute bottom-2 left-2 rounded-full bg-pink-600 px-2 py-1 ${homeLayout ? "text-[13px]" : "text-[10px]"} font-black text-white shadow-sm">{discountRate}%OFF</span>}
           <AmateurFavoriteButton contentId={item.content_id} iconOnly className="absolute bottom-2 right-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-xl leading-none text-pink-600 shadow-sm transition hover:bg-white" />
         </div>
-        <h3 className="mt-3 line-clamp-2 min-h-12 text-[15px] font-black leading-6 text-slate-900">{item.title}</h3>
+        <h3 className="mt-3 line-clamp-2 ${homeLayout ? "min-h-12 text-[15px] leading-6" : "min-h-10 text-sm leading-5"} font-black text-slate-900">{item.title}</h3>
         <p className={homeLayout ? "mt-1 truncate text-[13px] font-bold text-slate-600" : "mt-1 truncate text-[11px] font-bold text-slate-500"}>発売日：{releaseDate || "未取得"}</p>
         <div className="mt-1 flex min-h-11 max-h-11 min-w-0 content-start flex-wrap gap-1 overflow-hidden">
-          {performers.map((performer) => <Link key={`performer:${performer}`} href={`/amateur/actress/${encodeURIComponent(performer)}`} aria-label={`${performer}の素人出演作品一覧`} className="max-w-full truncate rounded-md bg-pink-100 px-1.5 py-1 text-[13px] font-bold text-pink-700 hover:bg-pink-200 hover:underline">{performer}</Link>)}
-          {genres.map((genre) => <Link key={genre} href={`/amateur/search?genre=${encodeURIComponent(genre)}`} className="max-w-full truncate rounded-md bg-slate-100 px-1.5 py-1 text-[13px] font-bold text-slate-600 transition hover:bg-pink-100 hover:text-pink-700">{genre}</Link>)}
+          {performers.map((performer) => <Link key={`performer:${performer}`} href={`/amateur/actress/${encodeURIComponent(performer)}`} aria-label={`${performer}の素人出演作品一覧`} className="max-w-full truncate rounded-md bg-pink-100 px-1.5 py-1 ${homeLayout ? "text-[13px]" : "text-[10px]"} font-bold text-pink-700 hover:bg-pink-200 hover:underline">{performer}</Link>)}
+          {genres.map((genre) => <Link key={genre} href={`/amateur/search?genre=${encodeURIComponent(genre)}`} className="max-w-full truncate rounded-md bg-slate-100 px-1.5 py-1 ${homeLayout ? "text-[13px]" : "text-[10px]"} font-bold text-slate-600 transition hover:bg-pink-100 hover:text-pink-700">{genre}</Link>)}
         </div>
       </div>
       <div className="mt-3 flex min-h-[56px] items-end justify-between gap-2 border-t border-slate-100 pt-2">
         <div className="min-w-0">
           {discountRate > 0 && listPrice != null && <p className={homeLayout ? "text-[14px] font-bold text-slate-500 line-through" : "text-[10px] font-bold text-slate-400 line-through"}>¥{listPrice.toLocaleString("ja-JP")}</p>}
-          <p className={`\${homeLayout ? "text-xl" : "text-base"} font-black ${discountRate > 0 ? "text-pink-500" : "text-slate-900"}`}>{currentPrice != null ? `¥${currentPrice.toLocaleString("ja-JP")}` : "価格未取得"}</p>
+          <p className={`${homeLayout ? "text-xl" : "text-base"} font-black ${discountRate > 0 ? "text-pink-500" : "text-slate-900"}`}>{currentPrice != null ? `¥${currentPrice.toLocaleString("ja-JP")}` : "価格未取得"}</p>
         </div>
-        {activeCampaign && <SaleCountdown saleEndAt={activeCampaign.dateEnd} />}
+        {activeCampaign && <SaleCountdown saleEndAt={activeCampaign.dateEnd} large={homeLayout} />}
       </div>
-      {showRecordedLow && <div className={`mt-2 rounded-lg bg-emerald-50 px-2 py-1.5 \${homeLayout ? "text-[13px]" : "text-[10px]"} font-black text-emerald-800`}>
+      {showRecordedLow && <div className={`mt-2 rounded-lg bg-emerald-50 px-2 py-1.5 ${homeLayout ? "text-[13px]" : "text-[10px]"} font-black text-emerald-800`}>
         <p>直近90日の記録最安値</p>
         {card.lowestObservedPrice != null ? <p className="mt-0.5 font-bold">¥{card.lowestObservedPrice.toLocaleString("ja-JP")} / {currentPrice === card.lowestObservedPrice ? "現在価格と同額" : currentPrice != null && currentPrice < card.lowestObservedPrice ? "記録を更新" : "現在価格との差 " + (currentPrice != null ? "¥" + (currentPrice - card.lowestObservedPrice).toLocaleString("ja-JP") : "未取得")}</p> : <p className="mt-0.5 font-bold">履歴未取得</p>}
       </div>}
