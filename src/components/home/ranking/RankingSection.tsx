@@ -26,7 +26,7 @@ export default function RankingSection({
         <p className="mb-6 text-base leading-7 text-slate-700">FANZA順位・前回観測からの上昇幅・レビュー数で選定しています。</p>
         {visibleWorks.length ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
-            {visibleWorks.map((work, index) => <FanzaStyleWorkCard key={work.id} work={work} sourcePage="home" itemListName={title === "注目ランキング" ? "home-ranking" : title === "VR人気ランキング" ? "home-vr-ranking" : "home-ranking"} rank={index + 1} insight={priceInsightsByWorkId?.get(work.id)} homeLayout />)}
+            {visibleWorks.map((work, index) => <div key={work.id} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}><FanzaStyleWorkCard key={work.id} work={work} sourcePage="home" itemListName={title === "注目ランキング" ? "home-ranking" : title === "VR人気ランキング" ? "home-vr-ranking" : "home-ranking"} rank={index + 1} insight={priceInsightsByWorkId?.get(work.id)} homeLayout /></div>)}
           </div>
         ) : (
           <p className="text-base text-slate-600">作品を取得中です。</p>
