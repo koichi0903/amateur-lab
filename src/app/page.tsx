@@ -146,7 +146,7 @@ export default async function Home() {
           featuredWork={featuredWork}
           newUserEntry={<div className="mt-4 flex flex-wrap gap-2"><Link href="/guide/first-purchase" className="inline-flex min-h-10 items-center rounded-full border border-slate-200 bg-white px-4 text-sm font-black text-slate-900 transition hover:border-pink-300 hover:text-pink-700">初めての方へ：買い方ガイド</Link><Link href="#fanza-tv-trial" className="inline-flex min-h-10 items-center rounded-full bg-pink-600 px-4 text-sm font-black text-white transition hover:bg-pink-700">FANZA TV無料お試し</Link></div>}
         />
-        <PriceInsightSections activeCampaign={activeCampaign} priceDrops={homePriceSignals.priceDrops} lowestUpdates={homePriceSignals.lowestUpdates} buyTiming={homePriceSignals.buyTiming} lowestUpdatesCount={homePriceSignals.lowestUpdatesCount} />
+        <PriceInsightSections activeCampaign={activeCampaign} priceDrops={homePriceSignals.priceDrops} lowestUpdates={homePriceSignals.lowestUpdates} buyTiming={homePriceSignals.buyTiming} />
         <ManufacturerSaleCycleSection works={saleCycleWorks} />
         <HomeActressSaleSection />
         <FanzaTvTrialAffiliateCta />
@@ -155,6 +155,7 @@ export default async function Home() {
         <NewSection works={newWorks} priceInsightsByWorkId={topCardPriceInsightsById} />
         <RankingSection works={rankingWorks} priceInsightsByWorkId={topCardPriceInsightsById} />
         <RankingSection works={vrWorks} priceInsightsByWorkId={topCardPriceInsightsById} title="VR人気ランキング" moreHref="/vr" eyebrow="VR × 人気 × レビュー" tone="slate" />
+        <p className="mx-auto max-w-[1200px] px-4 pb-6 text-[13px] leading-5 text-slate-500">FANZA作品の価格を記録し、買い時を数字で確かめられる価格履歴サイトです。現在価格・過去の記録最安値・価格推移を同じ画面で比べられます。</p>
       </main>
     </>
   );
