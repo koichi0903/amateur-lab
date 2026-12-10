@@ -2,8 +2,6 @@ import Header from "@/components/layout/Header";
 import Link from "next/link";
 import type { Metadata } from "next";
 import Hero from "@/components/home/hero/Hero";
-import HomeSaleSummary from "@/components/home/hero/HomeSaleSummary";
-import { Suspense } from "react";
 import RankingSection from "@/components/home/ranking/RankingSection";
 import { AmateurSaleSection, NewSection, SaleSection } from "@/components/home/HomeSections";
 import PriceInsightSections from "@/components/home/PriceInsightSections";
@@ -99,7 +97,7 @@ export default async function Home() {
   );
   const topCardPriceInsightsById = new Map(topCardPriceInsights.map((work) => [work.id, work]));
   const [homePriceSignals, homeStats] = await Promise.all([
-    recoverHomeData("price intelligence", getHomePriceInsights(), { priceDrops: [], lowestUpdates: [], buyTiming: [], all: [] }),
+    recoverHomeData("price intelligence", getHomePriceInsights(), { priceDrops: [], lowestUpdates: [], buyTiming: [], all: [], lowestUpdatesCount: null }),
     recoverHomeData("site statistics", (async () => {
       const { data, error } = await supabase
         .from("site_statistics")
@@ -121,21 +119,15 @@ export default async function Home() {
   return (
     <>
       <Header />
-      <main className="min-h-screen bg-[#f8fafc] text-slate-950">
+      <main className="min-h-screen bg-white text-slate-950">
         <Hero
-          activeCampaign={activeCampaign}
           trackedWorksCount={trackedWorksCount}
-          lowestUpdatesCount={homePriceSignals.lowestUpdates.length}
+          lowestUpdatesCount={homePriceSignals.lowestUpdatesCount}
           makerCount={makerCount}
           featuredWork={featuredWork}
           newUserEntry={<div className="mt-4 flex flex-wrap gap-2"><Link href="/guide/first-purchase" className="inline-flex min-h-10 items-center rounded-full border border-slate-200 bg-white px-4 text-xs font-black text-slate-900 transition hover:border-pink-300 hover:text-pink-700">初めての方へ：買い方ガイド</Link><Link href="#fanza-tv-trial" className="inline-flex min-h-10 items-center rounded-full bg-pink-600 px-4 text-xs font-black text-white transition hover:bg-pink-700">FANZA TV無料お試し</Link></div>}
-          mobileSummary={
-            <Suspense fallback={null}>
-              <HomeSaleSummary campaign={activeCampaign} />
-            </Suspense>
-          }
         />
-        <PriceInsightSections priceDrops={homePriceSignals.priceDrops} lowestUpdates={homePriceSignals.lowestUpdates} buyTiming={homePriceSignals.buyTiming} />
+        <PriceInsightSections activeCampaign={activeCampaign} priceDrops={homePriceSignals.priceDrops} lowestUpdates={homePriceSignals.lowestUpdates} buyTiming={homePriceSignals.buyTiming} />
         <ManufacturerSaleCycleSection works={saleCycleWorks} />
         <HomeActressSaleSection />
         <FanzaTvTrialAffiliateCta />
