@@ -27,7 +27,7 @@ function campaignIsActive(dateBegin: string, dateEnd: string) {
   return (!Number.isFinite(start) || start <= now) && (!Number.isFinite(end) || end >= now);
 }
 
-export default function FanzaAmateurTopCard({ card, showChart = true, showRank = true, sourcePage = "amateur", showRecordedLow = false, homeLayout = false, sourceLabel }: { card: FanzaAmateurHomeCard; showChart?: boolean; showRank?: boolean; sourcePage?: "amateur" | "amateur_detail"; showRecordedLow?: boolean; homeLayout?: boolean; sourceLabel?: "通常" | "素人" }) {
+export default function FanzaAmateurTopCard({ card, showChart = true, showRank = true, sourcePage = "amateur", showRecordedLow = false, homeLayout = false, sourceLabel, compactMobile = false }: { card: FanzaAmateurHomeCard; showChart?: boolean; showRank?: boolean; sourcePage?: "amateur" | "amateur_detail"; showRecordedLow?: boolean; homeLayout?: boolean; sourceLabel?: "通常" | "素人"; compactMobile?: boolean }) {
   const { item } = card;
   const [useSampleImage, setUseSampleImage] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
@@ -68,13 +68,13 @@ export default function FanzaAmateurTopCard({ card, showChart = true, showRank =
               else setImageFailed(true);
             }} /> : <span className="flex h-full items-center justify-center text-[13px] font-black tracking-widest text-slate-500">NO IMAGE</span>}
           </Link>
-          {showRank && card.rank != null && <span className={`absolute left-2 top-2 rounded-md bg-white/95 px-2 py-1 ${homeLayout ? "text-[13px]" : "text-xs"} font-black text-slate-900 shadow-sm`}>{card.rank}位</span>}
-          {sourceLabel && <span className="absolute right-2 top-2 rounded-md bg-slate-950/90 px-2 py-1 text-[12px] font-black text-white shadow-sm">{sourceLabel}</span>}
-          {discountRate > 0 && <span className={`absolute bottom-2 left-2 rounded-full bg-pink-600 px-2 py-1 ${homeLayout ? "text-[13px]" : "text-[10px]"} font-black text-white shadow-sm`}>{discountRate}%OFF</span>}
+          {showRank && card.rank != null && <span className={`absolute left-2 top-2 rounded-md bg-white/95 px-2 py-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-xs"} font-black text-slate-900 shadow-sm`}>{card.rank}位</span>}
+          {sourceLabel && <span className="absolute right-2 top-2 rounded-md bg-slate-950/90 px-1.5 py-1 text-[10px] font-black text-white shadow-sm sm:px-2 sm:text-[12px]">{sourceLabel}</span>}
+          {discountRate > 0 && <span className={`absolute bottom-2 left-2 rounded-full bg-pink-600 px-2 py-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[10px]"} font-black text-white shadow-sm`}>{discountRate}%OFF</span>}
           <AmateurFavoriteButton contentId={item.content_id} iconOnly className="absolute bottom-2 right-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-xl leading-none text-pink-600 shadow-sm transition hover:bg-white" />
         </div>
-        <h3 className={`mt-3 line-clamp-2 ${homeLayout ? "min-h-12 text-[15px] leading-6" : "min-h-10 text-sm leading-5"} font-black text-slate-900`}>{item.title}</h3>
-        <p className={homeLayout ? "mt-1 truncate text-[13px] font-bold text-slate-600" : "mt-1 truncate text-[11px] font-bold text-slate-500"}>発売日：{releaseDate || "未取得"}</p>
+        <h3 className={`mt-3 line-clamp-2 ${homeLayout ? (compactMobile ? "min-h-10 text-[13px] leading-5 sm:min-h-12 sm:text-[15px] sm:leading-6" : "min-h-12 text-[15px] leading-6") : "min-h-10 text-sm leading-5"} font-black text-slate-900`}>{item.title}</h3>
+        <p className={homeLayout ? (compactMobile ? "mt-1 truncate text-[11px] font-bold text-slate-600 sm:text-[13px]" : "mt-1 truncate text-[13px] font-bold text-slate-600") : "mt-1 truncate text-[11px] font-bold text-slate-500"}>発売日：{releaseDate || "未取得"}</p>
         <div className="mt-1 flex min-h-11 max-h-11 min-w-0 content-start flex-wrap gap-1 overflow-hidden">
           {performers.map((performer) => <Link key={`performer:${performer}`} href={`/amateur/actress/${encodeURIComponent(performer)}`} aria-label={`${performer}の素人出演作品一覧`} className={`max-w-full truncate rounded-md bg-pink-100 px-1.5 py-1 ${homeLayout ? "text-[13px]" : "text-[10px]"} font-bold text-pink-700 hover:bg-pink-200 hover:underline`}>{performer}</Link>)}
           {genres.map((genre) => <Link key={genre} href={`/amateur/search?genre=${encodeURIComponent(genre)}`} className={`max-w-full truncate rounded-md bg-slate-100 px-1.5 py-1 ${homeLayout ? "text-[13px]" : "text-[10px]"} font-bold text-slate-600 transition hover:bg-pink-100 hover:text-pink-700`}>{genre}</Link>)}
@@ -82,8 +82,8 @@ export default function FanzaAmateurTopCard({ card, showChart = true, showRank =
       </div>
       <div className="mt-3 flex min-h-[56px] items-end justify-between gap-2 border-t border-slate-100 pt-2">
         <div className="min-w-0">
-          {discountRate > 0 && listPrice != null && <p className={homeLayout ? "text-[14px] font-bold text-slate-500 line-through" : "text-[10px] font-bold text-slate-400 line-through"}>¥{listPrice.toLocaleString("ja-JP")}</p>}
-          <p className={`${homeLayout ? "text-xl" : "text-base"} font-black ${discountRate > 0 ? "text-pink-500" : "text-slate-900"}`}>{currentPrice != null ? `¥${currentPrice.toLocaleString("ja-JP")}` : "価格未取得"}</p>
+          {discountRate > 0 && listPrice != null && <p className={homeLayout ? (compactMobile ? "text-[12px] font-bold text-slate-500 line-through sm:text-[14px]" : "text-[14px] font-bold text-slate-500 line-through") : "text-[10px] font-bold text-slate-400 line-through"}>¥{listPrice.toLocaleString("ja-JP")}</p>}
+          <p className={`${homeLayout ? (compactMobile ? "text-lg sm:text-xl" : "text-xl") : "text-base"} font-black ${discountRate > 0 ? "text-pink-500" : "text-slate-900"}`}>{currentPrice != null ? `¥${currentPrice.toLocaleString("ja-JP")}` : "価格未取得"}</p>
         </div>
         {activeCampaign && <SaleCountdown saleEndAt={activeCampaign.dateEnd} large={homeLayout} />}
       </div>
@@ -91,7 +91,7 @@ export default function FanzaAmateurTopCard({ card, showChart = true, showRank =
         <p>直近90日の記録最安値</p>
         {card.lowestObservedPrice != null ? <p className="mt-0.5 font-bold">¥{card.lowestObservedPrice.toLocaleString("ja-JP")} / {currentPrice === card.lowestObservedPrice ? "現在価格と同額" : currentPrice != null && currentPrice < card.lowestObservedPrice ? "記録を更新" : "現在価格との差 " + (currentPrice != null ? "¥" + (currentPrice - card.lowestObservedPrice).toLocaleString("ja-JP") : "未取得")}</p> : <p className="mt-0.5 font-bold">履歴未取得</p>}
       </div>}
-      <div className={`mt-2 flex min-h-5 items-center justify-between ${homeLayout ? "text-[13px]" : "text-[11px]"} font-bold text-slate-500`}><span className="text-amber-500">★ {item.reviewAverage != null && item.reviewAverage > 0 ? item.reviewAverage.toFixed(1) : "-"}</span><span>({item.review?.count ?? 0})</span></div>
+      <div className={`mt-2 flex min-h-5 items-center justify-between ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[11px]"} font-bold text-slate-500`}><span className="text-amber-500">★ {item.reviewAverage != null && item.reviewAverage > 0 ? item.reviewAverage.toFixed(1) : "-"}</span><span>({item.review?.count ?? 0})</span></div>
       {showChart && currentPrice != null && card.priceHistory.length > 0 && <div className="mt-2 rounded-lg border border-slate-100 bg-slate-50 px-2 py-1"><MiniPriceHistoryChart points={card.priceHistory} windowStartAt={card.priceWindowStartAt} windowEndAt={card.priceWindowEndAt} lowPrice={card.lowestObservedPrice ?? currentPrice} currentPrice={currentPrice} variant={homeLayout ? "main" : "compact"} /></div>}
       <div className="mt-auto flex flex-col gap-1.5 pt-2">
         <a href={withHakkutsuSiteAffiliateId(item.affiliateURL)} target="_blank" rel="noopener noreferrer sponsored" className={`flex min-h-9 w-full items-center justify-center rounded-lg bg-pink-600 px-2 ${homeLayout ? "text-[13px]" : "text-[11px]"} font-black text-white hover:bg-pink-700`} onClick={() => trackFanzaAmateurAffiliateClick({ contentId: item.content_id, sourcePage, placement: "listing-card" })}>FANZAで見る</a>
