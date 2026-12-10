@@ -58,7 +58,7 @@ function BuyTimingFeature({ work, rank }: { work: HomePriceInsightWork; rank: nu
     <TrackedWorkLink href={workDetailHref(work.id, "home")} workId={work.id} title={work.title} itemListName="buy_timing" index={rank} className="group min-w-0 overflow-hidden rounded-2xl border-2 border-amber-200 bg-white shadow-md transition hover:-translate-y-0.5 hover:border-pink-300 hover:shadow-lg">
       <div className="grid grid-cols-[42%_minmax(0,1fr)] items-start gap-3 p-3">
         <div className="relative self-start overflow-hidden rounded-xl bg-slate-100">
-          <div className="relative aspect-[4/5] w-full">
+          <div className="relative aspect-square w-full">
             <WorkImage src={work.image_url} alt={work.title} className="object-cover transition duration-300 group-hover:scale-105" sizes="(max-width: 640px) 42vw, 300px" />
             <span className="absolute left-2 top-2 flex h-9 w-9 items-center justify-center rounded-lg bg-white/95 text-xl font-black text-slate-950 shadow-sm">{rank}</span>
           </div>
@@ -96,7 +96,7 @@ function InsightRow({ eyebrow, title, href, works, kind }: { eyebrow: string; ti
 }
 
 export default function PriceInsightSections({
-  priceDrops, lowestUpdates, buyTiming, activeCampaign = null,
+  priceDrops, lowestUpdates, buyTiming, activeCampaign = null, lowestUpdatesCount = null,
 }: {
   priceDrops: HomePriceInsightWork[];
   lowestUpdates: HomePriceInsightWork[];
