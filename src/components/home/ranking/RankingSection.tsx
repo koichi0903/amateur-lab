@@ -28,7 +28,7 @@ export default function RankingSection({
       </div>
       {works.length ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-          {works.map((work, index) => <FanzaStyleWorkCard key={work.id} work={work} sourcePage="home" itemListName={title === "注目ランキング" ? "home-ranking" : title === "VR人気ランキング" ? "home-vr-ranking" : "home-ranking"} rank={index + 1} insight={priceInsightsByWorkId?.get(work.id)} />)}
+          {works.slice(0, 2).map((work, index) => <FanzaStyleWorkCard key={work.id} work={work} sourcePage="home" itemListName={title === "注目ランキング" ? "home-ranking" : title === "VR人気ランキング" ? "home-vr-ranking" : "home-ranking"} rank={index + 1} insight={priceInsightsByWorkId?.get(work.id)} />)}
         </div>
       ) : (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">作品を取得中です。</div>

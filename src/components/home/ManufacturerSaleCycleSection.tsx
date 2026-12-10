@@ -53,7 +53,7 @@ export default function ManufacturerSaleCycleSection({ works }: { works: CycleWo
     const interval = median(intervals);
     if (interval == null || interval < 4 || interval > 60) return [];
     return [{ maker, workCount: makerWorks.size, episodeCount: days.length, interval, nextAt: days.at(-1)! + interval * 86_400_000 }];
-  }).sort((a, b) => a.interval - b.interval || b.episodeCount - a.episodeCount).slice(0, 4);
+  }).sort((a, b) => a.interval - b.interval || b.episodeCount - a.episodeCount).slice(0, 6);
 
   return (
     <section className="mx-auto mt-12 max-w-[1500px] px-4 sm:px-6 lg:px-8" aria-labelledby="maker-cycle-heading">
@@ -61,7 +61,7 @@ export default function ManufacturerSaleCycleSection({ works }: { works: CycleWo
         <p className="text-xs font-black tracking-[.14em] text-violet-700">MAKER SALE RHYTHM · 90日観測</p>
         <h2 id="maker-cycle-heading" className="mt-1 text-xl font-black sm:text-2xl">メーカーセール周期の観測</h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">トップのセール作品から、同じメーカーの複数作品で繰り返し観測された値下げ開始日を集約しています。観測間隔からの目安であり、開催予定の確定情報ではありません。</p>
-        {qualified.length ? <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{qualified.map((item) => <article key={item.maker} className="rounded-xl border border-violet-100 bg-white p-4"><h3 className="font-black">{item.maker}</h3><p className="mt-2 text-sm text-slate-700">観測間隔の中央値 <strong>{item.interval}日</strong></p><p className="mt-1 text-xs text-slate-500">次回目安 {new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric" }).format(item.nextAt)}前後</p><p className="mt-2 text-[11px] text-slate-500">{item.workCount}作品・値下げ開始{item.episodeCount}回の観測</p></article>)}</div> : <p className="mt-4 rounded-xl border border-dashed border-violet-200 bg-white/80 p-4 text-sm font-bold text-slate-600">現在の対象作品では周期推定に必要な反復記録が不足しています。根拠が揃うメーカーのみ表示します。</p>}
+        {qualified.length ? <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{qualified.map((item) => <article key={item.maker} className="rounded-xl border border-violet-100 bg-white p-4"><h3 className="font-black">{item.maker}</h3><p className="mt-2 text-sm text-slate-700">観測間隔の中央値 <strong>{item.interval}日</strong></p><p className="mt-1 text-xs text-slate-500">次回目安 {new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric" }).format(item.nextAt)}前後</p><p className="mt-2 text-[11px] text-slate-500">{item.workCount}作品・値下げ開始{item.episodeCount}回の観測</p></article>)}</div> : <p className="mt-4 rounded-xl border border-dashed border-violet-200 bg-white/80 p-4 text-sm font-bold text-slate-600">現在の対象作品では周期推定に必要な反復記録が不足しています。根拠が揃うメーカーのみ表示します。</p>}
       </div>
     </section>
   );
