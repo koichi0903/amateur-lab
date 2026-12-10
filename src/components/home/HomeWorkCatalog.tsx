@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { Work } from "@/types/work";
 import type { FanzaAmateurHomeCard } from "@/lib/dmm/fanzaAmateurCatalog";
 import type { HomePriceInsightWork } from "@/lib/getHomePriceInsights";
@@ -7,6 +8,15 @@ import FanzaStyleWorkCard from "@/components/catalog/FanzaStyleWorkCard";
 import FanzaAmateurTopCard from "@/components/catalog/FanzaAmateurTopCard";
 import HomeSectionHeader from "@/components/home/HomeSectionHeader";
 import { useHomeCatalogFilter, type HomeCatalogFilter } from "@/components/home/HomeCatalogFilter";
+
+function MoreCard({ href }: { href: string }) {
+  return (
+    <Link href={href} className="group flex h-full min-h-[220px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-pink-200 bg-white p-4 text-center text-pink-700 shadow-sm transition hover:border-pink-400 hover:bg-pink-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500 md:hidden">
+      <span className="text-base font-black">もっと見る</span>
+      <span aria-hidden="true" className="text-2xl leading-none transition-transform group-hover:translate-x-1">→</span>
+    </Link>
+  );
+}
 
 type Entry =
   | { channel: "fanza"; item: Work; position: number }
@@ -88,6 +98,7 @@ function CatalogSection({
                 )}
               </div>
             ))}
+            {visibleEntries.length % 2 === 1 && <MoreCard href={href} />}
           </div>
         ) : <p className="text-base text-slate-600">作品を取得中です。</p>}
       </div>
