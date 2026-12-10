@@ -605,7 +605,7 @@ async function countTodayRecordLowWorks(): Promise<number> {
     if (error) throw error;
     for (const work of data ?? []) {
       const saleEnd = work.sale_end_at ? parseDatabaseDate(work.sale_end_at)?.getTime() : null;
-      const saleIsActive = work.sale_price > 0 && (saleEnd == null || saleEnd > Date.now());
+      const saleIsActive = work.sale_price > 0 && saleEnd != null && saleEnd > Date.now();
       const displayedPrice = saleIsActive ? work.sale_price : work.price;
       if (displayedPrice <= work.lowest_price) matchingWorks.add(work.product_id);
     }
@@ -619,7 +619,10 @@ async function fetchHomePriceInsightsSeparated() {
   // revalidation does not create three large Supabase queries at once.
   const priceDrops = await fetchPriceDrops(since);
   const lowestUpdates = await fetchLowestUpdates(since);
-  const lowestUpdatesCount = await countTodayRecordLowWorks().catch((error) => {\n    console.warn("[home] today record-low count unavailable", error);\n    return null;\n  });\n  const buyTiming = await sortByRevenuePotential(
+  const lowestUpdatesCount = await countTodayRecordLowWorks().catch((error) => {
+    console.warn("[home] today record-low count unavailable", error);
+    return null;
+  });\n  const buyTiming = await sortByRevenuePotential(
     await fetchBuyTiming(since),
     { limit: HOME_BUY_TIMING_LIMIT },
   );
