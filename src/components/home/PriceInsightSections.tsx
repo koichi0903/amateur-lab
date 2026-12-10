@@ -1,93 +1,120 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { ArrowDownRight, ArrowRight, BadgePercent, Crown, Search, Trophy } from "lucide-react";
+import { ArrowDownRight, Crown, Trophy } from "lucide-react";
+import HomeSectionHeader from "@/components/home/HomeSectionHeader";
 import WorkImage from "@/components/home/WorkImage";
 import MiniPriceHistoryChart from "@/components/home/MiniPriceHistoryChart";
 import { workDetailHref } from "@/lib/affiliateTracking";
 import type { HomePriceInsightWork } from "@/lib/getHomePriceInsights";
+import type { SaleValueCampaign } from "@/lib/saleValueCampaigns";
+import SaleValueCampaignBanner from "@/components/sale/SaleValueCampaignBanner";
 import TrackedWorkLink from "@/app/components/TrackedWorkLink";
 
 const formatPrice = (value: number | null | undefined) =>
   value && value > 0 ? `¥${value.toLocaleString("ja-JP")}` : "価格確認中";
 
-function MainBuyCard({ work, rank }: { work: HomePriceInsightWork; rank: number }) {
-  const previous = work.previousPrice ?? work.list_price ?? work.price;
-  const productDiscountRate = Math.max(0, Math.round(work.discount_rate ?? 0));
+function discountRate(work: HomePriceInsightWork) {
+  const normal = work.list_price ?? work.price;
+  return normal > 0 ? Math.max(0, Math.round((1 - work.currentPrice / normal) * 100)) : 0;
+}
+
+function PriceFields({ work, color = "pink" }: { work: HomePriceInsightWork; color?: "pink" | "green" | "blue" }) {
+  const normal = work.list_price ?? work.price;
+  const colorClass = color === "green" ? "text-emerald-700" : color === "blue" ? "text-blue-700" : "text-pink-700";
   return (
-    <TrackedWorkLink href={workDetailHref(work.id, "home")} workId={work.id} title={work.title} itemListName="buy_timing" index={rank} className="group grid min-w-[280px] grid-cols-[112px_1fr] gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:border-pink-300 hover:shadow-md sm:min-w-0">
-      <div className="relative aspect-square overflow-hidden rounded-lg bg-slate-100">
-        <WorkImage src={work.image_url} alt={work.title} className="object-cover transition duration-300 group-hover:scale-105" sizes="112px" />
-        <span className="absolute left-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-md bg-white/95 text-lg font-black text-slate-900 shadow-sm">{rank}</span>
-      </div>
-      <div className="min-w-0">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="line-clamp-2 text-sm font-black leading-5 text-slate-900">{work.title}</h3>
-          <span className="shrink-0 rounded-md bg-emerald-50 px-1.5 py-1 text-[10px] font-black text-emerald-700">{work.badge}</span>
+    <div className="min-w-0">
+      <h3 className="line-clamp-2 min-h-12 text-[15px] font-black leading-6 text-slate-950">{work.title}</h3>
+      <p className="mt-2 text-[13px] font-bold text-slate-600">現在価格</p>
+      <p className={`mt-1 text-xl font-black tabular-nums ${colorClass}`}>{formatPrice(work.currentPrice)}</p>
+      <p className="mt-1 text-[14px] font-bold text-slate-600">通常価格 <span className="line-through">{formatPrice(normal)}</span></p>
+      <p className="mt-2 text-[13px] font-bold text-emerald-800">記録最安（90日） {formatPrice(work.low90Price)}</p>
+      <p className="mt-1 inline-flex rounded-md bg-pink-50 px-2 py-1 text-[13px] font-black text-pink-800">{discountRate(work)}% OFF</p>
+    </div>
+  );
+}
+
+function InsightCard({ work, color, itemListName, index }: { work: HomePriceInsightWork; color: "blue" | "green"; itemListName: string; index: number }) {
+  return (
+    <TrackedWorkLink href={workDetailHref(work.id, "home")} workId={work.id} title={work.title} itemListName={itemListName} index={index} className="group min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:border-pink-300 hover:shadow-md">
+      <div className="grid grid-cols-[42%_minmax(0,1fr)] gap-3 p-3">
+        <div className="relative self-start overflow-hidden rounded-lg bg-slate-100">
+          <div className="relative aspect-[4/5] w-full">
+            <WorkImage src={work.image_url} alt={work.title} className="object-cover transition duration-300 group-hover:scale-105" sizes="(max-width: 640px) 42vw, 180px" />
+          </div>
         </div>
-        <p className="mt-2 text-xs font-bold text-slate-500">現在価格</p>
-        <p className="text-xl font-black text-pink-600">{formatPrice(work.currentPrice)}</p>
-        <p className="mt-1 text-[11px] font-bold text-slate-500">通常価格 {formatPrice(previous)}</p>
-        <div className="mt-2 flex items-center gap-2">
-          <span className="rounded-md bg-pink-50 px-1.5 py-1 text-[11px] font-black text-pink-700">商品 {productDiscountRate}%OFF</span>
-        </div>
+        <PriceFields work={work} color={color} />
       </div>
-      <div className="col-span-2 rounded-lg border border-slate-100 bg-slate-50 px-2 py-1">
-        <MiniPriceHistoryChart
-          points={work.priceHistory}
-          windowStartAt={work.priceWindowStartAt}
-          windowEndAt={work.priceWindowEndAt}
-          lowPrice={work.low90Price}
-          currentPrice={work.currentPrice}
-          variant="main"
-        />
+      <div className="px-3 pb-3">
+        <p className="mb-2 text-[13px] font-bold text-slate-600">{work.badge}</p>
+        <div className="rounded-lg border border-slate-100 bg-slate-50 px-2 py-1">
+          <MiniPriceHistoryChart points={work.priceHistory} windowStartAt={work.priceWindowStartAt} windowEndAt={work.priceWindowEndAt} lowPrice={work.low90Price} currentPrice={work.currentPrice} variant="compact" />
+        </div>
       </div>
     </TrackedWorkLink>
   );
 }
 
-function CompactCard({ work, color, itemListName, index }: { work: HomePriceInsightWork; color: "blue" | "green"; itemListName: string; index: number }) {
+function BuyTimingFeature({ work, rank }: { work: HomePriceInsightWork; rank: number }) {
   return (
-    <TrackedWorkLink href={workDetailHref(work.id, "home")} workId={work.id} title={work.title} itemListName={itemListName} index={index} className="group min-w-[160px] rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm transition hover:border-pink-300 hover:shadow-md sm:min-w-0">
-      <div className="flex gap-2">
-        <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-slate-100"><WorkImage src={work.image_url} alt={work.title} className="object-cover" sizes="56px" /></div>
-        <div className="min-w-0"><h3 className="line-clamp-2 text-xs font-black leading-4">{work.title}</h3><p className={`mt-1 text-sm font-black ${color === "green" ? "text-emerald-600" : "text-blue-600"}`}>{formatPrice(work.currentPrice)}</p></div>
+    <TrackedWorkLink href={workDetailHref(work.id, "home")} workId={work.id} title={work.title} itemListName="buy_timing" index={rank} className="group min-w-0 overflow-hidden rounded-2xl border-2 border-amber-200 bg-white shadow-md transition hover:-translate-y-0.5 hover:border-pink-300 hover:shadow-lg">
+      <div className="grid grid-cols-[42%_minmax(0,1fr)] gap-4 p-4">
+        <div className="relative self-start overflow-hidden rounded-xl bg-slate-100">
+          <div className="relative aspect-[4/5] w-full">
+            <WorkImage src={work.image_url} alt={work.title} className="object-cover transition duration-300 group-hover:scale-105" sizes="(max-width: 640px) 42vw, 300px" />
+            <span className="absolute left-2 top-2 flex h-9 w-9 items-center justify-center rounded-lg bg-white/95 text-xl font-black text-slate-950 shadow-sm">{rank}</span>
+          </div>
+        </div>
+        <PriceFields work={work} />
       </div>
-      <div className="mt-2 rounded-md border border-slate-100 bg-slate-50 px-1.5 py-1">
-        <MiniPriceHistoryChart
-          points={work.priceHistory}
-          windowStartAt={work.priceWindowStartAt}
-          windowEndAt={work.priceWindowEndAt}
-          lowPrice={work.low90Price}
-          currentPrice={work.currentPrice}
-          variant="compact"
-        />
+      <div className="px-4 pb-4">
+        <p className="mb-2 text-[13px] font-bold text-slate-600">価格履歴の記録</p>
+        <div className="rounded-lg border border-slate-100 bg-slate-50 px-2 py-1">
+          <MiniPriceHistoryChart points={work.priceHistory} windowStartAt={work.priceWindowStartAt} windowEndAt={work.priceWindowEndAt} lowPrice={work.low90Price} currentPrice={work.currentPrice} variant="main" />
+        </div>
       </div>
-      <span className={`inline-flex rounded-md px-1.5 py-1 text-[10px] font-black ${color === "green" ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-blue-700"}`}>{work.badge}</span>
     </TrackedWorkLink>
   );
 }
 
-function Row({ icon: Icon, eyebrow, title, href, children }: { icon: typeof Crown; eyebrow: string; title: string; href: string; children: ReactNode }) {
+function InsightRow({ eyebrow, title, href, works, kind }: { eyebrow: string; title: string; href: string; works: HomePriceInsightWork[]; kind: "lowest" | "drops" | "buy" }) {
+  if (!works.length) return null;
+  const Icon = kind === "lowest" ? Trophy : kind === "drops" ? ArrowDownRight : Crown;
+  const color = kind === "lowest" ? "green" : "blue";
   return (
-    <section className="border-t border-slate-200/80 pt-6 first:border-t-0 first:pt-0">
-      <div className="mb-4 flex items-end justify-between gap-3"><div><p className="flex items-center gap-2 text-xs font-black tracking-[.12em] text-pink-600"><Icon size={15} />{eyebrow}</p><h2 className="mt-1 text-xl font-black text-slate-950 sm:text-2xl">{title}</h2></div><Link href={href} className="flex shrink-0 items-center gap-1 text-xs font-black text-slate-500 hover:text-pink-600">もっと見る <ArrowRight size={14} /></Link></div>
-      {children}
+    <section>
+      <HomeSectionHeader eyebrow={eyebrow} title={title} href={href} />
+      {kind === "buy" ? (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+          {works.slice(0, 3).map((work, index) => <BuyTimingFeature key={work.id} work={work} rank={index + 1} />)}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
+          {works.slice(0, 5).map((work, index) => <InsightCard key={work.id} work={work} color={color} itemListName={kind === "lowest" ? "record_low" : "price_drop"} index={index + 1} />)}
+        </div>
+      )}
     </section>
   );
 }
 
-export default function PriceInsightSections({ priceDrops, lowestUpdates, buyTiming }: { priceDrops: HomePriceInsightWork[]; lowestUpdates: HomePriceInsightWork[]; buyTiming: HomePriceInsightWork[] }) {
-  if (!priceDrops.length && !lowestUpdates.length && !buyTiming.length) return null;
+export default function PriceInsightSections({
+  priceDrops, lowestUpdates, buyTiming, activeCampaign = null,
+}: {
+  priceDrops: HomePriceInsightWork[];
+  lowestUpdates: HomePriceInsightWork[];
+  buyTiming: HomePriceInsightWork[];
+  activeCampaign?: SaleValueCampaign | null;
+}) {
+  if (!priceDrops.length && !lowestUpdates.length && !buyTiming.length && !activeCampaign) return null;
   return (
-    <section className="mx-auto mt-14 max-w-[1500px] px-4 sm:px-6 lg:px-8">
-      <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 shadow-sm sm:p-6">
-        <div className="mb-7 flex flex-wrap items-end justify-between gap-3"><div><p className="flex items-center gap-2 text-sm font-black text-pink-600"><BadgePercent size={18} />PRICE INTELLIGENCE</p><h2 className="mt-1 text-2xl font-black sm:text-3xl">価格推移から、買い時を発掘</h2><p className="mt-2 text-sm font-bold text-slate-500">過去の価格と現在価格を比較して、今チェックしたい作品をまとめました。</p></div><Link href="/compare" className="hidden rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-black text-slate-700 transition hover:border-pink-300 hover:text-pink-600 sm:block">価格を比較する <ArrowRight className="ml-1 inline" size={14} /></Link></div>
-        <div className="space-y-7">
-          {lowestUpdates.length > 0 && <Row icon={Trophy} eyebrow="LOWEST UPDATE" title="過去最安を更新した作品" href="/deals/lowest-price"><div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">{lowestUpdates.slice(0, 5).map((work, index) => <CompactCard key={work.id} work={work} color="green" itemListName="record_low" index={index + 1} />)}</div></Row>}
-          {priceDrops.length > 0 && <Row icon={ArrowDownRight} eyebrow="PRICE DROP" title="本日の価格急落" href="/sale"><div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">{priceDrops.slice(0, 5).map((work, index) => <CompactCard key={work.id} work={work} color="blue" itemListName="price_drop" index={index + 1} />)}</div></Row>}
-          {buyTiming.length > 0 && <Row icon={Crown} eyebrow="BUY TIMING" title="今日の買い時ランキング" href="/price-insights"><div className="grid gap-3 overflow-x-auto pb-1 sm:grid-cols-2 lg:grid-cols-3">{buyTiming.slice(0, 3).map((work, index) => <MainBuyCard key={work.id} work={work} rank={index + 1} />)}</div></Row>}
+    <section className="bg-slate-50 py-16">
+      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
+        {activeCampaign && <div className="mb-16"><SaleValueCampaignBanner campaign={activeCampaign} /></div>}
+        <HomeSectionHeader eyebrow="PRICE INTELLIGENCE" title="価格推移から、買い時を発掘" href="/compare" />
+        <p className="mb-16 text-base leading-7 text-slate-700">現在価格・過去の記録最安値・価格推移を同じ画面で比べられます。</p>
+        <div className="space-y-16">
+          <InsightRow eyebrow="LOWEST UPDATE" title="過去最安値タイ・更新" href="/deals/lowest-price" works={lowestUpdates} kind="lowest" />
+          <InsightRow eyebrow="PRICE DROP" title="価格急落" href="/sale" works={priceDrops} kind="drops" />
+          <InsightRow eyebrow="BUY TIMING" title="今日の買い時ランキング" href="/price-insights" works={buyTiming} kind="buy" />
         </div>
-        <div className="mt-7 border-t border-slate-200/80 pt-6"><div className="mb-3 flex items-center gap-2 text-lg font-black"><Search size={19} className="text-pink-600" />価格から探す</div><div className="grid gap-2 sm:grid-cols-3"><Link href="/sale" className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-black transition hover:border-pink-300 hover:text-pink-600">値下げ作品ランキング <ArrowRight size={16} /></Link><Link href="/deals/lowest-price" className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-black transition hover:border-pink-300 hover:text-pink-600">過去最安から探す <ArrowRight size={16} /></Link><Link href="/compare" className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-black transition hover:border-pink-300 hover:text-pink-600">価格推移を比較する <ArrowRight size={16} /></Link></div></div>
       </div>
     </section>
   );
