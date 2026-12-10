@@ -101,14 +101,17 @@ export default function PriceInsightSections({
   priceDrops: HomePriceInsightWork[];
   lowestUpdates: HomePriceInsightWork[];
   buyTiming: HomePriceInsightWork[];
-  activeCampaign?: SaleValueCampaign | null;
+  activeCampaign?: SaleValueCampaign | null;\n  lowestUpdatesCount?: number | null;
 }) {
   if (!priceDrops.length && !lowestUpdates.length && !buyTiming.length && !activeCampaign) return null;
   return (
     <section className="bg-slate-50 py-16">
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
         <HomeSectionHeader eyebrow="PRICE INTELLIGENCE" title="価格推移から、買い時を発掘" href="/compare" />
-        <p className="mb-8 text-base leading-7 text-slate-700">現在価格・過去の記録最安値・価格推移を同じ画面で比べられます。</p>
+        <div className="mb-8 space-y-2">
+          <p className="text-base leading-7 text-slate-700">FANZA作品の価格を記録し、買い時を数字で確かめられる価格履歴サイトです。現在価格・過去の記録最安値・価格推移を同じ画面で比べられます。</p>
+          <p className="text-[13px] leading-5 text-slate-600">本日の最安値更新は、選択中の記録価格が最安値と同額または更新した作品数です{lowestUpdatesCount == null ? "。" : `（${lowestUpdatesCount.toLocaleString("ja-JP")}件）。`}</p>
+        </div>
         {activeCampaign && <div className="mb-16"><SaleValueCampaignBanner campaign={activeCampaign} /></div>}
         {!activeCampaign && <div className="mb-8" /> }
         <div className="space-y-16">
