@@ -101,7 +101,8 @@ export default function PriceInsightSections({
   priceDrops: HomePriceInsightWork[];
   lowestUpdates: HomePriceInsightWork[];
   buyTiming: HomePriceInsightWork[];
-  activeCampaign?: SaleValueCampaign | null;\n  lowestUpdatesCount?: number | null;
+  activeCampaign?: SaleValueCampaign | null;
+  lowestUpdatesCount?: number | null;
 }) {
   if (!priceDrops.length && !lowestUpdates.length && !buyTiming.length && !activeCampaign) return null;
   return (
