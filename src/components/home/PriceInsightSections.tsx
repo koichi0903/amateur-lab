@@ -32,9 +32,9 @@ function PriceFields({ work, color = "pink" }: { work: HomePriceInsightWork; col
   );
 }
 
-function MoreCard({ href }: { href: string }) {
+function MoreCard({ href, spanFullRow = false }: { href: string; spanFullRow?: boolean }) {
   return (
-    <Link href={href} className="group flex h-full min-h-[220px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-pink-200 bg-white p-4 text-center text-pink-700 shadow-sm transition hover:border-pink-400 hover:bg-pink-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500 md:hidden">
+    <Link href={href} className={`group flex h-full min-h-[220px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-pink-200 bg-white p-4 text-center text-pink-700 shadow-sm transition hover:border-pink-400 hover:bg-pink-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500 ${spanFullRow ? "col-span-2" : ""} md:hidden`}>
       <span className="text-base font-black">もっと見る</span>
       <span aria-hidden="true" className="text-2xl leading-none transition-transform group-hover:translate-x-1">→</span>
     </Link>
@@ -91,16 +91,16 @@ function InsightRow({ eyebrow, title, href, works, kind }: { eyebrow: string; ti
   const visibleWorks = works.slice(0, kind === "buy" ? 3 : 5);
   return (
     <section>
-      <HomeSectionHeader eyebrow={eyebrow} title={title} href={href} nowrapSuffix={kind === "buy" ? "ランキング" : undefined} />
+      <HomeSectionHeader eyebrow={eyebrow} title={title} href={href} hideMoreOnMobile nowrapSuffix={kind === "buy" ? "ランキング" : undefined} />
       {kind === "buy" ? (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-1 md:gap-5 lg:grid-cols-3">
           {visibleWorks.map((work, index) => <BuyTimingFeature key={work.id} work={work} rank={index + 1} />)}
-          {visibleWorks.length % 2 === 1 && <MoreCard href={href} />}
+          <MoreCard href={href} spanFullRow={visibleWorks.length % 2 === 0} />
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-5">
           {visibleWorks.map((work, index) => <div key={work.id} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}><InsightCard work={work} color={color} itemListName={kind === "lowest" ? "record_low" : "price_drop"} index={index + 1} /></div>)}
-          {visibleWorks.length % 2 === 1 && <MoreCard href={href} />}
+          <MoreCard href={href} spanFullRow={visibleWorks.length % 2 === 0} />
         </div>
       )}
     </section>
@@ -119,7 +119,7 @@ export default function PriceInsightSections({
   return (
     <section className="bg-slate-50 py-16">
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
-        <HomeSectionHeader eyebrow="PRICE INTELLIGENCE" title="価格推移から、買い時を発掘" href="/compare" />
+        <HomeSectionHeader eyebrow="PRICE INTELLIGENCE" title="価格推移から、買い時を発掘" />
         <div className="space-y-16">
           <InsightRow eyebrow="LOWEST UPDATE" title="過去最安値タイ・更新" href="/deals/lowest-price" works={lowestUpdates} kind="lowest" />
           <InsightRow eyebrow="PRICE DROP" title="価格急落" href="/sale" works={priceDrops} kind="drops" />
