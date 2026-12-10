@@ -32,7 +32,7 @@ const tagsOf = (work: Work) => {
     : genres.slice(0, 4).map((genre) => ({ label: genre, href: `/genre/${encodeURIComponent(genre)}` }));
 };
 
-export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemListName, insight, rank, compact = false, showChart = true, dark = false, valueComparison, homeLayout = false, sourceLabel }: { work: Work; sourcePage?: AffiliateSource; itemListName?: string; insight?: HomePriceInsightWork; rank?: number; compact?: boolean; showChart?: boolean; dark?: boolean; valueComparison?: SaleValueComparison; homeLayout?: boolean; sourceLabel?: "通常" | "素人" }) {
+export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemListName, insight, rank, compact = false, showChart = true, dark = false, valueComparison, homeLayout = false, sourceLabel, compactMobile = false }: { work: Work; sourcePage?: AffiliateSource; itemListName?: string; insight?: HomePriceInsightWork; rank?: number; compact?: boolean; showChart?: boolean; dark?: boolean; valueComparison?: SaleValueComparison; homeLayout?: boolean; sourceLabel?: "通常" | "素人"; compactMobile?: boolean }) {
   const saleEndAt = parseDatabaseDate(work.sale_end_at)?.getTime();
   // Sale state must follow the real-time end timestamp, even while page data is cached.
   // eslint-disable-next-line react-hooks/purity -- time-sensitive sale expiry is intentional.
@@ -56,20 +56,20 @@ export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemLi
             <WorkImage src={work.image_url} alt={work.title} sizes="(max-width: 640px) 45vw, (max-width: 1280px) 22vw, 240px" className="object-cover transition duration-300 group-hover:scale-105" />
           </TrackedWorkLink>
           <FavoriteButton workId={work.id} iconOnly className={`absolute bottom-2 right-2 z-10 flex h-7 w-7 items-center justify-center rounded-full text-lg leading-none shadow-sm transition ${dark ? "bg-zinc-800/90 text-zinc-200 hover:bg-zinc-700 hover:text-pink-400" : "bg-white/90 text-slate-700 hover:bg-white hover:text-pink-600"}`} />
-          {rank != null && <span className={`absolute left-2 top-2 rounded-md bg-white/95 px-2 py-1 ${homeLayout ? "text-[13px]" : "text-xs"} font-black text-slate-900 shadow-sm`}>{rank}位</span>}
-          {sourceLabel && <span className="absolute right-2 top-2 rounded-md bg-slate-950/90 px-2 py-1 text-[12px] font-black text-white shadow-sm">{sourceLabel}</span>}
-          {isSale && discountRate > 0 && <span className={`absolute bottom-2 left-2 rounded-full bg-pink-600 px-2 py-1 ${homeLayout ? "text-[13px]" : "text-[10px]"} font-black text-white shadow-sm`}>{discountRate}%OFF</span>}
+          {rank != null && <span className={`absolute left-2 top-2 rounded-md bg-white/95 px-2 py-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-xs"} font-black text-slate-900 shadow-sm`}>{rank}位</span>}
+          {sourceLabel && <span className="absolute right-2 top-2 rounded-md bg-slate-950/90 px-1.5 py-1 text-[10px] font-black text-white shadow-sm sm:px-2 sm:text-[12px]">{sourceLabel}</span>}
+          {isSale && discountRate > 0 && <span className={`absolute bottom-2 left-2 rounded-full bg-pink-600 px-2 py-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[10px]"} font-black text-white shadow-sm`}>{discountRate}%OFF</span>}
         </div>
-        <h3 className={`mt-3 line-clamp-2 font-black ${homeLayout ? "min-h-12 text-[15px] leading-6" : "min-h-10 text-sm leading-5"} ${dark ? "text-white" : "text-slate-900"}`}>{work.title}</h3>
-        {releaseDateOf(work) && <p className={`mt-1 ${homeLayout ? "text-[13px]" : "text-[11px]"} font-bold ${dark ? "text-zinc-500" : "text-slate-500"}`}>発売日：{releaseDateOf(work)}</p>}
+        <h3 className={`mt-3 line-clamp-2 font-black ${homeLayout ? (compactMobile ? "min-h-10 text-[13px] leading-5 sm:min-h-12 sm:text-[15px] sm:leading-6" : "min-h-12 text-[15px] leading-6") : "min-h-10 text-sm leading-5"} ${dark ? "text-white" : "text-slate-900"}`}>{work.title}</h3>
+        {releaseDateOf(work) && <p className={`mt-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[11px]"} font-bold ${dark ? "text-zinc-500" : "text-slate-500"}`}>発売日：{releaseDateOf(work)}</p>}
         <div className="mt-1 flex min-h-11 max-h-11 min-w-0 content-start flex-wrap gap-1 overflow-hidden">
-          {tagsOf(work).map((tag) => <Link key={tag.href} href={tag.href} className={`max-w-full truncate rounded-md px-1.5 py-1 ${homeLayout ? "text-[13px]" : "text-[10px]"} font-bold transition ${dark ? "bg-zinc-800 text-zinc-400 hover:bg-pink-950 hover:text-pink-300" : "bg-slate-100 text-slate-600 hover:bg-pink-100 hover:text-pink-700"}`}>{tag.label}</Link>)}
+          {tagsOf(work).map((tag) => <Link key={tag.href} href={tag.href} className={`max-w-full truncate rounded-md px-1.5 py-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[10px]"} font-bold transition ${dark ? "bg-zinc-800 text-zinc-400 hover:bg-pink-950 hover:text-pink-300" : "bg-slate-100 text-slate-600 hover:bg-pink-100 hover:text-pink-700"}`}>{tag.label}</Link>)}
         </div>
       </div>
       <div className={`mt-3 flex min-h-[56px] items-end justify-between gap-2 border-t pt-2 ${dark ? "border-zinc-800" : "border-slate-100"}`}>
         <div className="min-w-0">
-          {isSale && <p className={homeLayout ? "text-[14px] font-bold text-slate-500 line-through" : "text-[10px] font-bold text-slate-400 line-through"}>¥{work.price.toLocaleString("ja-JP")}</p>}
-          <p title={valueComparison?.seriesLabel ?? undefined} className={`${homeLayout ? "text-xl" : "text-base"} font-black ${isSale ? "text-pink-500" : dark ? "text-white" : "text-slate-900"}`}>{price > 0 ? `¥${price.toLocaleString("ja-JP")}` : "価格未取得"}</p>
+          {isSale && <p className={homeLayout ? (compactMobile ? "text-[12px] font-bold text-slate-500 line-through sm:text-[14px]" : "text-[14px] font-bold text-slate-500 line-through") : "text-[10px] font-bold text-slate-400 line-through"}>¥{work.price.toLocaleString("ja-JP")}</p>}
+          <p title={valueComparison?.seriesLabel ?? undefined} className={`${homeLayout ? (compactMobile ? "text-lg sm:text-xl" : "text-xl") : "text-base"} font-black ${isSale ? "text-pink-500" : dark ? "text-white" : "text-slate-900"}`}>{price > 0 ? `¥${price.toLocaleString("ja-JP")}` : "価格未取得"}</p>
         </div>
         {isSale && work.sale_end_at && <SaleCountdown saleEndAt={work.sale_end_at} large={homeLayout} />}
       </div>
