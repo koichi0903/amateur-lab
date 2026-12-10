@@ -24,7 +24,7 @@ export default async function HomeActressSaleSection() {
         <p className="mb-6 text-base leading-7 text-slate-700">統合パイロット5名の通常・素人作品を横断して表示しています。</p>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
           {ranked.map(({ name, summary }, index) => (
-            <Link key={name} href={`/actress/${encodeURIComponent(name)}`} className="grid min-w-0 grid-cols-[38%_minmax(0,1fr)] gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-pink-300 hover:shadow-md">
+            <Link key={name} href={`/actress/${encodeURIComponent(name)}`} className={`grid min-w-0 grid-cols-[38%_minmax(0,1fr)] gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-pink-300 hover:shadow-md ${ranked.length % 2 === 1 && index === ranked.length - 1 ? "md:col-span-2 xl:col-span-1" : ""}`}>
               <div className="relative min-h-32 overflow-hidden rounded-lg bg-slate-100">
                 {images.get(name) ? <WorkImage src={images.get(name) ?? null} alt={`${name}のプロフィール画像`} sizes="(max-width: 640px) 38vw, 180px" className="object-cover" /> : <span className="flex h-full items-center justify-center p-2 text-center text-[13px] font-bold text-slate-600">顔写真未取得</span>}
                 <span className="absolute left-2 top-2 rounded bg-white/95 px-2 py-1 text-[13px] font-black">{index + 1}位</span>
