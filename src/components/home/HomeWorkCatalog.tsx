@@ -46,13 +46,13 @@ function MoreCard({ links, spanFullRow = false }: { links: MoreLink[]; spanFullR
 }
 
 function CatalogSection({
-  title, eyebrow, links, entryGroups, filter, priceInsightsByWorkId, itemListName,
+  title, eyebrow, links, entries, filter, priceInsightsByWorkId, itemListName,
   hideChart = false, showRecordedLow = false, tone = "slate",
 }: {
   title: string;
   eyebrow: string;
   links: MoreLink[];
-  entryGroups: Entry[][];
+  entries: Entry[];
   filter: HomeCatalogFilter;
   priceInsightsByWorkId: ReadonlyMap<number, HomePriceInsightWork>;
   itemListName: string;
@@ -60,7 +60,7 @@ function CatalogSection({
   showRecordedLow?: boolean;
   tone?: "white" | "slate";
 }) {
-  const entries = entryGroups.flat().slice(0, 5);
+  const visibleEntries = entries.slice(0, 5);
   const desktopLinks = links.map((link) => ({
     ...link,
     label: filter === "all" ? link.label : "もっと見る",
@@ -70,9 +70,9 @@ function CatalogSection({
     <section className={tone === "slate" ? "bg-slate-50 py-16" : "bg-white py-16"}>
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
         <HomeSectionHeader eyebrow={eyebrow} title={title} actions={desktopLinks} hideMoreOnMobile />
-        {entries.length ? (
+        {visibleEntries.length ? (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-2 xl:grid-cols-5">
-            {entries.map((entry, index) => (
+            {visibleEntries.map((entry, index) => (
               <div key={entry.channel === "fanza" ? `fanza-${entry.item.id}` : `amateur-${entry.item.item.content_id}`} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}>
                 {entry.channel === "fanza" ? (
                   <FanzaStyleWorkCard
@@ -101,7 +101,7 @@ function CatalogSection({
                 )}
               </div>
             ))}
-            <MoreCard links={links} spanFullRow={entries.length % 2 === 0} />
+            <MoreCard links={links} spanFullRow={visibleEntries.length % 2 === 0} />
           </div>
         ) : <p className="text-base text-slate-600">作品を取得中です。</p>}
       </div>
@@ -125,19 +125,10 @@ export default function HomeWorkCatalog({
   const priceInsightsByWorkId = new Map(priceInsights.map((work) => [work.id, work]));
   const showFanza = filter !== "amateur";
   const showAmateur = filter !== "fanza";
-  const saleGroups = [
-    ...(showFanza ? [saleWorks.map((item, position) => ({ channel: "fanza" as const, item, position }))] : []),
-    ...(showAmateur ? [amateurCampaignCards.map((item, position) => ({ channel: "amateur" as const, item, position }))] : []),
-  ];
-  const newestGroups = [
-    ...(showFanza ? [newWorks.map((item, position) => ({ channel: "fanza" as const, item, position }))] : []),
-    ...(showAmateur ? [amateurLatestCards.map((item, position) => ({ channel: "amateur" as const, item, position }))] : []),
-  ];
-  const rankingGroups = [
-    ...(showFanza ? [rankingWorks.map((item, position) => ({ channel: "fanza" as const, item, position }))] : []),
-    ...(showAmateur ? [amateurPopularCards.map((item, position) => ({ channel: "amateur" as const, item, position }))] : []),
-  ];
-  const vrGroups = [vrWorks.map((item, position) => ({ channel: "fanza" as const, item, position }))];
+  const saleEntries = filter === "all" ? mergeRanked(saleWorks, amateurCampaignCards) : filter === "amateur" ? mergeRanked([], amateurCampaignCards) : mergeRanked(saleWorks, []);
+  const newestEntries = filter === "all" ? mergeNewest(newWorks, amateurLatestCards) : filter === "amateur" ? mergeNewest([], amateurLatestCards) : mergeNewest(newWorks, []);
+  const rankingEntries = filter === "all" ? mergeRanked(rankingWorks, amateurPopularCards) : filter === "amateur" ? mergeRanked([], amateurPopularCards) : mergeRanked(rankingWorks, []);
+  const vrEntries = mergeRanked(vrWorks, []);
   const allLinks = (normal: string, amateur: string): MoreLink[] => filter === "all"
     ? [{ href: normal, label: "FANZA作品で見る" }, { href: amateur, label: "素人作品で見る" }]
     : [{ href: filter === "amateur" ? amateur : normal, label: "もっと見る" }];
@@ -147,15 +138,15 @@ export default function HomeWorkCatalog({
       <div className="bg-slate-900 py-3">
         <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8"><p className="text-base font-black tracking-wide text-white">{filter === "all" ? "すべての作品" : filter === "fanza" ? "FANZA作品" : "素人作品"}</p></div>
       </div>
-      <CatalogSection title="セールの人気順" eyebrow="SALE RANKING" links={allLinks("/sale?sort=popular", "/amateur/sale")} entryGroups={saleGroups} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-sale" showRecordedLow />
-      <CatalogSection title="新着作品" eyebrow="NEW RELEASES" links={allLinks("/new", "/amateur/search")} entryGroups={newestGroups} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-new" hideChart tone="white" />
-      <CatalogSection title="注目ランキング" eyebrow="RANKING" links={allLinks("/ranking", "/amateur/search?sort=rank")} entryGroups={rankingGroups} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-ranking" tone="white" />
+      <CatalogSection title="セールの人気順" eyebrow="SALE RANKING" links={allLinks("/sale?sort=popular", "/amateur/sale")} entries={saleEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-sale" showRecordedLow />
+      <CatalogSection title="新着作品" eyebrow="NEW RELEASES" links={allLinks("/new", "/amateur/search")} entries={newestEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-new" hideChart tone="white" />
+      <CatalogSection title="注目ランキング" eyebrow="RANKING" links={allLinks("/ranking", "/amateur/search?sort=rank")} entries={rankingEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-ranking" tone="white" />
       {showFanza && (
         <CatalogSection
           title="VR人気ランキング"
           eyebrow="VR × 人気 × レビュー"
           links={[{ href: "/ranking/vr", label: "もっと見る" }]}
-          entryGroups={vrGroups}
+          entries={vrEntries}
           filter={filter}
           priceInsightsByWorkId={priceInsightsByWorkId}
           itemListName="home-vr-ranking"
