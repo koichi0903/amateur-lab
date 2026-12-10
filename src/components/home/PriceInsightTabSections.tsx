@@ -185,7 +185,7 @@ function MoreCard({ href, spanFullRow = false }: { href: string; spanFullRow?: b
   );
 }
 
-function SignalCard({ work, color, itemListName, index, rank, showSourceLabel = false }: { work: SignalWork; color: "blue" | "green"; itemListName: string; index: number; rank?: number; showSourceLabel?: boolean }) {
+function SignalCard({ work, color, itemListName, index, rank, showSourceLabel = false }: { work: SignalWork; color: "blue" | "green" | "pink"; itemListName: string; index: number; rank?: number; showSourceLabel?: boolean }) {
   const featured = itemListName === "buy_timing";
   const cardClass = featured
     ? "group min-w-0 overflow-hidden rounded-xl border-2 border-amber-200 bg-white shadow-md transition hover:-translate-y-0.5 hover:border-pink-300 hover:shadow-lg md:rounded-2xl"
