@@ -6,7 +6,7 @@ import HomeSectionHeader from "@/components/home/HomeSectionHeader";
 
 export default function FanzaTvTrialAffiliateCta() {
   return (
-    <section id="fanza-tv-trial" className="bg-slate-50 py-16" aria-label="FANZA TV無料お試しの公式アフィリエイト案内">
+    <section id="fanza-tv-trial" className="bg-white py-16" aria-label="FANZA TV無料お試しの公式アフィリエイト案内">
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
         <HomeSectionHeader eyebrow="FANZA TV FREE TRIAL" title="見放題を無料で試す" href="/guide/first-purchase" moreLabel="ガイドを見る" />
         <div className="grid items-center gap-8 rounded-2xl border border-slate-200 bg-white p-6 md:grid-cols-[minmax(0,1fr)_300px] md:p-8">
