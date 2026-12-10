@@ -143,18 +143,56 @@ function compareStable(a: SignalWork, b: SignalWork) {
   return a.channel === "fanza" ? -1 : 1;
 }
 
+function ensureAmateurMinimum(
+  selected: SignalWork[],
+  rankedEligible: SignalWork[],
+  reserved: Set<string>,
+  limit: number,
+  compare: (a: SignalWork, b: SignalWork) => number,
+) {
+  if (selected.some((work) => work.channel === "amateur")) return selected;
+  const amateur = rankedEligible.find((work) => work.channel === "amateur" && !reserved.has(work.key));
+  if (!amateur) return selected;
+
+  const next = [...selected];
+  let replaceIndex = -1;
+  for (let index = next.length - 1; index >= 0; index -= 1) {
+    if (next[index].channel === "fanza") {
+      replaceIndex = index;
+      break;
+    }
+  }
+  if (replaceIndex >= 0) next[replaceIndex] = amateur;
+  else if (next.length < limit) next.push(amateur);
+  return next.sort(compare);
+}
+
 function selectRows(candidates: SignalWork[]) {
-  const buyTiming = [...candidates].sort((a, b) => b.buyScore - a.buyScore || compareStable(a, b)).slice(0, 3);
+  const compareBuyTiming = (a: SignalWork, b: SignalWork) => b.buyScore - a.buyScore || compareStable(a, b);
+  const rankedBuyTiming = [...candidates].sort(compareBuyTiming);
+  const buyTiming = ensureAmateurMinimum(rankedBuyTiming.slice(0, 3), rankedBuyTiming, new Set(), 3, compareBuyTiming);
   const reserved = new Set(buyTiming.map((work) => work.key));
-  const priceDrops = candidates
-    .filter((work) => work.dropAmount > 0 && !reserved.has(work.key))
-    .sort((a, b) => b.dropRate - a.dropRate || b.dropAmount - a.dropAmount || compareStable(a, b))
-    .slice(0, 5);
+
+  const comparePriceDrops = (a: SignalWork, b: SignalWork) => b.dropRate - a.dropRate || b.dropAmount - a.dropAmount || compareStable(a, b);
+  const rankedPriceDrops = candidates.filter((work) => work.dropAmount > 0).sort(comparePriceDrops);
+  const priceDrops = ensureAmateurMinimum(
+    rankedPriceDrops.filter((work) => !reserved.has(work.key)).slice(0, 5),
+    rankedPriceDrops,
+    reserved,
+    5,
+    comparePriceDrops,
+  );
   for (const work of priceDrops) reserved.add(work.key);
-  const lowestUpdates = candidates
-    .filter((work) => work.currentPrice <= work.low90Price && !reserved.has(work.key))
-    .sort((a, b) => b.buyScore - a.buyScore || compareStable(a, b))
-    .slice(0, 5);
+
+  const compareLowestUpdates = (a: SignalWork, b: SignalWork) => b.buyScore - a.buyScore || compareStable(a, b);
+  const rankedLowestUpdates = candidates.filter((work) => work.currentPrice <= work.low90Price).sort(compareLowestUpdates);
+  const lowestUpdates = ensureAmateurMinimum(
+    rankedLowestUpdates.filter((work) => !reserved.has(work.key)).slice(0, 5),
+    rankedLowestUpdates,
+    reserved,
+    5,
+    compareLowestUpdates,
+  );
   return { lowestUpdates, priceDrops, buyTiming };
 }
 
@@ -176,12 +214,17 @@ function PriceFields({ work, color = "pink" }: { work: SignalWork; color?: "pink
   );
 }
 
-function MoreCard({ href, spanFullRow = false }: { href: string; spanFullRow?: boolean }) {
+type MoreLink = { href: string; label: string };
+
+function MoreCard({ links, spanFullRow = false }: { links: MoreLink[]; spanFullRow?: boolean }) {
   return (
-    <Link href={href} className={`group flex h-full min-h-[220px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-pink-200 bg-white p-4 text-center text-pink-700 shadow-sm transition hover:border-pink-400 hover:bg-pink-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500 ${spanFullRow ? "col-span-2" : ""} md:hidden`}>
-      <span className="text-base font-black">もっと見る</span>
-      <span aria-hidden="true" className="text-2xl leading-none transition-transform group-hover:translate-x-1">→</span>
-    </Link>
+    <div className={`flex h-full min-h-[220px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-pink-200 bg-white p-4 text-center text-pink-700 shadow-sm ${spanFullRow ? "col-span-2" : ""} md:hidden`}>
+      {links.map((link) => (
+        <Link key={link.href} href={link.href} className="flex min-h-11 w-full items-center justify-center gap-1 rounded-lg bg-pink-50 px-2 text-base font-black transition hover:bg-pink-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500">
+          {link.label}<span aria-hidden="true" className="text-xl leading-none">→</span>
+        </Link>
+      ))}
+    </div>
   );
 }
 
@@ -220,22 +263,22 @@ function SignalCard({ work, color, itemListName, index, rank, showSourceLabel = 
   return <Link href={work.href} className={cardClass}>{body}</Link>;
 }
 
-function InsightRow({ eyebrow, title, href, works, kind, showSourceLabel }: { eyebrow: string; title: string; href?: string; works: SignalWork[]; kind: "lowest" | "drops" | "buy"; showSourceLabel: boolean }) {
+function InsightRow({ eyebrow, title, links, works, kind, showSourceLabel }: { eyebrow: string; title: string; links: MoreLink[]; works: SignalWork[]; kind: "lowest" | "drops" | "buy"; showSourceLabel: boolean }) {
   if (!works.length) return null;
   const color = kind === "lowest" ? "green" : "blue";
   const visibleWorks = works.slice(0, kind === "buy" ? 3 : 5);
   return (
     <section>
-      <HomeSectionHeader eyebrow={eyebrow} title={title} href={href} hideMoreOnMobile nowrapSuffix={kind === "buy" ? "ランキング" : undefined} />
+      <HomeSectionHeader eyebrow={eyebrow} title={title} actions={links} hideMoreOnMobile nowrapSuffix={kind === "buy" ? "ランキング" : undefined} />
       {kind === "buy" ? (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-1 md:gap-5 lg:grid-cols-3">
           {visibleWorks.map((work, index) => <SignalCard key={work.key} work={work} color="pink" itemListName="buy_timing" index={index + 1} rank={index + 1} showSourceLabel={showSourceLabel} />)}
-          {href && <MoreCard href={href} spanFullRow={visibleWorks.length % 2 === 0} />}
+          {links.length > 0 && <MoreCard links={links} spanFullRow={visibleWorks.length % 2 === 0} />}
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-5">
           {visibleWorks.map((work, index) => <div key={work.key} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}><SignalCard work={work} color={color} itemListName={kind === "lowest" ? "record_low" : "price_drop"} index={index + 1} showSourceLabel={showSourceLabel} /></div>)}
-          {href && <MoreCard href={href} spanFullRow={visibleWorks.length % 2 === 0} />}
+          {links.length > 0 && <MoreCard links={links} spanFullRow={visibleWorks.length % 2 === 0} />}
         </div>
       )}
     </section>
@@ -252,12 +295,19 @@ export default function PriceInsightTabSections({ regularCandidates, regularRows
         buyTiming: regularRows.buyTiming.map(mapRegular),
       }
     : selectRows(candidates);
-  const showingAmateurOnly = filter === "amateur";
+  const moreLinks = (regularHref: string, amateurHref?: string): MoreLink[] => {
+    if (filter === "all") {
+      return amateurHref
+        ? [{ href: regularHref, label: "FANZA作品で見る" }, { href: amateurHref, label: "素人作品で見る" }]
+        : [{ href: regularHref, label: "FANZA作品で見る" }];
+    }
+    return filter === "fanza" ? [{ href: regularHref, label: "もっと見る" }] : [];
+  };
   return (
     <div className="space-y-16">
-      <InsightRow eyebrow="LOWEST UPDATE" title="過去最安値タイ・更新" href={showingAmateurOnly ? undefined : "/deals/lowest-price"} works={rows.lowestUpdates} kind="lowest" showSourceLabel={filter === "all"} />
-      <InsightRow eyebrow="PRICE DROP" title="価格急落" href={showingAmateurOnly ? undefined : "/sale"} works={rows.priceDrops} kind="drops" showSourceLabel={filter === "all"} />
-      <InsightRow eyebrow="BUY TIMING" title="今日の買い時ランキング" href={showingAmateurOnly ? undefined : "/price-insights"} works={rows.buyTiming} kind="buy" showSourceLabel={filter === "all"} />
+      <InsightRow eyebrow="LOWEST UPDATE" title="過去最安値タイ・更新" links={moreLinks("/deals/lowest-price")} works={rows.lowestUpdates} kind="lowest" showSourceLabel={filter === "all"} />
+      <InsightRow eyebrow="PRICE DROP" title="価格急落" links={moreLinks("/sale", "/amateur/sale")} works={rows.priceDrops} kind="drops" showSourceLabel={filter === "all"} />
+      <InsightRow eyebrow="BUY TIMING" title="今日の買い時ランキング" links={moreLinks("/price-insights")} works={rows.buyTiming} kind="buy" showSourceLabel={filter === "all"} />
     </div>
   );
 }
