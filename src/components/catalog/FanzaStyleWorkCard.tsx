@@ -32,7 +32,7 @@ const tagsOf = (work: Work) => {
     : genres.slice(0, 4).map((genre) => ({ label: genre, href: `/genre/${encodeURIComponent(genre)}` }));
 };
 
-export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemListName, insight, rank, compact = false, showChart = true, dark = false, valueComparison, homeLayout = false, sourceLabel, compactMobile = false }: { work: Work; sourcePage?: AffiliateSource; itemListName?: string; insight?: HomePriceInsightWork; rank?: number; compact?: boolean; showChart?: boolean; dark?: boolean; valueComparison?: SaleValueComparison; homeLayout?: boolean; sourceLabel?: "通常" | "素人"; compactMobile?: boolean }) {
+export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemListName, insight, rank, compact = false, showChart = true, dark = false, valueComparison, homeLayout = false, sourceLabel, compactMobile = false }: { work: Work; sourcePage?: AffiliateSource; itemListName?: string; insight?: HomePriceInsightWork; rank?: number; compact?: boolean; showChart?: boolean; dark?: boolean; valueComparison?: SaleValueComparison; homeLayout?: boolean; sourceLabel?: "通常" | "素人" | "FANZA作品" | "FANZA素人"; compactMobile?: boolean }) {
   const saleEndAt = parseDatabaseDate(work.sale_end_at)?.getTime();
   // Sale state must follow the real-time end timestamp, even while page data is cached.
   // eslint-disable-next-line react-hooks/purity -- time-sensitive sale expiry is intentional.
