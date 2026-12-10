@@ -63,7 +63,7 @@ export default function ManufacturerSaleCycleSection({ works }: { works: CycleWo
   return (
     <section className="bg-white py-16" aria-label="メーカーセール周期の観測">
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
-        <HomeSectionHeader eyebrow="MAKER SALE RHYTHM" title="メーカーセール周期の観測" href="/makers" />
+        <HomeSectionHeader eyebrow="MAKER SALE RHYTHM" title="メーカーセール周期の観測" href="/maker" />
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {qualified.map((item) => (
             <article key={item.maker} className="rounded-2xl border border-violet-200 bg-violet-50 p-5">
