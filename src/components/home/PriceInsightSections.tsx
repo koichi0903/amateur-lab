@@ -37,7 +37,7 @@ function InsightCard({ work, color, itemListName, index }: { work: HomePriceInsi
     <TrackedWorkLink href={workDetailHref(work.id, "home")} workId={work.id} title={work.title} itemListName={itemListName} index={index} className="group min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:border-pink-300 hover:shadow-md">
       <div className="grid grid-cols-[42%_minmax(0,1fr)] gap-3 p-3">
         <div className="relative self-start overflow-hidden rounded-lg bg-slate-100">
-          <div className="relative aspect-[4/5] w-full">
+          <div className="relative aspect-square w-full">
             <WorkImage src={work.image_url} alt={work.title} className="object-cover transition duration-300 group-hover:scale-105" sizes="(max-width: 640px) 42vw, 180px" />
           </div>
         </div>
@@ -56,7 +56,7 @@ function InsightCard({ work, color, itemListName, index }: { work: HomePriceInsi
 function BuyTimingFeature({ work, rank }: { work: HomePriceInsightWork; rank: number }) {
   return (
     <TrackedWorkLink href={workDetailHref(work.id, "home")} workId={work.id} title={work.title} itemListName="buy_timing" index={rank} className="group min-w-0 overflow-hidden rounded-2xl border-2 border-amber-200 bg-white shadow-md transition hover:-translate-y-0.5 hover:border-pink-300 hover:shadow-lg">
-      <div className="grid grid-cols-[42%_minmax(0,1fr)] gap-4 p-4">
+      <div className="grid grid-cols-[42%_minmax(0,1fr)] items-start gap-3 p-3">
         <div className="relative self-start overflow-hidden rounded-xl bg-slate-100">
           <div className="relative aspect-[4/5] w-full">
             <WorkImage src={work.image_url} alt={work.title} className="object-cover transition duration-300 group-hover:scale-105" sizes="(max-width: 640px) 42vw, 300px" />
@@ -65,7 +65,7 @@ function BuyTimingFeature({ work, rank }: { work: HomePriceInsightWork; rank: nu
         </div>
         <PriceFields work={work} />
       </div>
-      <div className="px-4 pb-4">
+      <div className="px-3 pb-3">
         <p className="mb-2 text-[13px] font-bold text-slate-600">価格履歴の記録</p>
         <div className="rounded-lg border border-slate-100 bg-slate-50 px-2 py-1">
           <MiniPriceHistoryChart points={work.priceHistory} windowStartAt={work.priceWindowStartAt} windowEndAt={work.priceWindowEndAt} lowPrice={work.low90Price} currentPrice={work.currentPrice} variant="main" />
@@ -88,7 +88,7 @@ function InsightRow({ eyebrow, title, href, works, kind }: { eyebrow: string; ti
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
-          {works.slice(0, 5).map((work, index) => <InsightCard key={work.id} work={work} color={color} itemListName={kind === "lowest" ? "record_low" : "price_drop"} index={index + 1} />)}
+          {works.slice(0, 5).map((work, index) => <div key={work.id} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}><InsightCard work={work} color={color} itemListName={kind === "lowest" ? "record_low" : "price_drop"} index={index + 1} /></div>)}
         </div>
       )}
     </section>
