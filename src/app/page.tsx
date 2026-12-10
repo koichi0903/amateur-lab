@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import Hero from "@/components/home/hero/Hero";
 import HomeWorkCatalog from "@/components/home/HomeWorkCatalog";
+import { HomeCatalogFilterProvider } from "@/components/home/HomeCatalogFilter";
 import PriceInsightSections from "@/components/home/PriceInsightSections";
 import ManufacturerSaleCycleSection from "@/components/home/ManufacturerSaleCycleSection";
 import HomeActressSaleSection from "@/components/home/HomeActressSaleSection";
@@ -138,7 +139,8 @@ export default async function Home() {
   return (
     <>
       <Header />
-      <main className="min-h-screen bg-white text-slate-950">        <Hero
+      <main className="min-h-screen bg-white text-slate-950">
+        <HomeCatalogFilterProvider>        <Hero
           trackedWorksCount={trackedWorksCount}
           lowestUpdatesCount={homePriceSignals.lowestUpdatesCount}
           makerCount={makerCount}
@@ -153,12 +155,14 @@ export default async function Home() {
           saleWorks={saleWorks}
           amateurCampaignCards={amateurCampaignCards}
           newWorks={newWorks}
+          amateurLatestCards={amateurCampaignResult.latest.slice(0, 12)}
           rankingWorks={rankingWorks}
           amateurPopularCards={amateurPopularCards}
           vrWorks={vrWorks}
           priceInsights={topCardPriceInsights}
         />
         <p className="mx-auto max-w-[1200px] px-4 pb-6 text-[13px] leading-5 text-slate-500">FANZA作品の価格を記録し、買い時を数字で確かめられる価格履歴サイトです。現在価格・過去の記録最安値・価格推移を同じ画面で比べられます。</p>
+        </HomeCatalogFilterProvider>
       </main>
     </>
   );
