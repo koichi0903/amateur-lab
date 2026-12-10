@@ -124,10 +124,13 @@ export default async function Home() {
     .filter((work) => work.currentPrice <= work.low90Price && !reservedWorkIds.has(work.id))
     .sort((a, b) => b.buyScore - a.buyScore || a.id - b.id)
     .slice(0, 5);
+  for (const work of lowestUpdates) reservedWorkIds.add(work.id);
   const homePriceSignals = { lowestUpdates, priceDrops, buyTiming, lowestUpdatesCount };
   const trackedWorksCount = homeStats?.total_works ?? null;
   const makerCount = homeStats?.total_makers ?? null;
-  const featuredWork = homePriceSignals.lowestUpdates[0] ?? homePriceSignals.priceDrops[0] ?? homePriceSignals.buyTiming[0] ?? null;
+  const featuredWork = topCardPriceInsights
+    .filter((work) => !reservedWorkIds.has(work.id))
+    .sort((a, b) => b.buyScore - a.buyScore || a.id - b.id)[0] ?? null;
   const makerByWorkId = new Map(saleWorks.map((work) => [work.id, work.maker]));
   const saleCycleWorks = topCardPriceInsights
     .filter((work) => makerByWorkId.has(work.id))
