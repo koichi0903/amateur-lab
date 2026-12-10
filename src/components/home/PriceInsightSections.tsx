@@ -81,7 +81,7 @@ function InsightRow({ eyebrow, title, href, works, kind }: { eyebrow: string; ti
   const color = kind === "lowest" ? "green" : "blue";
   return (
     <section>
-      <HomeSectionHeader eyebrow={eyebrow} title={title} href={href} />
+      <HomeSectionHeader eyebrow={eyebrow} title={title} href={href} nowrapSuffix={kind === "buy" ? "ランキング" : undefined} />
       {kind === "buy" ? (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           {works.slice(0, 3).map((work, index) => <BuyTimingFeature key={work.id} work={work} rank={index + 1} />)}
