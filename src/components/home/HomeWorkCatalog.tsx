@@ -7,7 +7,6 @@ import type { HomePriceInsightWork } from "@/lib/getHomePriceInsights";
 import FanzaStyleWorkCard from "@/components/catalog/FanzaStyleWorkCard";
 import FanzaAmateurTopCard from "@/components/catalog/FanzaAmateurTopCard";
 import HomeSectionHeader from "@/components/home/HomeSectionHeader";
-import { useHomeCatalogFilter, type HomeCatalogFilter } from "@/components/home/HomeCatalogFilter";
 
 function MoreCard({ href, spanFullRow = false }: { href: string; spanFullRow?: boolean }) {
   return (
@@ -18,88 +17,68 @@ function MoreCard({ href, spanFullRow = false }: { href: string; spanFullRow?: b
   );
 }
 
-type Entry =
-  | { channel: "fanza"; item: Work; position: number }
-  | { channel: "amateur"; item: FanzaAmateurHomeCard; position: number };
-
-function mergeRanked(normal: Work[], amateur: FanzaAmateurHomeCard[]): Entry[] {
-  return [
-    ...normal.map((item, position) => ({ channel: "fanza" as const, item, position })),
-    ...amateur.map((item, position) => ({ channel: "amateur" as const, item, position })),
-  ].sort((a, b) => a.position - b.position || (a.channel === b.channel ? 0 : a.channel === "fanza" ? -1 : 1));
-}
-
-function mergeNewest(normal: Work[], amateur: FanzaAmateurHomeCard[]): Entry[] {
-  return [
-    ...normal.map((item, position) => ({ channel: "fanza" as const, item, position })),
-    ...amateur.map((item, position) => ({ channel: "amateur" as const, item, position })),
-  ].sort((a, b) => {
-    const aDate = a.channel === "fanza" ? (a.item.release_date ?? a.item.product_release_date ?? "") : (a.item.item.date ?? "");
-    const bDate = b.channel === "fanza" ? (b.item.release_date ?? b.item.product_release_date ?? "") : (b.item.item.date ?? "");
-    return bDate.localeCompare(aDate) || (a.channel === b.channel ? a.position - b.position : a.channel === "fanza" ? -1 : 1);
-  });
+function ChannelHeading({ children, amateur = false }: { children: string; amateur?: boolean }) {
+  return (
+    <div className={amateur ? "bg-pink-700 py-3" : "bg-slate-900 py-3"}>
+      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
+        <p className="text-base font-black tracking-wide text-white">{children}</p>
+      </div>
+    </div>
+  );
 }
 
 function CatalogSection({
-  title,
-  eyebrow,
-  href,
-  entries,
-  filter,
-  priceInsightsByWorkId,
-  itemListName,
-  hideChart = false,
-  showRecordedLow = false,
-  tone = "slate",
+  title, eyebrow, href, works, amateurCards, priceInsightsByWorkId, itemListName,
+  hideChart = false, showRecordedLow = false, tone = "slate",
 }: {
   title: string;
   eyebrow: string;
   href: string;
-  entries: Entry[];
-  filter: HomeCatalogFilter;
+  works?: Work[];
+  amateurCards?: FanzaAmateurHomeCard[];
   priceInsightsByWorkId: ReadonlyMap<number, HomePriceInsightWork>;
   itemListName: string;
   hideChart?: boolean;
   showRecordedLow?: boolean;
   tone?: "white" | "slate";
 }) {
-  const visibleEntries = entries.slice(0, 5);
+  const visibleWorks = works?.slice(0, 5) ?? [];
+  const visibleAmateurCards = amateurCards?.slice(0, 5) ?? [];
+  const visibleCount = works ? visibleWorks.length : visibleAmateurCards.length;
   return (
     <section className={tone === "slate" ? "bg-slate-50 py-16" : "bg-white py-16"}>
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
         <HomeSectionHeader eyebrow={eyebrow} title={title} href={href} hideMoreOnMobile />
-        {visibleEntries.length ? (
+        {visibleCount ? (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-2 xl:grid-cols-5">
-            {visibleEntries.map((entry, index) => (
-              <div key={entry.channel === "fanza" ? `fanza-${entry.item.id}` : `amateur-${entry.item.item.content_id}`} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}>
-                {entry.channel === "fanza" ? (
-                  <FanzaStyleWorkCard
-                    work={entry.item}
-                    sourcePage="home"
-                    itemListName={itemListName}
-                    rank={filter === "all" && itemListName !== "home-new" ? entry.position + 1 : index + 1}
-                    insight={priceInsightsByWorkId.get(entry.item.id)}
-                    showChart={!hideChart}
-                    homeLayout
-                    compactMobile
-                    sourceLabel={filter === "all" ? "通常" : undefined}
-                  />
-                ) : (
-                  <FanzaAmateurTopCard
-                    card={entry.item}
-                    showChart={!hideChart}
-                    showRank={filter === "all" && itemListName !== "home-new"}
-                    rankOverride={entry.position + 1}
-                    showRecordedLow={showRecordedLow}
-                    sourcePage="amateur"
-                    homeLayout
-                    compactMobile
-                    sourceLabel={filter === "all" ? "素人" : undefined}
-                  />
-                )}
+            {works ? visibleWorks.map((work, index) => (
+              <div key={work.id} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}>
+                <FanzaStyleWorkCard
+                  work={work}
+                  sourcePage="home"
+                  itemListName={itemListName}
+                  rank={itemListName === "home-new" ? undefined : index + 1}
+                  insight={priceInsightsByWorkId.get(work.id)}
+                  showChart={!hideChart}
+                  homeLayout
+                  compactMobile
+                />
+              </div>
+            )) : visibleAmateurCards.map((card, index) => (
+              <div key={card.item.content_id} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}>
+                <FanzaAmateurTopCard
+                  card={card}
+                  showChart={!hideChart}
+                  showRank
+                  rankOverride={index + 1}
+                  showRecordedLow={showRecordedLow}
+                  sourcePage="amateur"
+                  homeLayout
+                  compactMobile
+                />
               </div>
             ))}
-            <MoreCard href={href} spanFullRow={visibleEntries.length % 2 === 0} />
+            <MoreCard href={href} spanFullRow={visibleCount % 2 === 0} />
           </div>
         ) : <p className="text-base text-slate-600">作品を取得中です。</p>}
       </div>
@@ -108,61 +87,28 @@ function CatalogSection({
 }
 
 export default function HomeWorkCatalog({
-  saleWorks,
-  amateurCampaignCards,
-  newWorks,
-  amateurLatestCards,
-  rankingWorks,
-  amateurPopularCards,
-  vrWorks,
-  priceInsights,
+  saleWorks, amateurCampaignCards, newWorks, rankingWorks, amateurPopularCards, vrWorks, priceInsights,
 }: {
   saleWorks: Work[];
   amateurCampaignCards: FanzaAmateurHomeCard[];
   newWorks: Work[];
-  amateurLatestCards: FanzaAmateurHomeCard[];
   rankingWorks: Work[];
   amateurPopularCards: FanzaAmateurHomeCard[];
   vrWorks: Work[];
   priceInsights: HomePriceInsightWork[];
 }) {
-  const { filter } = useHomeCatalogFilter();
   const priceInsightsByWorkId = new Map(priceInsights.map((work) => [work.id, work]));
-  const normalOnly = filter === "fanza";
-  const amateurOnly = filter === "amateur";
-  const saleEntries = normalOnly
-    ? mergeRanked(saleWorks, [])
-    : amateurOnly
-      ? mergeRanked([], amateurCampaignCards)
-      : mergeRanked(saleWorks, amateurCampaignCards);
-  const newestEntries = normalOnly
-    ? mergeNewest(newWorks, [])
-    : amateurOnly
-      ? mergeNewest([], amateurLatestCards)
-      : mergeNewest(newWorks, amateurLatestCards);
-  const rankingEntries = normalOnly
-    ? mergeRanked(rankingWorks, [])
-    : amateurOnly
-      ? mergeRanked([], amateurPopularCards)
-      : mergeRanked(rankingWorks, amateurPopularCards);
-
   return (
     <>
-      <CatalogSection title="セールの人気順" eyebrow="SALE RANKING" href={amateurOnly ? "/amateur/sale" : "/sale"} entries={saleEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-sale" showRecordedLow />
-      <CatalogSection title="新着作品" eyebrow="NEW RELEASES" href={amateurOnly ? "/amateur/search" : "/new"} entries={newestEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-new" hideChart tone="white" />
-      <CatalogSection title="注目ランキング" eyebrow="RANKING" href={amateurOnly ? "/amateur/search?sort=rank" : "/ranking"} entries={rankingEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-ranking" tone="white" />
-      {filter !== "amateur" && (
-        <CatalogSection
-          title="VR人気ランキング"
-          eyebrow="VR × 人気 × レビュー"
-          href="/vr"
-          entries={mergeRanked(vrWorks, [])}
-          filter={filter}
-          priceInsightsByWorkId={priceInsightsByWorkId}
-          itemListName="home-vr-ranking"
-          tone="slate"
-        />
-      )}
+      <ChannelHeading>FANZA作品</ChannelHeading>
+      <CatalogSection title="セールの人気順" eyebrow="SALE RANKING" href="/sale?sort=popular" works={saleWorks} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-sale" showRecordedLow />
+      <CatalogSection title="新着作品" eyebrow="NEW RELEASES" href="/new" works={newWorks} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-new" hideChart tone="white" />
+      <CatalogSection title="注目ランキング" eyebrow="RANKING" href="/ranking" works={rankingWorks} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-ranking" tone="white" />
+      <CatalogSection title="VR人気ランキング" eyebrow="VR × 人気 × レビュー" href="/ranking/vr" works={vrWorks} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-vr-ranking" tone="slate" />
+
+      <ChannelHeading amateur>FANZA素人</ChannelHeading>
+      <CatalogSection title="セールの人気順" eyebrow="SALE RANKING" href="/amateur/sale" amateurCards={amateurCampaignCards} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-amateur-sale" showRecordedLow tone="white" />
+      <CatalogSection title="人気ランキング" eyebrow="POPULAR RANKING" href="/amateur/search?sort=rank" amateurCards={amateurPopularCards} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-amateur-ranking" tone="slate" />
     </>
   );
 }
