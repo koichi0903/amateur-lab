@@ -61,7 +61,7 @@ function CatalogSection({
         {visibleEntries.length ? (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-2 xl:grid-cols-5">
             {visibleEntries.map((entry, index) => (
-              <div key={entry.channel === "fanza" ? `fanza-${entry.item.id}` : `amateur-${entry.item.item.content_id}`} className={index === 4 ? "hidden xl:block" : "min-w-0"}>
+              <div key={entry.channel === "fanza" ? `fanza-${entry.item.id}` : `amateur-${entry.item.item.content_id}`} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}>
                 {entry.channel === "fanza" ? (
                   <FanzaStyleWorkCard
                     work={entry.item}
