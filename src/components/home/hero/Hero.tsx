@@ -75,12 +75,10 @@ export default function Hero({
             <Link href="/deals/lowest-price" className="order-2 flex min-h-36 items-center justify-center rounded-2xl border border-slate-200 bg-white p-6 text-center text-base font-black text-slate-700 shadow-sm md:col-start-2 md:row-span-3 md:row-start-1">最安値の記録を見る →</Link>
           )}
 
-          <div className="order-3 flex min-w-0 flex-nowrap items-center justify-between gap-2 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 md:col-start-1 md:row-start-2">
-            <div className="whitespace-nowrap text-[13px] font-bold text-slate-600">記録中 <strong className="text-lg font-black tabular-nums text-slate-950">{trackedWorksCount == null ? "—" : trackedWorksCount.toLocaleString("ja-JP")}</strong>作品</div>
-            <span aria-hidden="true" className="text-slate-300">|</span>
-            <div className="whitespace-nowrap text-[13px] font-bold text-slate-600">メーカー <strong className="text-lg font-black tabular-nums text-slate-950">{makerCount == null ? "—" : makerCount.toLocaleString("ja-JP")}</strong>社</div>
-            <span aria-hidden="true" className="text-slate-300">|</span>
-            <div className="whitespace-nowrap text-[13px] font-bold text-emerald-800">本日更新 <strong className="text-lg font-black tabular-nums text-emerald-950">{lowestUpdatesCount == null ? "—" : lowestUpdatesCount.toLocaleString("ja-JP")}</strong>件</div>
+          <div className="order-3 grid min-w-0 grid-cols-3 items-center rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 md:col-start-1 md:row-start-2">
+            <div className="min-w-0 whitespace-nowrap text-center text-[11px] font-bold tracking-tight text-slate-600 sm:text-[13px]">記録中 <strong className="text-[13px] font-black tabular-nums tracking-tight text-slate-950 sm:text-lg">{trackedWorksCount == null ? "—" : trackedWorksCount.toLocaleString("ja-JP")}</strong>作品</div>
+            <div className="min-w-0 whitespace-nowrap border-l border-slate-200 text-center text-[11px] font-bold tracking-tight text-slate-600 sm:text-[13px]">メーカー <strong className="text-[13px] font-black tabular-nums tracking-tight text-slate-950 sm:text-lg">{makerCount == null ? "—" : makerCount.toLocaleString("ja-JP")}</strong>社</div>
+            <div className="min-w-0 whitespace-nowrap border-l border-slate-200 text-center text-[11px] font-bold tracking-tight text-emerald-800 sm:text-[13px]">本日更新 <strong className="text-[13px] font-black tabular-nums tracking-tight text-emerald-950 sm:text-lg">{lowestUpdatesCount == null ? "—" : lowestUpdatesCount.toLocaleString("ja-JP")}</strong>件</div>
           </div>
 
           <div className="order-4 min-w-0 md:col-start-1 md:row-start-3">
