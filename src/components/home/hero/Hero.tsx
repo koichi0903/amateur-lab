@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Heart, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 import type { SaleValueCampaign } from "@/lib/saleValueCampaigns";
+import WorkCategorySwitch from "@/components/catalog/WorkCategorySwitch";
 import { HomeWorkTabs } from "@/components/home/HomeCatalogFilter";
 
 type FeaturedWork = { id: number; title: string; image_url: string | null; currentPrice: number; badge?: string };
