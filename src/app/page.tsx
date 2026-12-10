@@ -3,9 +3,10 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import Hero from "@/components/home/hero/Hero";
 import HomeWorkCatalog from "@/components/home/HomeWorkCatalog";
-import { HomeCatalogFilterProvider } from "@/components/home/HomeCatalogFilter";
+import { HomeCatalogFilterProvider, HomeWorkTabs } from "@/components/home/HomeCatalogFilter";
 import PriceInsightSections from "@/components/home/PriceInsightSections";
 import ManufacturerSaleCycleSection from "@/components/home/ManufacturerSaleCycleSection";
+import TabConditionalSection from "@/components/home/TabConditionalSection";
 import HomeActressSaleSection from "@/components/home/HomeActressSaleSection";
 import { supabase } from "@/lib/supabase";
 import type { Work } from "@/types/work";
@@ -147,8 +148,9 @@ export default async function Home() {
           featuredWork={featuredWork}
           newUserEntry={<div className="mt-4 flex flex-wrap gap-2"><Link href="/guide/first-purchase" className="inline-flex min-h-10 items-center rounded-full border border-slate-200 bg-white px-4 text-sm font-black text-slate-900 transition hover:border-pink-300 hover:text-pink-700">初めての方へ：買い方ガイド</Link><Link href="#fanza-tv-trial" className="inline-flex min-h-10 items-center rounded-full bg-pink-600 px-4 text-sm font-black text-white transition hover:bg-pink-700">FANZA TV無料お試し</Link></div>}
         />
-        <PriceInsightSections activeCampaign={activeCampaign} priceDrops={homePriceSignals.priceDrops} lowestUpdates={homePriceSignals.lowestUpdates} buyTiming={homePriceSignals.buyTiming} />
-        <ManufacturerSaleCycleSection works={saleCycleWorks} />
+        <div className="mx-auto max-w-[1200px] px-4 py-3 sm:px-6 lg:px-8"><HomeWorkTabs /></div>
+        <PriceInsightSections activeCampaign={activeCampaign} regularCandidates={topCardPriceInsights} amateurCards={[...amateurCampaignResult.popular, ...amateurCampaignResult.campaign, ...amateurCampaignResult.latest]} />
+        <TabConditionalSection hideOnAmateur><ManufacturerSaleCycleSection works={saleCycleWorks} /></TabConditionalSection>
         <HomeActressSaleSection />
         <FanzaTvTrialAffiliateCta />
         <HomeWorkCatalog
