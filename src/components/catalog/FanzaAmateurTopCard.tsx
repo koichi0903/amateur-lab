@@ -27,7 +27,7 @@ function campaignIsActive(dateBegin: string, dateEnd: string) {
   return (!Number.isFinite(start) || start <= now) && (!Number.isFinite(end) || end >= now);
 }
 
-export default function FanzaAmateurTopCard({ card, showChart = true, showRank = true, sourcePage = "amateur", showRecordedLow = false, homeLayout = false, sourceLabel, compactMobile = false, rankOverride }: { card: FanzaAmateurHomeCard; showChart?: boolean; showRank?: boolean; sourcePage?: "amateur" | "amateur_detail"; showRecordedLow?: boolean; homeLayout?: boolean; sourceLabel?: "通常" | "素人"; compactMobile?: boolean; rankOverride?: number }) {
+export default function FanzaAmateurTopCard({ card, showChart = true, showRank = true, sourcePage = "amateur", showRecordedLow = false, homeLayout = false, sourceLabel, compactMobile = false, rankOverride }: { card: FanzaAmateurHomeCard; showChart?: boolean; showRank?: boolean; sourcePage?: "amateur" | "amateur_detail"; showRecordedLow?: boolean; homeLayout?: boolean; sourceLabel?: "通常" | "素人" | "FANZA作品" | "FANZA素人"; compactMobile?: boolean; rankOverride?: number }) {
   const { item } = card;
   const rank = rankOverride ?? card.rank;
   const [useSampleImage, setUseSampleImage] = useState(false);
