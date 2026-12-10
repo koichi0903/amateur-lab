@@ -139,7 +139,8 @@ export default async function Home() {
   return (
     <>
       <Header />
-      <main className="min-h-screen bg-white text-slate-950">        <Hero
+      <main className="min-h-screen bg-white text-slate-950">
+        <HomeCatalogFilterProvider>        <Hero
           trackedWorksCount={trackedWorksCount}
           lowestUpdatesCount={homePriceSignals.lowestUpdatesCount}
           makerCount={makerCount}
