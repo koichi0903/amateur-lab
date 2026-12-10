@@ -3,80 +3,59 @@ import type { Work } from "@/types/work";
 import type { HomePriceInsightWork } from "@/lib/getHomePriceInsights";
 import FanzaStyleWorkCard from "@/components/catalog/FanzaStyleWorkCard";
 import FanzaAmateurTopCard from "@/components/catalog/FanzaAmateurTopCard";
+import HomeSectionHeader from "@/components/home/HomeSectionHeader";
 import type { FanzaAmateurHomeCard } from "@/lib/dmm/fanzaAmateurCatalog";
 
-export function SaleSection({
-  works,
-  priceInsightsByWorkId,
-}: {
-  works: Work[];
-  priceInsightsByWorkId?: ReadonlyMap<number, HomePriceInsightWork>;
-}) {
+export function SaleSection({ works, priceInsightsByWorkId }: { works: Work[]; priceInsightsByWorkId?: ReadonlyMap<number, HomePriceInsightWork> }) {
+  const visibleWorks = works.slice(0, 5);
   return (
-    <section className="mx-auto mt-16 max-w-[1500px] px-4 sm:px-6 lg:px-8">
-      <div className="mb-6 flex items-end justify-between gap-4">
-        <div>
-          <p className="text-sm font-black text-pink-700">SALE RANKING</p>
-          <h2 className="mt-2 text-2xl font-black sm:text-3xl">セールの人気順</h2>
-        </div>
-        <Link href="/sale" className="shrink-0 text-sm font-black text-pink-700 hover:underline">もっと見る →</Link>
+    <section className="bg-slate-50 py-16">
+      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
+        <HomeSectionHeader eyebrow="SALE RANKING" title="セールの人気順" href="/sale" />
+        {visibleWorks.length ? (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
+            {visibleWorks.map((work, index) => <FanzaStyleWorkCard key={work.id} work={work} sourcePage="home" itemListName="home-sale" rank={index + 1} insight={priceInsightsByWorkId?.get(work.id)} homeLayout />)}
+          </div>
+        ) : (
+          <p className="text-base text-slate-600">セール作品を取得中です。</p>
+        )}
       </div>
-      {works.length ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-          {works.slice(0, 2).map((work) => <FanzaStyleWorkCard key={work.id} work={work} sourcePage="home" insight={priceInsightsByWorkId?.get(work.id)} />)}
-        </div>
-      ) : (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">セール作品を取得中です。</div>
-      )}
     </section>
   );
 }
 
-export function NewSection({
-  works,
-}: {
-  works: Work[];
-  priceInsightsByWorkId?: ReadonlyMap<number, HomePriceInsightWork>;
-}) {
+export function NewSection({ works, priceInsightsByWorkId }: { works: Work[]; priceInsightsByWorkId?: ReadonlyMap<number, HomePriceInsightWork> }) {
+  const visibleWorks = works.slice(0, 5);
   return (
-    <section className="mx-auto mt-10 max-w-[1500px] px-4 sm:px-6 lg:px-8">
-      <div className="mb-6 flex items-end justify-between gap-4">
-        <div>
-          <p className="text-sm font-black text-pink-700">NEW RELEASES</p>
-          <h2 className="mt-2 text-2xl font-black sm:text-3xl">新着作品</h2>
-        </div>
-        <Link href="/new" className="shrink-0 text-sm font-black text-pink-700 hover:underline">もっと見る →</Link>
+    <section className="bg-slate-50 py-16">
+      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
+        <HomeSectionHeader eyebrow="NEW RELEASES" title="新着作品" href="/new" />
+        {visibleWorks.length ? (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
+            {visibleWorks.map((work, index) => <FanzaStyleWorkCard key={work.id} work={work} sourcePage="new" itemListName="home-new" rank={index + 1} insight={priceInsightsByWorkId?.get(work.id)} showChart={false} homeLayout />)}
+          </div>
+        ) : (
+          <p className="text-base text-slate-600">新着作品を取得中です。</p>
+        )}
       </div>
-      {works.length ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-          {works.slice(0, 2).map((work) => <FanzaStyleWorkCard key={work.id} work={work} sourcePage="new" showChart={false} />)}
-        </div>
-      ) : (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">新着作品を取得中です。</div>
-      )}
     </section>
   );
 }
 
 export function AmateurSaleSection({ cards }: { cards: FanzaAmateurHomeCard[] }) {
+  const visibleCards = cards.slice(0, 5);
   return (
-    <section className="mx-auto mt-10 max-w-[1500px] px-4 sm:px-6 lg:px-8">
-      <div className="mb-6 flex items-end justify-between gap-4">
-        <div>
-          <p className="text-sm font-black text-pink-700">FANZA AMATEUR SALE</p>
-          <h2 className="mt-2 text-2xl font-black sm:text-3xl">素人のセール人気順</h2>
-        </div>
-        <Link href="/amateur" className="shrink-0 text-sm font-black text-pink-700 hover:underline">もっと見る →</Link>
+    <section className="bg-white py-16">
+      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
+        <HomeSectionHeader eyebrow="FANZA AMATEUR SALE" title="素人のセール人気順" href="/amateur" />
+        {visibleCards.length ? (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
+            {visibleCards.map((card, index) => <FanzaAmateurTopCard key={card.item.content_id} card={card} showRank={false} showRecordedLow sourcePage="amateur" homeLayout />)}
+          </div>
+        ) : (
+          <p className="text-base text-slate-600">素人のセール作品を取得中です。</p>
+        )}
       </div>
-      {cards.length ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-          {cards.slice(0, 2).map((card) => (
-            <FanzaAmateurTopCard key={card.item.content_id} card={card} showRank={false} showRecordedLow sourcePage="amateur" />
-          ))}
-        </div>
-      ) : (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">素人のセール作品を取得中です。</div>
-      )}
     </section>
   );
 }
