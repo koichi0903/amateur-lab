@@ -32,7 +32,7 @@ const tagsOf = (work: Work) => {
     : genres.slice(0, 4).map((genre) => ({ label: genre, href: `/genre/${encodeURIComponent(genre)}` }));
 };
 
-export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemListName, insight, rank, compact = false, showChart = true, dark = false, valueComparison, homeLayout = false }: { work: Work; sourcePage?: AffiliateSource; itemListName?: string; insight?: HomePriceInsightWork; rank?: number; compact?: boolean; showChart?: boolean; dark?: boolean; valueComparison?: SaleValueComparison; homeLayout?: boolean }) {
+export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemListName, insight, rank, compact = false, showChart = true, dark = false, valueComparison, homeLayout = false, sourceLabel }: { work: Work; sourcePage?: AffiliateSource; itemListName?: string; insight?: HomePriceInsightWork; rank?: number; compact?: boolean; showChart?: boolean; dark?: boolean; valueComparison?: SaleValueComparison; homeLayout?: boolean; sourceLabel?: "通常" | "素人" }) {
   const saleEndAt = parseDatabaseDate(work.sale_end_at)?.getTime();
   // Sale state must follow the real-time end timestamp, even while page data is cached.
   // eslint-disable-next-line react-hooks/purity -- time-sensitive sale expiry is intentional.
@@ -57,6 +57,7 @@ export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemLi
           </TrackedWorkLink>
           <FavoriteButton workId={work.id} iconOnly className={`absolute bottom-2 right-2 z-10 flex h-7 w-7 items-center justify-center rounded-full text-lg leading-none shadow-sm transition ${dark ? "bg-zinc-800/90 text-zinc-200 hover:bg-zinc-700 hover:text-pink-400" : "bg-white/90 text-slate-700 hover:bg-white hover:text-pink-600"}`} />
           {rank != null && <span className={`absolute left-2 top-2 rounded-md bg-white/95 px-2 py-1 ${homeLayout ? "text-[13px]" : "text-xs"} font-black text-slate-900 shadow-sm`}>{rank}位</span>}
+          {sourceLabel && <span className="absolute right-2 top-2 rounded-md bg-slate-950/90 px-2 py-1 text-[12px] font-black text-white shadow-sm">{sourceLabel}</span>}
           {isSale && discountRate > 0 && <span className={`absolute bottom-2 left-2 rounded-full bg-pink-600 px-2 py-1 ${homeLayout ? "text-[13px]" : "text-[10px]"} font-black text-white shadow-sm`}>{discountRate}%OFF</span>}
         </div>
         <h3 className={`mt-3 line-clamp-2 font-black ${homeLayout ? "min-h-12 text-[15px] leading-6" : "min-h-10 text-sm leading-5"} ${dark ? "text-white" : "text-slate-900"}`}>{work.title}</h3>
