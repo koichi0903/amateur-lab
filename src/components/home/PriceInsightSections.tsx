@@ -107,9 +107,10 @@ export default function PriceInsightSections({
   return (
     <section className="bg-slate-50 py-16">
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
-        {activeCampaign && <div className="mb-16"><SaleValueCampaignBanner campaign={activeCampaign} /></div>}
         <HomeSectionHeader eyebrow="PRICE INTELLIGENCE" title="価格推移から、買い時を発掘" href="/compare" />
-        <p className="mb-16 text-base leading-7 text-slate-700">現在価格・過去の記録最安値・価格推移を同じ画面で比べられます。</p>
+        <p className="mb-8 text-base leading-7 text-slate-700">現在価格・過去の記録最安値・価格推移を同じ画面で比べられます。</p>
+        {activeCampaign && <div className="mb-16"><SaleValueCampaignBanner campaign={activeCampaign} /></div>}
+        {!activeCampaign && <div className="mb-8" /> }
         <div className="space-y-16">
           <InsightRow eyebrow="LOWEST UPDATE" title="過去最安値タイ・更新" href="/deals/lowest-price" works={lowestUpdates} kind="lowest" />
           <InsightRow eyebrow="PRICE DROP" title="価格急落" href="/sale" works={priceDrops} kind="drops" />
