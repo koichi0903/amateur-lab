@@ -138,17 +138,25 @@ function uniqueWorks(regular: HomePriceInsightWork[], amateur: FanzaAmateurHomeC
   return result;
 }
 
+function compareStable(a: SignalWork, b: SignalWork) {
+  if (a.channel === b.channel) {
+    if (a.channel === "fanza" && b.channel === "fanza") return (a.id ?? 0) - (b.id ?? 0);
+    return (a.contentId ?? "").localeCompare(b.contentId ?? "");
+  }
+  return a.channel === "fanza" ? -1 : 1;
+}
+
 function selectRows(candidates: SignalWork[]) {
-  const buyTiming = [...candidates].sort((a, b) => b.buyScore - a.buyScore || a.key.localeCompare(b.key)).slice(0, 3);
+  const buyTiming = [...candidates].sort((a, b) => b.buyScore - a.buyScore || compareStable(a, b)).slice(0, 3);
   const reserved = new Set(buyTiming.map((work) => work.key));
   const priceDrops = candidates
     .filter((work) => work.dropAmount > 0 && !reserved.has(work.key))
-    .sort((a, b) => b.dropRate - a.dropRate || b.dropAmount - a.dropAmount || a.key.localeCompare(b.key))
+    .sort((a, b) => b.dropRate - a.dropRate || b.dropAmount - a.dropAmount || compareStable(a, b))
     .slice(0, 5);
   for (const work of priceDrops) reserved.add(work.key);
   const lowestUpdates = candidates
     .filter((work) => work.currentPrice <= work.low90Price && !reserved.has(work.key))
-    .sort((a, b) => b.buyScore - a.buyScore || a.key.localeCompare(b.key))
+    .sort((a, b) => b.buyScore - a.buyScore || compareStable(a, b))
     .slice(0, 5);
   return { lowestUpdates, priceDrops, buyTiming };
 }
@@ -237,10 +245,16 @@ function InsightRow({ eyebrow, title, href, works, kind, showSourceLabel }: { ey
   );
 }
 
-export default function PriceInsightTabSections({ regularCandidates, amateurCards }: { regularCandidates: HomePriceInsightWork[]; amateurCards: FanzaAmateurHomeCard[] }) {
+export default function PriceInsightTabSections({ regularCandidates, regularRows, amateurCards }: { regularCandidates: HomePriceInsightWork[]; regularRows: { lowestUpdates: HomePriceInsightWork[]; priceDrops: HomePriceInsightWork[]; buyTiming: HomePriceInsightWork[] }; amateurCards: FanzaAmateurHomeCard[] }) {
   const { filter } = useHomeCatalogFilter();
-  const candidates = uniqueWorks(filter === "fanza" ? regularCandidates : filter === "amateur" ? [] : regularCandidates, filter === "fanza" ? [] : amateurCards);
-  const rows = selectRows(candidates);
+  const candidates = uniqueWorks(filter === "amateur" ? [] : regularCandidates, filter === "fanza" ? [] : amateurCards);
+  const rows = filter === "fanza"
+    ? {
+        lowestUpdates: regularRows.lowestUpdates.map(mapRegular),
+        priceDrops: regularRows.priceDrops.map(mapRegular),
+        buyTiming: regularRows.buyTiming.map(mapRegular),
+      }
+    : selectRows(candidates);
   const showingAmateurOnly = filter === "amateur";
   return (
     <div className="space-y-16">
