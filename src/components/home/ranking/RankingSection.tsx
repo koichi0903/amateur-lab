@@ -9,16 +9,19 @@ export default function RankingSection({
   title = "注目ランキング",
   moreHref = "/ranking",
   eyebrow = "RANKING",
+  tone = "white",
+  tone = "white",
 }: {
   works: Work[];
   priceInsightsByWorkId?: ReadonlyMap<number, HomePriceInsightWork>;
   title?: string;
   moreHref?: string;
   eyebrow?: string;
+  tone?: "white" | "slate";
 }) {
   const visibleWorks = works.slice(0, 5);
   return (
-    <section className="bg-white py-16">
+    <section className={tone === "slate" ? "bg-slate-50 py-16" : "bg-white py-16"}>
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
         <HomeSectionHeader eyebrow={eyebrow} title={title} href={moreHref} />
         <p className="mb-6 text-base leading-7 text-slate-700">FANZA順位・前回観測からの上昇幅・レビュー数で選定しています。</p>
