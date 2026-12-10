@@ -59,9 +59,9 @@ function CatalogSection({
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
         <HomeSectionHeader eyebrow={eyebrow} title={title} href={href} />
         {visibleEntries.length ? (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-2 xl:grid-cols-5">
             {visibleEntries.map((entry, index) => (
-              <div key={entry.channel === "fanza" ? `fanza-${entry.item.id}` : `amateur-${entry.item.item.content_id}`} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}>
+              <div key={entry.channel === "fanza" ? `fanza-${entry.item.id}` : `amateur-${entry.item.item.content_id}`} className={index === 4 ? "hidden xl:block" : "min-w-0"}>
                 {entry.channel === "fanza" ? (
                   <FanzaStyleWorkCard
                     work={entry.item}
@@ -71,6 +71,7 @@ function CatalogSection({
                     insight={priceInsightsByWorkId.get(entry.item.id)}
                     showChart={!hideChart}
                     homeLayout
+                    compactMobile
                     sourceLabel={filter === "all" ? "通常" : undefined}
                   />
                 ) : (
@@ -81,6 +82,7 @@ function CatalogSection({
                     showRecordedLow={showRecordedLow}
                     sourcePage="amateur"
                     homeLayout
+                    compactMobile
                     sourceLabel={filter === "all" ? "素人" : undefined}
                   />
                 )}
