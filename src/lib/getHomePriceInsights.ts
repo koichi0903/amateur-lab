@@ -575,8 +575,7 @@ function jstTodayDbRange() {
   };
 }
 
-async function countTodayRecordLowWorks(): Promise<number> {
-  const { start, end } = jstTodayDbRange();
+async function countRecordLowWorks(start: string, end: string): Promise<number> {
   const productIds: string[] = [];
   for (let offset = 0; ; offset += 1000) {
     const { data, error } = await supabaseAdmin
@@ -613,13 +612,24 @@ async function countTodayRecordLowWorks(): Promise<number> {
   return matchingWorks.size;
 }
 
+const getCachedDailyRecordLowCount = unstable_cache(
+  async (start: string, end: string) => countRecordLowWorks(start, end),
+  ["home-daily-record-low-count-v1"],
+  { revalidate: 1800, tags: ["home-price-insights"] },
+);
+
+export async function getHomeDailyRecordLowCount(): Promise<number> {
+  const { start, end } = jstTodayDbRange();
+  return getCachedDailyRecordLowCount(start, end);
+}
+
 async function fetchHomePriceInsightsSeparated() {
   const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
   // These scans each read price history. Keep them sequential so a cache
   // revalidation does not create three large Supabase queries at once.
   const priceDrops = await fetchPriceDrops(since);
   const lowestUpdates = await fetchLowestUpdates(since);
-  const lowestUpdatesCount = await countTodayRecordLowWorks().catch((error) => {
+  const lowestUpdatesCount = await getHomeDailyRecordLowCount().catch((error) => {
     console.warn("[home] today record-low count unavailable", error);
     return null;
   });
