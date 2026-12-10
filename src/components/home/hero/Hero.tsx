@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { Heart, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
-import WorkCategorySwitch from "@/components/catalog/WorkCategorySwitch";
 import type { SaleValueCampaign } from "@/lib/saleValueCampaigns";
 
 type FeaturedWork = { id: number; title: string; image_url: string | null; currentPrice: number; badge?: string };
@@ -89,7 +88,6 @@ export default function Hero({
               <Link href="/feed" className="inline-flex min-h-11 items-center rounded-full bg-slate-950 px-4 text-sm font-black text-white transition hover:bg-pink-600">最安値フィード →</Link>
               {newUserEntry}
             </div>
-            <div className="mt-3"><WorkCategorySwitch active="fanza" /></div>
           </div>
         </div>
       </div>
