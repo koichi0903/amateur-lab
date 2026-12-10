@@ -144,7 +144,7 @@ export default async function Home() {
           featuredWork={featuredWork}
           newUserEntry={<div className="mt-4 flex flex-wrap gap-2"><Link href="/guide/first-purchase" className="inline-flex min-h-10 items-center rounded-full border border-slate-200 bg-white px-4 text-sm font-black text-slate-900 transition hover:border-pink-300 hover:text-pink-700">初めての方へ：買い方ガイド</Link><Link href="#fanza-tv-trial" className="inline-flex min-h-10 items-center rounded-full bg-pink-600 px-4 text-sm font-black text-white transition hover:bg-pink-700">FANZA TV無料お試し</Link></div>}
         />
-        <PriceInsightSections activeCampaign={activeCampaign} priceDrops={homePriceSignals.priceDrops} lowestUpdates={homePriceSignals.lowestUpdates} buyTiming={homePriceSignals.buyTiming} />
+        <PriceInsightSections activeCampaign={activeCampaign} priceDrops={homePriceSignals.priceDrops} lowestUpdates={homePriceSignals.lowestUpdates} buyTiming={homePriceSignals.buyTiming} lowestUpdatesCount={homePriceSignals.lowestUpdatesCount} />
         <ManufacturerSaleCycleSection works={saleCycleWorks} />
         <HomeActressSaleSection />
         <FanzaTvTrialAffiliateCta />

@@ -37,7 +37,7 @@ function InsightCard({ work, color, itemListName, index }: { work: HomePriceInsi
     <TrackedWorkLink href={workDetailHref(work.id, "home")} workId={work.id} title={work.title} itemListName={itemListName} index={index} className="group min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:border-pink-300 hover:shadow-md">
       <div className="grid grid-cols-[42%_minmax(0,1fr)] gap-3 p-3">
         <div className="relative self-start overflow-hidden rounded-lg bg-slate-100">
-          <div className="relative aspect-[4/5] w-full">
+          <div className="relative aspect-square w-full">
             <WorkImage src={work.image_url} alt={work.title} className="object-cover transition duration-300 group-hover:scale-105" sizes="(max-width: 640px) 42vw, 180px" />
           </div>
         </div>
@@ -56,16 +56,16 @@ function InsightCard({ work, color, itemListName, index }: { work: HomePriceInsi
 function BuyTimingFeature({ work, rank }: { work: HomePriceInsightWork; rank: number }) {
   return (
     <TrackedWorkLink href={workDetailHref(work.id, "home")} workId={work.id} title={work.title} itemListName="buy_timing" index={rank} className="group min-w-0 overflow-hidden rounded-2xl border-2 border-amber-200 bg-white shadow-md transition hover:-translate-y-0.5 hover:border-pink-300 hover:shadow-lg">
-      <div className="grid grid-cols-[42%_minmax(0,1fr)] gap-4 p-4">
+      <div className="grid grid-cols-[42%_minmax(0,1fr)] items-start gap-3 p-3">
         <div className="relative self-start overflow-hidden rounded-xl bg-slate-100">
-          <div className="relative aspect-[4/5] w-full">
+          <div className="relative aspect-square w-full">
             <WorkImage src={work.image_url} alt={work.title} className="object-cover transition duration-300 group-hover:scale-105" sizes="(max-width: 640px) 42vw, 300px" />
             <span className="absolute left-2 top-2 flex h-9 w-9 items-center justify-center rounded-lg bg-white/95 text-xl font-black text-slate-950 shadow-sm">{rank}</span>
           </div>
         </div>
         <PriceFields work={work} />
       </div>
-      <div className="px-4 pb-4">
+      <div className="px-3 pb-3">
         <p className="mb-2 text-[13px] font-bold text-slate-600">価格履歴の記録</p>
         <div className="rounded-lg border border-slate-100 bg-slate-50 px-2 py-1">
           <MiniPriceHistoryChart points={work.priceHistory} windowStartAt={work.priceWindowStartAt} windowEndAt={work.priceWindowEndAt} lowPrice={work.low90Price} currentPrice={work.currentPrice} variant="main" />
@@ -88,7 +88,7 @@ function InsightRow({ eyebrow, title, href, works, kind }: { eyebrow: string; ti
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
-          {works.slice(0, 5).map((work, index) => <InsightCard key={work.id} work={work} color={color} itemListName={kind === "lowest" ? "record_low" : "price_drop"} index={index + 1} />)}
+          {works.slice(0, 5).map((work, index) => <div key={work.id} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}><InsightCard work={work} color={color} itemListName={kind === "lowest" ? "record_low" : "price_drop"} index={index + 1} /></div>)}
         </div>
       )}
     </section>
@@ -96,19 +96,23 @@ function InsightRow({ eyebrow, title, href, works, kind }: { eyebrow: string; ti
 }
 
 export default function PriceInsightSections({
-  priceDrops, lowestUpdates, buyTiming, activeCampaign = null,
+  priceDrops, lowestUpdates, buyTiming, activeCampaign = null, lowestUpdatesCount = null,
 }: {
   priceDrops: HomePriceInsightWork[];
   lowestUpdates: HomePriceInsightWork[];
   buyTiming: HomePriceInsightWork[];
   activeCampaign?: SaleValueCampaign | null;
+  lowestUpdatesCount?: number | null;
 }) {
   if (!priceDrops.length && !lowestUpdates.length && !buyTiming.length && !activeCampaign) return null;
   return (
     <section className="bg-slate-50 py-16">
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
         <HomeSectionHeader eyebrow="PRICE INTELLIGENCE" title="価格推移から、買い時を発掘" href="/compare" />
-        <p className="mb-8 text-base leading-7 text-slate-700">現在価格・過去の記録最安値・価格推移を同じ画面で比べられます。</p>
+        <div className="mb-8 space-y-2">
+          <p className="text-base leading-7 text-slate-700">FANZA作品の価格を記録し、買い時を数字で確かめられる価格履歴サイトです。現在価格・過去の記録最安値・価格推移を同じ画面で比べられます。</p>
+          <p className="text-[13px] leading-5 text-slate-600">本日の最安値更新は、選択中の記録価格が最安値と同額または更新した作品数です{lowestUpdatesCount == null ? "。" : `（${lowestUpdatesCount.toLocaleString("ja-JP")}件）。`}</p>
+        </div>
         {activeCampaign && <div className="mb-16"><SaleValueCampaignBanner campaign={activeCampaign} /></div>}
         {!activeCampaign && <div className="mb-8" /> }
         <div className="space-y-16">
