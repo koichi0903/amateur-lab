@@ -76,8 +76,8 @@ export default function FanzaAmateurTopCard({ card, showChart = true, showRank =
         <h3 className={`mt-3 line-clamp-2 ${homeLayout ? (compactMobile ? "min-h-10 text-[13px] leading-5 sm:min-h-12 sm:text-[15px] sm:leading-6" : "min-h-12 text-[15px] leading-6") : "min-h-10 text-sm leading-5"} font-black text-slate-900`}>{item.title}</h3>
         <p className={homeLayout ? (compactMobile ? "mt-1 truncate text-[11px] font-bold text-slate-600 sm:text-[13px]" : "mt-1 truncate text-[13px] font-bold text-slate-600") : "mt-1 truncate text-[11px] font-bold text-slate-500"}>発売日：{releaseDate || "未取得"}</p>
         <div className="mt-1 flex min-h-11 max-h-11 min-w-0 content-start flex-wrap gap-1 overflow-hidden">
-          {performers.map((performer) => <Link key={`performer:${performer}`} href={`/amateur/actress/${encodeURIComponent(performer)}`} aria-label={`${performer}の素人出演作品一覧`} className={`max-w-full truncate rounded-md bg-pink-100 px-1.5 py-1 ${homeLayout ? "text-[13px]" : "text-[10px]"} font-bold text-pink-700 hover:bg-pink-200 hover:underline`}>{performer}</Link>)}
-          {genres.map((genre) => <Link key={genre} href={`/amateur/search?genre=${encodeURIComponent(genre)}`} className={`max-w-full truncate rounded-md bg-slate-100 px-1.5 py-1 ${homeLayout ? "text-[13px]" : "text-[10px]"} font-bold text-slate-600 transition hover:bg-pink-100 hover:text-pink-700`}>{genre}</Link>)}
+          {performers.map((performer) => <Link key={`performer:${performer}`} href={`/amateur/actress/${encodeURIComponent(performer)}`} aria-label={`${performer}の素人出演作品一覧`} className={`max-w-full truncate rounded-md bg-pink-100 px-1.5 py-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[10px]"} font-bold text-pink-700 hover:bg-pink-200 hover:underline`}>{performer}</Link>)}
+          {genres.map((genre) => <Link key={genre} href={`/amateur/search?genre=${encodeURIComponent(genre)}`} className={`max-w-full truncate rounded-md bg-slate-100 px-1.5 py-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[10px]"} font-bold text-slate-600 transition hover:bg-pink-100 hover:text-pink-700`}>{genre}</Link>)}
         </div>
       </div>
       <div className="mt-3 flex min-h-[56px] items-end justify-between gap-2 border-t border-slate-100 pt-2">
@@ -87,7 +87,7 @@ export default function FanzaAmateurTopCard({ card, showChart = true, showRank =
         </div>
         {activeCampaign && <SaleCountdown saleEndAt={activeCampaign.dateEnd} large={homeLayout} />}
       </div>
-      {showRecordedLow && <div className={`mt-2 rounded-lg bg-emerald-50 px-2 py-1.5 ${homeLayout ? "text-[13px]" : "text-[10px]"} font-black text-emerald-800`}>
+      {showRecordedLow && <div className={`mt-2 rounded-lg bg-emerald-50 px-2 py-1.5 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[10px]"} font-black text-emerald-800`}>
         <p>直近90日の記録最安値</p>
         {card.lowestObservedPrice != null ? <p className="mt-0.5 font-bold">¥{card.lowestObservedPrice.toLocaleString("ja-JP")} / {currentPrice === card.lowestObservedPrice ? "現在価格と同額" : currentPrice != null && currentPrice < card.lowestObservedPrice ? "記録を更新" : "現在価格との差 " + (currentPrice != null ? "¥" + (currentPrice - card.lowestObservedPrice).toLocaleString("ja-JP") : "未取得")}</p> : <p className="mt-0.5 font-bold">履歴未取得</p>}
       </div>}
@@ -95,7 +95,7 @@ export default function FanzaAmateurTopCard({ card, showChart = true, showRank =
       {showChart && currentPrice != null && card.priceHistory.length > 0 && <div className="mt-2 rounded-lg border border-slate-100 bg-slate-50 px-2 py-1"><MiniPriceHistoryChart points={card.priceHistory} windowStartAt={card.priceWindowStartAt} windowEndAt={card.priceWindowEndAt} lowPrice={card.lowestObservedPrice ?? currentPrice} currentPrice={currentPrice} variant={homeLayout ? "main" : "compact"} /></div>}
       <div className="mt-auto flex flex-col gap-1.5 pt-2">
         <a href={withHakkutsuSiteAffiliateId(item.affiliateURL)} target="_blank" rel="noopener noreferrer sponsored" className={`flex min-h-9 w-full items-center justify-center rounded-lg bg-pink-600 px-2 ${homeLayout ? "text-[13px]" : "text-[11px]"} font-black text-white hover:bg-pink-700`} onClick={() => trackFanzaAmateurAffiliateClick({ contentId: item.content_id, sourcePage, placement: "listing-card" })}>FANZAで見る</a>
-        <Link href={`/amateur/${encodeURIComponent(item.content_id)}`} className={`flex min-h-8 w-full items-center justify-center rounded-lg border border-pink-200 px-2 ${homeLayout ? "text-[13px]" : "text-[10px]"} font-black text-pink-700 hover:bg-pink-50`}>詳細を見る</Link>
+        <Link href={`/amateur/${encodeURIComponent(item.content_id)}`} className={`flex min-h-8 w-full items-center justify-center rounded-lg border border-pink-200 px-2 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[10px]"} font-black text-pink-700 hover:bg-pink-50`}>詳細を見る</Link>
       </div>
     </article>
   );
