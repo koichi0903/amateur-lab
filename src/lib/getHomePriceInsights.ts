@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import type { Work } from "@/types/work";
 import { unstable_cache } from "next/cache";
 import { normalizeDisplayName } from "@/lib/createChartData";
@@ -556,12 +557,72 @@ async function fetchLowestUpdates(since: string) {
   return sortByRevenuePotential(sorted, { limit: HOME_LOWEST_UPDATE_LIMIT });
 }
 
+function jstTodayDbRange() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  const day = `${values.year}-${values.month}-${values.day}`;
+  const start = new Date(`${day}T00:00:00+09:00`);
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  // The database timestamp columns are stored without a zone; compare with their UTC wall-clock values.
+  return {
+    start: start.toISOString().replace("Z", ""),
+    end: end.toISOString().replace("Z", ""),
+  };
+}
+
+async function countTodayRecordLowWorks(): Promise<number> {
+  const { start, end } = jstTodayDbRange();
+  const productIds: string[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await supabaseAdmin
+      .from("work_latest_price_history")
+      .select("product_id")
+      .gte("latest_changed_at", start)
+      .lt("latest_changed_at", end)
+      .order("product_id", { ascending: true })
+      .range(offset, offset + 999);
+    if (error) throw error;
+    const batch = (data ?? []).map((row) => row.product_id).filter(Boolean);
+    productIds.push(...batch);
+    if (batch.length < 1000) break;
+  }
+
+  const matchingWorks = new Set<string>();
+  for (let offset = 0; offset < productIds.length; offset += 100) {
+    const ids = productIds.slice(offset, offset + 100);
+    const { data, error } = await supabaseAdmin
+      .from("works")
+      .select("product_id,price,sale_price,sale_end_at,lowest_price,is_bottom_price")
+      .in("product_id", ids)
+      .eq("is_bottom_price", true)
+      .gt("price", 0)
+      .gt("lowest_price", 0);
+    if (error) throw error;
+    for (const work of data ?? []) {
+      const saleEnd = work.sale_end_at ? parseDatabaseDate(work.sale_end_at)?.getTime() : null;
+      const saleIsActive = work.sale_price > 0 && saleEnd != null && saleEnd > Date.now();
+      const displayedPrice = saleIsActive ? work.sale_price : work.price;
+      if (displayedPrice <= work.lowest_price) matchingWorks.add(work.product_id);
+    }
+  }
+  return matchingWorks.size;
+}
+
 async function fetchHomePriceInsightsSeparated() {
   const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
   // These scans each read price history. Keep them sequential so a cache
   // revalidation does not create three large Supabase queries at once.
   const priceDrops = await fetchPriceDrops(since);
   const lowestUpdates = await fetchLowestUpdates(since);
+  const lowestUpdatesCount = await countTodayRecordLowWorks().catch((error) => {
+    console.warn("[home] today record-low count unavailable", error);
+    return null;
+  });
   const buyTiming = await sortByRevenuePotential(
     await fetchBuyTiming(since),
     { limit: HOME_BUY_TIMING_LIMIT },
@@ -574,7 +635,7 @@ async function fetchHomePriceInsightsSeparated() {
   const all = [...new Map(
     [...buyTiming, ...priceDrops, ...lowestUpdates].map((work) => [work.id, work]),
   ).values()];
-  return { priceDrops, lowestUpdates, buyTiming, all };
+  return { priceDrops, lowestUpdates, buyTiming, all, lowestUpdatesCount };
 }
 
 export const getHomePriceInsights = unstable_cache(

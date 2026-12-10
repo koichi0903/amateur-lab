@@ -19,7 +19,7 @@ type Props = {
 const dimensions: Record<ChartVariant, { width: number; height: number; className: string }> = {
   hero: { width: 360, height: 104, className: "h-[104px]" },
   main: { width: 300, height: 92, className: "h-[92px]" },
-  compact: { width: 240, height: 76, className: "h-[76px]" },
+  compact: { width: 300, height: 104, className: "h-[104px]" },
 };
 
 const price = (value: number) => `¥${value.toLocaleString("ja-JP")}`;
@@ -61,7 +61,7 @@ export default function MiniPriceHistoryChart({
 }: Props) {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const size = dimensions[variant];
-  const showDetail = variant !== "compact";
+  const showDetail = true;
   const geometry = buildMiniPriceChartGeometry({
     points,
     windowStartAt,
@@ -84,7 +84,7 @@ export default function MiniPriceHistoryChart({
     <div className="relative min-w-0" onPointerLeave={() => setSelectedIndex(null)}>
       {selectedPoint && (
         <div
-          className="pointer-events-none absolute top-1 z-10 min-w-28 -translate-x-1/2 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[9px] font-bold leading-4 text-slate-700 shadow-lg sm:text-[10px]"
+          className="pointer-events-none absolute top-1 z-10 min-w-28 -translate-x-1/2 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[13px] font-bold leading-5 text-slate-700 shadow-lg"
           style={{
             left: `${Math.min(82, Math.max(18, (selectedPoint.x / size.width) * 100))}%`,
           }}
@@ -203,7 +203,7 @@ export default function MiniPriceHistoryChart({
               x={x}
               y={size.height - 3}
               textAnchor={index === 0 ? "start" : index === axisLabels.length - 1 ? "end" : "middle"}
-              fontSize={variant === "compact" ? 8 : 9}
+              fontSize={13}
               fontWeight="700"
               fill="#94a3b8"
             >
@@ -213,7 +213,7 @@ export default function MiniPriceHistoryChart({
         })}
       </svg>
 
-      <div className="mt-0.5 flex items-center justify-between gap-2 text-[9px] font-bold text-slate-500 sm:text-[10px]">
+      <div className="mt-1 flex items-center justify-between gap-2 text-[13px] font-bold text-slate-600">
         <span>履歴 {historyCount}点</span>
         <span className="text-emerald-700">記録最安 {price(lowPrice)}</span>
       </div>
