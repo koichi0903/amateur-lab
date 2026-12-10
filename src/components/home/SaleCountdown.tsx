@@ -21,7 +21,7 @@ function remainingLabel(saleEndAt: string, now: number) {
   return `${minutes}分`;
 }
 
-export default function SaleCountdown({ saleEndAt }: { saleEndAt: string | null }) {
+export default function SaleCountdown({ saleEndAt, large = false }: { saleEndAt: string | null; large?: boolean }) {
   const [label, setLabel] = useState<string | null>(null);
 
   useEffect(() => {
@@ -37,9 +37,9 @@ export default function SaleCountdown({ saleEndAt }: { saleEndAt: string | null 
   if (!label) return null;
 
   return (
-    <span className="flex shrink-0 flex-col items-end gap-0.5 text-right text-[10px] font-black leading-tight text-amber-700 sm:text-[11px]">
+    <span className={`flex shrink-0 flex-col items-end gap-0.5 text-right ${large ? "text-[13px]" : "text-[10px] sm:text-[11px]"} font-black leading-tight text-amber-700`}>
       <span className="flex items-center gap-1 whitespace-nowrap">
-        <Clock3 aria-hidden="true" size={12} />
+        <Clock3 aria-hidden="true" size={large ? 14 : 12} />
         終了まで
       </span>
       <span className="whitespace-nowrap">{label}</span>
