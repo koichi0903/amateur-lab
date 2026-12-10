@@ -5,7 +5,6 @@ import HomeSectionHeader from "@/components/home/HomeSectionHeader";
 import WorkImage from "@/components/home/WorkImage";
 import MiniPriceHistoryChart from "@/components/home/MiniPriceHistoryChart";
 import { workDetailHref } from "@/lib/affiliateTracking";
-import type { Work } from "@/types/work";
 import type { FanzaAmateurHomeCard } from "@/lib/dmm/fanzaAmateurCatalog";
 import type { HomePriceInsightWork, HomePricePoint } from "@/lib/getHomePriceInsights";
 import TrackedWorkLink from "@/app/components/TrackedWorkLink";
@@ -30,7 +29,6 @@ type SignalWork = {
   priceHistory: HomePricePoint[];
   priceWindowStartAt: string;
   priceWindowEndAt: string;
-  sourceWork?: Work;
 };
 
 function parsePrice(value: string | number | null | undefined) {
@@ -70,7 +68,6 @@ function mapRegular(work: HomePriceInsightWork): SignalWork {
     priceHistory: work.priceHistory,
     priceWindowStartAt: work.priceWindowStartAt,
     priceWindowEndAt: work.priceWindowEndAt,
-    sourceWork: work,
   };
 }
 
@@ -213,7 +210,7 @@ function SignalCard({ work, color, itemListName, index, rank, showSourceLabel = 
       </div>
     </>
   );
-  if (work.channel === "fanza" && work.sourceWork && work.id != null) {
+  if (work.channel === "fanza" && work.id != null) {
     return (
       <TrackedWorkLink href={work.href} workId={work.id} title={work.title} itemListName={itemListName} index={index} className={cardClass}>
         {body}
