@@ -622,7 +622,8 @@ async function fetchHomePriceInsightsSeparated() {
   const lowestUpdatesCount = await countTodayRecordLowWorks().catch((error) => {
     console.warn("[home] today record-low count unavailable", error);
     return null;
-  });\n  const buyTiming = await sortByRevenuePotential(
+  });
+  const buyTiming = await sortByRevenuePotential(
     await fetchBuyTiming(since),
     { limit: HOME_BUY_TIMING_LIMIT },
   );
