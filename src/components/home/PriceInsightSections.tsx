@@ -32,6 +32,15 @@ function PriceFields({ work, color = "pink" }: { work: HomePriceInsightWork; col
   );
 }
 
+function MoreCard({ href }: { href: string }) {
+  return (
+    <Link href={href} className="group flex h-full min-h-[220px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-pink-200 bg-white p-4 text-center text-pink-700 shadow-sm transition hover:border-pink-400 hover:bg-pink-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500 md:hidden">
+      <span className="text-base font-black">もっと見る</span>
+      <span aria-hidden="true" className="text-2xl leading-none transition-transform group-hover:translate-x-1">→</span>
+    </Link>
+  );
+}
+
 function InsightCard({ work, color, itemListName, index }: { work: HomePriceInsightWork; color: "blue" | "green"; itemListName: string; index: number }) {
   return (
     <TrackedWorkLink href={workDetailHref(work.id, "home")} workId={work.id} title={work.title} itemListName={itemListName} index={index} className="group min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:border-pink-300 hover:shadow-md">
@@ -79,16 +88,19 @@ function InsightRow({ eyebrow, title, href, works, kind }: { eyebrow: string; ti
   if (!works.length) return null;
   const Icon = kind === "lowest" ? Trophy : kind === "drops" ? ArrowDownRight : Crown;
   const color = kind === "lowest" ? "green" : "blue";
+  const visibleWorks = works.slice(0, kind === "buy" ? 3 : 5);
   return (
     <section>
       <HomeSectionHeader eyebrow={eyebrow} title={title} href={href} nowrapSuffix={kind === "buy" ? "ランキング" : undefined} />
       {kind === "buy" ? (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-1 md:gap-5 lg:grid-cols-3">
-          {works.slice(0, 3).map((work, index) => <BuyTimingFeature key={work.id} work={work} rank={index + 1} />)}
+          {visibleWorks.map((work, index) => <BuyTimingFeature key={work.id} work={work} rank={index + 1} />)}
+          {visibleWorks.length % 2 === 1 && <MoreCard href={href} />}
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-5">
-          {works.slice(0, 5).map((work, index) => <div key={work.id} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}><InsightCard work={work} color={color} itemListName={kind === "lowest" ? "record_low" : "price_drop"} index={index + 1} /></div>)}
+          {visibleWorks.map((work, index) => <div key={work.id} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}><InsightCard work={work} color={color} itemListName={kind === "lowest" ? "record_low" : "price_drop"} index={index + 1} /></div>)}
+          {visibleWorks.length % 2 === 1 && <MoreCard href={href} />}
         </div>
       )}
     </section>
