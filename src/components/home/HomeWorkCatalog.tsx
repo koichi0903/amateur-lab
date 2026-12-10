@@ -77,7 +77,7 @@ function CatalogSection({
                     work={entry.item}
                     sourcePage="home"
                     itemListName={itemListName}
-                    rank={index + 1}
+                    rank={filter === "all" && itemListName !== "home-new" ? entry.position + 1 : index + 1}
                     insight={priceInsightsByWorkId.get(entry.item.id)}
                     showChart={!hideChart}
                     homeLayout
@@ -88,7 +88,8 @@ function CatalogSection({
                   <FanzaAmateurTopCard
                     card={entry.item}
                     showChart={!hideChart}
-                    showRank={false}
+                    showRank={filter === "all" && itemListName !== "home-new"}
+                    rankOverride={entry.position + 1}
                     showRecordedLow={showRecordedLow}
                     sourcePage="amateur"
                     homeLayout

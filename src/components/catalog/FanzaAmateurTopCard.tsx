@@ -27,8 +27,9 @@ function campaignIsActive(dateBegin: string, dateEnd: string) {
   return (!Number.isFinite(start) || start <= now) && (!Number.isFinite(end) || end >= now);
 }
 
-export default function FanzaAmateurTopCard({ card, showChart = true, showRank = true, sourcePage = "amateur", showRecordedLow = false, homeLayout = false, sourceLabel, compactMobile = false }: { card: FanzaAmateurHomeCard; showChart?: boolean; showRank?: boolean; sourcePage?: "amateur" | "amateur_detail"; showRecordedLow?: boolean; homeLayout?: boolean; sourceLabel?: "通常" | "素人"; compactMobile?: boolean }) {
+export default function FanzaAmateurTopCard({ card, showChart = true, showRank = true, sourcePage = "amateur", showRecordedLow = false, homeLayout = false, sourceLabel, compactMobile = false, rankOverride }: { card: FanzaAmateurHomeCard; showChart?: boolean; showRank?: boolean; sourcePage?: "amateur" | "amateur_detail"; showRecordedLow?: boolean; homeLayout?: boolean; sourceLabel?: "通常" | "素人"; compactMobile?: boolean; rankOverride?: number }) {
   const { item } = card;
+  const rank = rankOverride ?? card.rank;
   const [useSampleImage, setUseSampleImage] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const primaryImageUrl = item.imageURL?.large || item.imageURL?.small || item.imageURL?.list || item.imageUrl;
@@ -68,7 +69,7 @@ export default function FanzaAmateurTopCard({ card, showChart = true, showRank =
               else setImageFailed(true);
             }} /> : <span className="flex h-full items-center justify-center text-[13px] font-black tracking-widest text-slate-500">NO IMAGE</span>}
           </Link>
-          {showRank && card.rank != null && <span className={`absolute left-2 top-2 rounded-md bg-white/95 px-2 py-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-xs"} font-black text-slate-900 shadow-sm`}>{card.rank}位</span>}
+          {showRank && rank != null && <span className={`absolute left-2 top-2 rounded-md bg-white/95 px-2 py-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-xs"} font-black text-slate-900 shadow-sm`}>{rank}位</span>}
           {sourceLabel && <span className="absolute right-2 top-2 rounded-md bg-slate-950/90 px-1.5 py-1 text-[10px] font-black text-white shadow-sm sm:px-2 sm:text-[12px]">{sourceLabel}</span>}
           {discountRate > 0 && <span className={`absolute bottom-2 left-2 rounded-full bg-pink-600 px-2 py-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[10px]"} font-black text-white shadow-sm`}>{discountRate}%OFF</span>}
           <AmateurFavoriteButton contentId={item.content_id} iconOnly className="absolute bottom-2 right-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-xl leading-none text-pink-600 shadow-sm transition hover:bg-white" />
