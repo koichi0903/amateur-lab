@@ -82,7 +82,7 @@ export default async function Home() {
     ]);
 
   const rankingWorks = rankingResult as Work[];
-  const saleWorks = ((saleResult.data ?? []) as Work[]).filter(isNonVrWork).slice(0, 12);
+  const saleWorks = ((saleResult.data ?? []) as Work[]).filter(isNonVrWork).slice(0, 20);
   const amateurCampaignCards = amateurCampaignResult.slice(0, 12);
   const newWorks = ((newResult.data ?? []) as Work[]).filter(isNonVrWork).slice(0, 12);
   const vrWorks = sortTrendingWorks(((vrRankingResult.data ?? []) as Work[]).filter(isVrWork)).slice(0, 12);
@@ -98,15 +98,22 @@ export default async function Home() {
     [],
   );
   const topCardPriceInsightsById = new Map(topCardPriceInsights.map((work) => [work.id, work]));
-  const [homePriceSignals, trackedWorksResult] = await Promise.all([
+  const [homePriceSignals, homeStats] = await Promise.all([
     recoverHomeData("price intelligence", getHomePriceInsights(), { priceDrops: [], lowestUpdates: [], buyTiming: [], all: [] }),
-    recoverHomeData("tracked work count", (async () => {
-      const { count, error } = await supabase.from("works").select("id", { count: "estimated", head: true }).gt("price", 0);
+    recoverHomeData("site statistics", (async () => {
+      const { data, error } = await supabase
+        .from("site_statistics")
+        .select("total_works,total_makers")
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
       if (error) throw error;
-      return count;
+      return data;
     })(), null),
   ]);
-  const trackedWorksCount = trackedWorksResult;
+  const trackedWorksCount = homeStats?.total_works ?? null;
+  const makerCount = homeStats?.total_makers ?? null;
+  const featuredWork = homePriceSignals.lowestUpdates[0] ?? homePriceSignals.priceDrops[0] ?? homePriceSignals.buyTiming[0] ?? null;
   const makerByWorkId = new Map(saleWorks.map((work) => [work.id, work.maker]));
   const saleCycleWorks = topCardPriceInsights
     .filter((work) => makerByWorkId.has(work.id))
@@ -119,7 +126,9 @@ export default async function Home() {
           activeCampaign={activeCampaign}
           trackedWorksCount={trackedWorksCount}
           lowestUpdatesCount={homePriceSignals.lowestUpdates.length}
-          newUserEntry={<div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"><Link href="/guide/first-purchase" className="flex min-h-12 items-center justify-between rounded-xl border border-slate-200 bg-white px-4 text-sm font-black text-slate-900 transition hover:border-pink-300 hover:text-pink-700">初めての方へ：登録・買い方ガイド <span aria-hidden="true">→</span></Link><FanzaTvTrialAffiliateCta /></div>}
+          makerCount={makerCount}
+          featuredWork={featuredWork}
+          newUserEntry={<div className="mt-4 flex flex-wrap gap-2"><Link href="/guide/first-purchase" className="inline-flex min-h-10 items-center rounded-full border border-slate-200 bg-white px-4 text-xs font-black text-slate-900 transition hover:border-pink-300 hover:text-pink-700">初めての方へ：買い方ガイド</Link><Link href="#fanza-tv-trial" className="inline-flex min-h-10 items-center rounded-full bg-pink-600 px-4 text-xs font-black text-white transition hover:bg-pink-700">FANZA TV無料お試し</Link></div>}
           mobileSummary={
             <Suspense fallback={null}>
               <HomeSaleSummary campaign={activeCampaign} />
@@ -129,6 +138,7 @@ export default async function Home() {
         <PriceInsightSections priceDrops={homePriceSignals.priceDrops} lowestUpdates={homePriceSignals.lowestUpdates} buyTiming={homePriceSignals.buyTiming} />
         <ManufacturerSaleCycleSection works={saleCycleWorks} />
         <HomeActressSaleSection />
+        <FanzaTvTrialAffiliateCta />
         <SaleSection works={saleWorks} priceInsightsByWorkId={topCardPriceInsightsById} />
         <AmateurSaleSection cards={amateurCampaignCards} />
         <NewSection works={newWorks} priceInsightsByWorkId={topCardPriceInsightsById} />

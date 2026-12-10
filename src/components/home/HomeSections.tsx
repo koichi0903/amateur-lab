@@ -23,7 +23,7 @@ export function SaleSection({
       </div>
       {works.length ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-          {works.map((work) => <FanzaStyleWorkCard key={work.id} work={work} sourcePage="home" insight={priceInsightsByWorkId?.get(work.id)} />)}
+          {works.slice(0, 2).map((work) => <FanzaStyleWorkCard key={work.id} work={work} sourcePage="home" insight={priceInsightsByWorkId?.get(work.id)} />)}
         </div>
       ) : (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">セール作品を取得中です。</div>
@@ -49,7 +49,7 @@ export function NewSection({
       </div>
       {works.length ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-          {works.slice(0, 12).map((work) => <FanzaStyleWorkCard key={work.id} work={work} sourcePage="new" showChart={false} />)}
+          {works.slice(0, 2).map((work) => <FanzaStyleWorkCard key={work.id} work={work} sourcePage="new" showChart={false} />)}
         </div>
       ) : (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">新着作品を取得中です。</div>
@@ -70,7 +70,7 @@ export function AmateurSaleSection({ cards }: { cards: FanzaAmateurHomeCard[] })
       </div>
       {cards.length ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-          {cards.slice(0, 12).map((card) => (
+          {cards.slice(0, 2).map((card) => (
             <FanzaAmateurTopCard key={card.item.content_id} card={card} showRank={false} showRecordedLow sourcePage="amateur" />
           ))}
         </div>
