@@ -109,23 +109,22 @@ export default async function Home() {
       return data;
     })(), null),
   ]);
-  const homePriceSignals = {
-    // Reuse the same-series 90-day history already loaded for the visible home
-    // catalog cards. The all-catalog refresh below previously timed out at DB
-    // statement_timeout and left the entire intelligence block empty.
-    lowestUpdates: topCardPriceInsights
-      .filter((work) => work.currentPrice <= work.low90Price)
-      .sort((a, b) => b.buyScore - a.buyScore || a.id - b.id)
-      .slice(0, 5),
-    priceDrops: topCardPriceInsights
-      .filter((work) => work.dropAmount > 0)
-      .sort((a, b) => b.dropRate - a.dropRate || b.dropAmount - a.dropAmount)
-      .slice(0, 5),
-    buyTiming: [...topCardPriceInsights]
-      .sort((a, b) => b.buyScore - a.buyScore || a.id - b.id)
-      .slice(0, 60),
-    lowestUpdatesCount,
-  };
+  // Reserve visible works from the highest-priority row first so the three
+  // price-intelligence sections do not repeat the same titles on mobile.
+  const buyTiming = [...topCardPriceInsights]
+    .sort((a, b) => b.buyScore - a.buyScore || a.id - b.id)
+    .slice(0, 3);
+  const reservedWorkIds = new Set(buyTiming.map((work) => work.id));
+  const priceDrops = topCardPriceInsights
+    .filter((work) => work.dropAmount > 0 && !reservedWorkIds.has(work.id))
+    .sort((a, b) => b.dropRate - a.dropRate || b.dropAmount - a.dropAmount)
+    .slice(0, 5);
+  for (const work of priceDrops) reservedWorkIds.add(work.id);
+  const lowestUpdates = topCardPriceInsights
+    .filter((work) => work.currentPrice <= work.low90Price && !reservedWorkIds.has(work.id))
+    .sort((a, b) => b.buyScore - a.buyScore || a.id - b.id)
+    .slice(0, 5);
+  const homePriceSignals = { lowestUpdates, priceDrops, buyTiming, lowestUpdatesCount };
   const trackedWorksCount = homeStats?.total_works ?? null;
   const makerCount = homeStats?.total_makers ?? null;
   const featuredWork = homePriceSignals.lowestUpdates[0] ?? homePriceSignals.priceDrops[0] ?? homePriceSignals.buyTiming[0] ?? null;
