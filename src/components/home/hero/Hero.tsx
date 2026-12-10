@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Heart, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 import WorkCategorySwitch from "@/components/catalog/WorkCategorySwitch";
-import WorkImage from "@/components/home/WorkImage";
 import type { SaleValueCampaign } from "@/lib/saleValueCampaigns";
 
 type FeaturedWork = { id: number; title: string; image_url: string | null; currentPrice: number; badge?: string };
@@ -49,58 +48,48 @@ export default function Hero({
   }
 
   return (
-    <section className="bg-white px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+    <section className="bg-white px-4 py-4 sm:px-6 sm:py-8 lg:px-8">
       <div className="mx-auto max-w-[1200px]">
-        <div className="grid items-start gap-6 md:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] md:gap-8">
-          <div className="min-w-0">
+        <div className="grid items-start gap-4 md:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] md:grid-rows-[auto_auto_auto] md:gap-x-8 md:gap-y-4">
+          <div className="order-1 min-w-0 md:col-start-1 md:row-start-1">
             <p className="text-[13px] font-black tracking-[.16em] text-pink-700">発掘LAB｜FANZA価格履歴</p>
-            <h1 className="mt-2 text-4xl font-black leading-[1.08] tracking-tight text-slate-950">価格履歴で、今買うか待つかを判断。</h1>
-            <p className="mt-4 text-base leading-7 text-slate-700">FANZA作品の価格を記録し、買い時を数字で確かめられる価格履歴サイトです。</p>
-
-            <div className="mt-6 grid grid-cols-3 gap-2">
-              <div className="min-w-0 rounded-xl border border-slate-200 bg-white px-2 py-3 shadow-sm sm:px-3">
-                <p className="text-[13px] font-bold leading-5 text-slate-600">記録中作品</p>
-                <p className="mt-2 whitespace-nowrap text-[clamp(28px,3vw,36px)] font-black leading-none tabular-nums tracking-tight text-slate-950">{trackedWorksCount == null ? "—" : trackedWorksCount.toLocaleString("ja-JP")}</p>
-                <p className="mt-2 text-[13px] font-bold text-slate-600">作品</p>
-              </div>
-              <div className="min-w-0 rounded-xl border border-slate-200 bg-white px-2 py-3 shadow-sm sm:px-3">
-                <p className="text-[13px] font-bold leading-5 text-slate-600">メーカー</p>
-                <p className="mt-2 whitespace-nowrap text-[clamp(28px,3vw,36px)] font-black leading-none tabular-nums tracking-tight text-slate-950">{makerCount == null ? "—" : makerCount.toLocaleString("ja-JP")}</p>
-                <p className="mt-2 text-[13px] font-bold text-slate-600">社</p>
-              </div>
-              <div className="min-w-0 rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-3 shadow-sm sm:px-3">
-                <p className="text-[13px] font-bold leading-5 text-emerald-900">本日 最安値更新</p>
-                <p className="mt-2 whitespace-nowrap text-[clamp(28px,3vw,36px)] font-black leading-none tabular-nums tracking-tight text-emerald-950">{lowestUpdatesCount == null ? "—" : lowestUpdatesCount.toLocaleString("ja-JP")}</p>
-                <p className="mt-2 text-[13px] font-bold text-emerald-900">作品</p>
-              </div>
-            </div>
-            <p className="mt-2 text-[13px] leading-5 text-slate-600">本日更新された価格履歴のうち、選択中の記録価格が最安値と同額または更新した作品数。</p>
-
-            <div className="mt-6">{newUserEntry}</div>
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <WorkCategorySwitch active="fanza" />
-              <Link href="/feed" className="inline-flex min-h-11 items-center rounded-full bg-slate-950 px-5 text-base font-black text-white transition hover:bg-pink-600">最安値フィードを見る →</Link>
-            </div>
+            <h1 className="mt-2 text-[clamp(30px,8vw,36px)] font-black leading-[1.08] tracking-tight text-slate-950 md:text-4xl">価格履歴で、今買うか待つかを判断。</h1>
           </div>
 
           {featuredWork ? (
-            <Link href={`/works/${featuredWork.id}`} className="group min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md transition hover:border-pink-300 hover:shadow-lg">
-              <div className="px-4 pt-4">
-                <span className="inline-flex rounded-full bg-slate-950 px-3 py-2 text-[13px] font-black text-white">{featuredWork.badge ?? "価格記録のピックアップ"}</span>
+            <Link href={`/works/${featuredWork.id}`} className="group order-2 min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md transition hover:border-pink-300 hover:shadow-lg md:col-start-2 md:row-span-3 md:row-start-1">
+              <div className="relative overflow-hidden bg-slate-950">
+                {featuredWork.image_url ? (
+                  <img src={featuredWork.image_url} alt={featuredWork.title} className="block h-auto max-h-[340px] w-full object-contain md:max-h-none" />
+                ) : (
+                  <div className="flex aspect-[4/3] w-full items-center justify-center bg-slate-100 text-base font-bold text-slate-500">ジャケット画像なし</div>
+                )}
+                <span className="absolute left-3 top-3 inline-flex rounded-full bg-slate-950/90 px-3 py-2 text-[13px] font-black text-white shadow">{featuredWork.badge ?? "価格記録のピックアップ"}</span>
+                <span className="absolute bottom-3 right-3 rounded-lg bg-pink-600 px-3 py-2 text-lg font-black text-white shadow-lg">{yen(featuredWork.currentPrice)}</span>
               </div>
-              {featuredWork.image_url ? (
-                <img src={featuredWork.image_url} alt={featuredWork.title} className="mt-4 block h-auto w-full" />
-              ) : (
-                <div className="mt-4 flex aspect-[4/3] w-full items-center justify-center bg-slate-100 text-base font-bold text-slate-500">ジャケット画像なし</div>
-              )}
               <div className="p-4">
                 <h2 className="line-clamp-2 text-[15px] font-black leading-6 text-slate-900">{featuredWork.title}</h2>
-                <p className="mt-2 text-xl font-black text-pink-700">{yen(featuredWork.currentPrice)}</p>
               </div>
             </Link>
           ) : (
-            <Link href="/deals/lowest-price" className="flex min-h-36 items-center justify-center rounded-2xl border border-slate-200 bg-white p-6 text-center text-base font-black text-slate-700 shadow-sm">最安値の記録を見る →</Link>
+            <Link href="/deals/lowest-price" className="order-2 flex min-h-36 items-center justify-center rounded-2xl border border-slate-200 bg-white p-6 text-center text-base font-black text-slate-700 shadow-sm md:col-start-2 md:row-span-3 md:row-start-1">最安値の記録を見る →</Link>
           )}
+
+          <div className="order-3 flex min-w-0 flex-nowrap items-center justify-between gap-2 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 md:col-start-1 md:row-start-2">
+            <div className="whitespace-nowrap text-[13px] font-bold text-slate-600">記録中 <strong className="text-lg font-black tabular-nums text-slate-950">{trackedWorksCount == null ? "—" : trackedWorksCount.toLocaleString("ja-JP")}</strong>作品</div>
+            <span aria-hidden="true" className="text-slate-300">|</span>
+            <div className="whitespace-nowrap text-[13px] font-bold text-slate-600">メーカー <strong className="text-lg font-black tabular-nums text-slate-950">{makerCount == null ? "—" : makerCount.toLocaleString("ja-JP")}</strong>社</div>
+            <span aria-hidden="true" className="text-slate-300">|</span>
+            <div className="whitespace-nowrap text-[13px] font-bold text-emerald-800">本日更新 <strong className="text-lg font-black tabular-nums text-emerald-950">{lowestUpdatesCount == null ? "—" : lowestUpdatesCount.toLocaleString("ja-JP")}</strong>件</div>
+          </div>
+
+          <div className="order-4 min-w-0 md:col-start-1 md:row-start-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href="/feed" className="inline-flex min-h-11 items-center rounded-full bg-slate-950 px-4 text-sm font-black text-white transition hover:bg-pink-600">最安値フィード →</Link>
+              {newUserEntry}
+            </div>
+            <div className="mt-3"><WorkCategorySwitch active="fanza" /></div>
+          </div>
         </div>
       </div>
     </section>
