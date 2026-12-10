@@ -75,10 +75,13 @@ export default function Hero({
             <Link href="/deals/lowest-price" className="order-2 flex min-h-36 items-center justify-center rounded-2xl border border-slate-200 bg-white p-6 text-center text-base font-black text-slate-700 shadow-sm md:col-start-2 md:row-span-3 md:row-start-1">最安値の記録を見る →</Link>
           )}
 
-          <div className="order-3 grid min-w-0 grid-cols-3 items-center rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 md:col-start-1 md:row-start-2">
+          <div className="order-3 min-w-0 md:col-start-1 md:row-start-2">
+            <div className="grid min-w-0 grid-cols-3 items-center rounded-xl border border-slate-200 bg-slate-50 px-2 py-2">
             <div className="min-w-0 whitespace-nowrap text-center text-[11px] font-bold tracking-tight text-slate-600 sm:text-[13px]">記録中 <strong className="text-[13px] font-black tabular-nums tracking-tight text-slate-950 sm:text-lg">{trackedWorksCount == null ? "—" : trackedWorksCount.toLocaleString("ja-JP")}</strong>作品</div>
             <div className="min-w-0 whitespace-nowrap border-l border-slate-200 text-center text-[11px] font-bold tracking-tight text-slate-600 sm:text-[13px]">メーカー <strong className="text-[13px] font-black tabular-nums tracking-tight text-slate-950 sm:text-lg">{makerCount == null ? "—" : makerCount.toLocaleString("ja-JP")}</strong>社</div>
             <div className="min-w-0 whitespace-nowrap border-l border-slate-200 text-center text-[11px] font-bold tracking-tight text-emerald-800 sm:text-[13px]">本日更新 <strong className="text-[13px] font-black tabular-nums tracking-tight text-emerald-950 sm:text-lg">{lowestUpdatesCount == null ? "—" : lowestUpdatesCount.toLocaleString("ja-JP")}</strong>件</div>
+            </div>
+            <p className="mt-1 whitespace-nowrap text-[11px] leading-4 text-slate-500">※本日更新＝選択プランで記録最安値タイ・更新の作品数{lowestUpdatesCount == null ? "" : `（${lowestUpdatesCount.toLocaleString("ja-JP")}件）`}</p>
           </div>
 
           <div className="order-4 min-w-0 md:col-start-1 md:row-start-3">
