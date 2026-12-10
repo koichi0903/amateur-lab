@@ -119,7 +119,6 @@ export default function PriceInsightSections({
   return (
     <section className="bg-slate-50 py-16">
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
-        <HomeSectionHeader eyebrow="PRICE INTELLIGENCE" title="価格推移から、買い時を発掘" />
         <div className="space-y-16">
           <InsightRow eyebrow="LOWEST UPDATE" title="過去最安値タイ・更新" href="/deals/lowest-price" works={lowestUpdates} kind="lowest" />
           <InsightRow eyebrow="PRICE DROP" title="価格急落" href="/sale" works={priceDrops} kind="drops" />
