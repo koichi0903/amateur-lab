@@ -146,7 +146,7 @@ export default function SwipeFeed({ initialPage }: { initialPage: FeedPage }) {
   }, [hasMore, loadNext]);
 
   return (
-    <section className={styles.feedShell} aria-label="セール作品の最安値フィード">
+    <section className={styles.feedShell} aria-label="セール作品のFANZA最安値フィード">
       <div className={styles.feed} ref={feedRef}>
         {works.map((work, index) => {
           const failed = fallbackIds.has(work.id);

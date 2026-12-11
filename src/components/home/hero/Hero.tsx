@@ -87,7 +87,7 @@ export default function Hero({
 
           <div className="order-4 min-w-0 md:col-start-1 md:row-start-3">
             <div className="flex flex-wrap items-center gap-2">
-              <Link href="/feed" className="inline-flex min-h-11 items-center rounded-full bg-slate-950 px-4 text-sm font-black text-white transition hover:bg-pink-600">最安値フィード →</Link>
+              <Link href="/feed" className="inline-flex min-h-11 items-center rounded-full bg-slate-950 px-4 text-sm font-black text-white transition hover:bg-pink-600">FANZA最安値フィード →</Link>
               {newUserEntry}
             </div>
           </div>
