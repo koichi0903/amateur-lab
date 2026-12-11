@@ -4,6 +4,7 @@ import { ADMIN_SESSION_COOKIE } from "@/lib/admin/requestAuth";
 const PUBLIC_API_PATHS = new Set([
   "/api/affiliate-click",
   "/api/amateur-affiliate-click",
+  "/api/amateur-work-page-view",
   "/api/affiliate-impression",
   "/api/compare",
   "/api/contact",
