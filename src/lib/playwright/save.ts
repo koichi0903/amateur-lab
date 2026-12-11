@@ -415,16 +415,8 @@ if (changed) {
     console.error("UPDATE ERROR", error);
   }
 } else {
-  const { error: touchError } = await supabase
-    .from("works")
-    .update({ updated_at: new Date().toISOString() })
-    .eq("product_id", productId);
-
-  if (touchError) {
-    console.error("UPDATE CHECKED_AT ERROR", touchError);
-    throw touchError;
-  }
-
+  // A successful check without a content change must not advance works.updated_at.
+  // That timestamp feeds sitemap lastmod, so touching it here creates false updates.
   console.log(
     `[CHECKED] works変更なし ${productId}`
   );
