@@ -255,14 +255,15 @@ function SignalCard({ work, color, itemListName, index, rank, showSourceLabel = 
     : "group min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:border-pink-300 hover:shadow-md";
   const body = (
     <>
-      <div className="grid grid-cols-1 items-start gap-2 p-2 md:grid-cols-[42%_minmax(0,1fr)] md:gap-3 md:p-3">
+      <div className="grid grid-cols-1 items-start gap-2 p-2 md:gap-3 md:p-3">
         <div className="relative self-start overflow-hidden rounded-lg bg-slate-100 md:rounded-xl">
-          <div className="relative aspect-[4/3] w-full md:aspect-square">
-            <WorkImage src={work.imageUrl} alt={work.title} className="object-cover transition duration-300 group-hover:scale-105" sizes="(max-width: 640px) 45vw, 180px" />
+          <div className="relative aspect-[4/3] w-full">
+            <WorkImage src={work.imageUrl} alt={work.title} className="object-cover transition duration-300 group-hover:scale-105" sizes="(max-width: 640px) 45vw, (max-width: 1280px) 30vw, 240px" />
             {rank != null && <span className="absolute left-2 top-2 flex h-7 w-7 items-center justify-center rounded-md bg-white/95 text-base font-black text-slate-950 shadow-sm md:h-9 md:w-9 md:rounded-lg md:text-xl">{rank}</span>}
-            {showSourceLabel && <span className="absolute right-2 top-2 rounded-md bg-slate-950/90 px-1.5 py-1 text-[10px] font-black text-white shadow-sm sm:px-2 sm:text-[12px]">{work.channel === "amateur" ? "FANZA素人" : "FANZA作品"}</span>}
+            {showSourceLabel && <span className="absolute right-2 top-2 hidden rounded-md bg-slate-950/90 px-1.5 py-1 text-[10px] font-black text-white shadow-sm md:block md:px-2 md:text-[12px]">{work.channel === "amateur" ? "FANZA素人" : "FANZA作品"}</span>}
           </div>
         </div>
+        {showSourceLabel && <p className="px-1 text-[11px] font-black text-slate-600 md:hidden">{work.channel === "amateur" ? "FANZA素人" : "FANZA作品"}</p>}
         <PriceFields work={work} color={color} />
       </div>
       <div className="px-2 pb-2 md:px-3 md:pb-3">
