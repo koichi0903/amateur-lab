@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export const metadata: Metadata = pageMetadata({
-  title: "最安値フィード｜セール中のサンプル動画 | 発掘LAB",
+  title: "FANZA最安値フィード｜セール中のサンプル動画 | 発掘LAB",
   description: "セール中のサンプル動画を、発掘LABの記録上の最安値と割引率で並べてチェックできます。",
   canonical: "/feed",
 });
@@ -41,7 +41,7 @@ export default async function SaleSampleFeedPage() {
       <div className={styles.intro}>
         <Link className={styles.homeLink} href="/" aria-label="発掘LABのトップへ戻る">‹ 発掘LAB</Link>
         <div className={styles.introCopy}>
-          <h1>最安値フィード</h1>
+          <h1>FANZA最安値フィード</h1>
           <p>{captureDateLabel(batchFinishedAt)} ・ {page.total.toLocaleString("ja-JP")}作品 ・ 最安値タイ・更新を先に表示</p>
         </div>
       </div>
