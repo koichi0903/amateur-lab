@@ -71,7 +71,7 @@ function CatalogSection({
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
         <HomeSectionHeader eyebrow={eyebrow} title={title} actions={desktopLinks} hideMoreOnMobile />
         {visibleEntries.length ? (
-          <div className="grid grid-cols-2 items-start gap-3 md:grid-cols-2 xl:grid-cols-5">
+          <div className="grid grid-cols-2 items-start gap-3 md:items-stretch md:grid-cols-2 xl:grid-cols-5">
             {visibleEntries.map((entry, index) => (
               <div key={entry.channel === "fanza" ? `fanza-${entry.item.id}` : `amateur-${entry.item.item.content_id}`} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}>
                 {entry.channel === "fanza" ? (

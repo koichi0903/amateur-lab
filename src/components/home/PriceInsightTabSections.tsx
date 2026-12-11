@@ -291,12 +291,12 @@ function InsightRow({ eyebrow, title, links, works, kind, showSourceLabel }: { e
     <section>
       <HomeSectionHeader eyebrow={eyebrow} title={title} actions={links} hideMoreOnMobile nowrapSuffix={kind === "buy" ? "ランキング" : undefined} />
       {kind === "buy" ? (
-        <div className="grid grid-cols-2 items-start gap-3 md:grid-cols-1 md:gap-5 lg:grid-cols-3">
+        <div className="grid grid-cols-2 items-start gap-3 md:items-stretch md:grid-cols-1 md:gap-5 lg:grid-cols-3">
           {visibleWorks.map((work, index) => <SignalCard key={work.key} work={work} itemListName="buy_timing" index={index + 1} rank={index + 1} showSourceLabel={showSourceLabel} />)}
           {links.length > 0 && <MoreCard links={links} spanFullRow={visibleWorks.length % 2 === 0} />}
         </div>
       ) : (
-        <div className="grid grid-cols-2 items-start gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-5">
+        <div className="grid grid-cols-2 items-start gap-3 md:items-stretch md:grid-cols-2 md:gap-4 xl:grid-cols-5">
           {visibleWorks.map((work, index) => <div key={work.key} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}><SignalCard work={work} itemListName={kind === "lowest" ? "record_low" : "price_drop"} index={index + 1} showSourceLabel={showSourceLabel} /></div>)}
           {links.length > 0 && <MoreCard links={links} spanFullRow={visibleWorks.length % 2 === 0} />}
         </div>
