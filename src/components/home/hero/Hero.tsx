@@ -5,6 +5,7 @@ import { Heart, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 import type { SaleValueCampaign } from "@/lib/saleValueCampaigns";
 import WorkCategorySwitch from "@/components/catalog/WorkCategorySwitch";
+import HomeSignalBadge from "@/components/home/HomeSignalBadge";
 
 type FeaturedWork = { id: number; title: string; image_url: string | null; currentPrice: number; badge?: string };
 
@@ -64,7 +65,7 @@ export default function Hero({
                 ) : (
                   <div className="flex aspect-[4/3] w-full items-center justify-center bg-slate-100 text-base font-bold text-slate-500">ジャケット画像なし</div>
                 )}
-                <span className="absolute left-3 top-3 inline-flex rounded-full bg-slate-950/90 px-3 py-2 text-[13px] font-black text-white shadow">{featuredWork.badge ?? "価格記録のピックアップ"}</span>
+                <span className="absolute left-3 top-3"><HomeSignalBadge>{featuredWork.badge ?? "価格記録のピックアップ"}</HomeSignalBadge></span>
                 <span className="absolute bottom-3 right-3 rounded-lg bg-pink-600 px-3 py-2 text-lg font-black text-white shadow-lg">{yen(featuredWork.currentPrice)}</span>
               </div>
               <div className="p-4">

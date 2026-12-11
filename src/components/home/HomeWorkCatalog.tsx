@@ -35,7 +35,7 @@ type MoreLink = { href: string; label: string };
 
 function MoreCard({ links, spanFullRow = false }: { links: MoreLink[]; spanFullRow?: boolean }) {
   return (
-    <div className={`flex h-full min-h-[220px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-pink-200 bg-white p-4 text-center text-pink-700 shadow-sm ${spanFullRow ? "col-span-2" : ""} md:hidden`}>
+    <div className={`flex h-auto min-h-[144px] self-start flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-pink-200 bg-white p-4 text-center text-pink-700 shadow-sm ${spanFullRow ? "col-span-2" : ""} md:hidden`}>
       {links.map((link) => (
         <Link key={link.href} href={link.href} className="flex min-h-11 w-full items-center justify-center gap-1 rounded-lg bg-pink-50 px-2 text-base font-black transition hover:bg-pink-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500">
           {link.label}<span aria-hidden="true" className="text-xl leading-none">→</span>
@@ -71,7 +71,7 @@ function CatalogSection({
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
         <HomeSectionHeader eyebrow={eyebrow} title={title} actions={desktopLinks} hideMoreOnMobile />
         {visibleEntries.length ? (
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-2 xl:grid-cols-5">
+          <div className="grid grid-cols-2 items-start gap-3 md:grid-cols-2 xl:grid-cols-5">
             {visibleEntries.map((entry, index) => (
               <div key={entry.channel === "fanza" ? `fanza-${entry.item.id}` : `amateur-${entry.item.item.content_id}`} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}>
                 {entry.channel === "fanza" ? (
