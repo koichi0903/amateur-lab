@@ -3,6 +3,7 @@
 import Link from "next/link";
 import HomeSectionHeader from "@/components/home/HomeSectionHeader";
 import WorkImage from "@/components/home/WorkImage";
+import HomeSignalBadge from "@/components/home/HomeSignalBadge";
 import MiniPriceHistoryChart from "@/components/home/MiniPriceHistoryChart";
 import { workDetailHref } from "@/lib/affiliateTracking";
 import type { FanzaAmateurHomeCard } from "@/lib/dmm/fanzaAmateurCatalog";
@@ -237,7 +238,7 @@ type MoreLink = { href: string; label: string };
 
 function MoreCard({ links, spanFullRow = false }: { links: MoreLink[]; spanFullRow?: boolean }) {
   return (
-    <div className={`flex min-h-[144px] self-start flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-pink-200 bg-white p-4 text-center text-pink-700 shadow-sm ${spanFullRow ? "col-span-2" : ""} md:hidden`}>
+    <div className={`flex h-auto min-h-[144px] self-start flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-pink-200 bg-white p-4 text-center text-pink-700 shadow-sm ${spanFullRow ? "col-span-2" : ""} md:hidden`}>
       {links.map((link) => (
         <Link key={link.href} href={link.href} className="flex min-h-11 w-full items-center justify-center gap-1 rounded-lg bg-pink-50 px-2 text-base font-black transition hover:bg-pink-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500">
           {link.label}<span aria-hidden="true" className="text-xl leading-none">→</span>
@@ -266,7 +267,7 @@ function SignalCard({ work, itemListName, index, rank, showSourceLabel = false }
         <PriceFields work={work} />
       </div>
       <div className="px-2 pb-2 md:px-3 md:pb-3">
-        {work.badge === "急落" ? <span className="mb-1 inline-flex rounded-full bg-pink-700 px-3 py-1 text-[12px] font-black text-white shadow-sm md:mb-2 md:text-[13px]">急落</span> : <p className="mb-1 text-[11px] font-bold text-slate-600 md:mb-2 md:text-[13px]">{work.badge}</p>}
+        <div className="mb-1 md:mb-2"><HomeSignalBadge compact>{work.badge}</HomeSignalBadge></div>
         <div className="rounded-lg border border-slate-100 bg-slate-50 px-2 py-1">
           <MiniPriceHistoryChart points={work.priceHistory} windowStartAt={work.priceWindowStartAt} windowEndAt={work.priceWindowEndAt} lowPrice={work.low90Price} currentPrice={work.currentPrice} variant={featured ? "main" : "compact"} />
         </div>
@@ -290,12 +291,12 @@ function InsightRow({ eyebrow, title, links, works, kind, showSourceLabel }: { e
     <section>
       <HomeSectionHeader eyebrow={eyebrow} title={title} actions={links} hideMoreOnMobile nowrapSuffix={kind === "buy" ? "ランキング" : undefined} />
       {kind === "buy" ? (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-1 md:gap-5 lg:grid-cols-3">
+        <div className="grid grid-cols-2 items-start gap-3 md:grid-cols-1 md:gap-5 lg:grid-cols-3">
           {visibleWorks.map((work, index) => <SignalCard key={work.key} work={work} itemListName="buy_timing" index={index + 1} rank={index + 1} showSourceLabel={showSourceLabel} />)}
           {links.length > 0 && <MoreCard links={links} spanFullRow={visibleWorks.length % 2 === 0} />}
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-5">
+        <div className="grid grid-cols-2 items-start gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-5">
           {visibleWorks.map((work, index) => <div key={work.key} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}><SignalCard work={work} itemListName={kind === "lowest" ? "record_low" : "price_drop"} index={index + 1} showSourceLabel={showSourceLabel} /></div>)}
           {links.length > 0 && <MoreCard links={links} spanFullRow={visibleWorks.length % 2 === 0} />}
         </div>
