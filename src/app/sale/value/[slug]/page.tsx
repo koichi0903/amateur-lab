@@ -50,6 +50,39 @@ async function fetchCampaignWorks(campaign: NonNullable<ReturnType<typeof getSal
     );
   }
 
+  if (campaign.selectionMode === "discount-rate-wave") {
+    if (campaign.saleEndAtStored == null) return rows;
+    const pageSize = 500;
+    let offset = 0;
+    let targetCount: number | null = null;
+    while (targetCount == null || offset < targetCount) {
+      const { data, count, error } = await supabase
+        .from("works")
+        .select(CAMPAIGN_COLUMNS, { count: "exact" })
+        .eq("is_on_sale", true)
+        .eq("discount_rate", 50)
+        .eq("sale_end_at", campaign.saleEndAtStored)
+        .not("sale_price", "is", null)
+        .gt("sale_price", 0)
+        .not("image_url", "is", null)
+        .neq("image_url", "")
+        .not("affiliate_url", "is", null)
+        .neq("affiliate_url", "")
+        .order("id", { ascending: true })
+        .range(offset, offset + pageSize - 1);
+      if (error) throw new Error("Failed to load year-end 50% campaign works.");
+      targetCount = count ?? rows.length;
+      const batch = (data ?? []) as unknown as CampaignWork[];
+      rows.push(...batch);
+      if (!batch.length || batch.length < pageSize) break;
+      offset += pageSize;
+    }
+    return rows.filter((work) =>
+      work.price > 0 && work.sale_price != null && work.sale_price > 0 && work.sale_price < work.price &&
+      Boolean(work.image_url && work.affiliate_url),
+    );
+  }
+
   if (campaign.salePrice == null || campaign.saleEndAtStored == null) return rows;
   const pageSize = 500;
   let offset = 0;
@@ -104,7 +137,9 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
   const now = Date.now();
   const status = campaign.selectionMode === "current-active-sales"
     ? "prelaunch"
-    : getSaleValueTiming(campaign.startsAt, campaign.endsAt ?? campaign.startsAt, now).status;
+    : campaign.endsAt
+      ? getSaleValueTiming(campaign.startsAt, campaign.endsAt, now).status
+      : "active";
   const allWorks = await fetchCampaignWorks(campaign, status === "ended", now);
   let comparisons = new Map<number, SaleValueComparison>();
   try {
@@ -125,7 +160,7 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
     : "取得日時不明";
   const pageHref = (target: number) => target <= 1 ? `/sale/value/${slug}` : `/sale/value/${slug}?page=${target}`;
   const periodLabel = campaign.selectionMode === "current-active-sales"
-    ? `2026年12月21日開始予定｜開催中セールから割引率上位 ${rankedWorks.length} 作品（${priceDate}時点）`
+    ? `開催中セールから割引率上位 ${rankedWorks.length} 作品（${priceDate}時点）`
     : `${campaign.startsAtLabel}〜${campaign.endsAtLabel ?? "期間未確定"}`;
 
   return (
@@ -137,8 +172,11 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
             <Link href="/sale" className="text-xs font-bold text-slate-500 hover:text-pink-600">開催中のFANZAセールを見る</Link>
             <p className="mt-5 hidden text-xs font-black tracking-widest text-pink-600 sm:block">RECORDED LOW PRICE CHECK</p>
             <h1 className="mt-1.5 text-2xl font-black sm:mt-2 sm:text-5xl">{campaign.name}</h1>
+            {campaign.selectionMode === "discount-rate-wave" && (
+              <p className="mt-2 text-sm font-black text-rose-700">第1弾終了：2026年12月14日 9:59（日本時間）</p>
+            )}
             {campaign.selectionMode === "current-active-sales" ? (
-              <p className="mt-2 text-xs font-bold text-slate-600">年末セール開始前の先行ページ｜掲載内容は現在開催中セールの上位作品です</p>
+              <p className="mt-2 text-xs font-bold text-slate-600">開催中のセール作品を掲載しています</p>
             ) : campaign.endsAt ? (
               <CampaignStatus key={campaign.slug} startsAt={campaign.startsAt} endsAt={campaign.endsAt} initialNow={now} />
             ) : null}
@@ -146,7 +184,7 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
             <dl className="mt-2 grid grid-cols-[1.2fr_.8fr_1fr] divide-x divide-slate-200 rounded-lg border border-slate-200 bg-slate-50 text-[11px] leading-tight sm:hidden">
               <div className="min-w-0 px-2 py-2">
                 <dt className="font-bold text-slate-500">セール期間</dt>
-                <dd className="mt-1 font-black" title={periodLabel}>{campaign.selectionMode === "current-active-sales" ? "12/21開始予定" : campaign.endsAt ? formatCompactSaleValuePeriod(campaign.startsAt, campaign.endsAt) : "期間未確定"}</dd>
+                <dd className="mt-1 font-black" title={periodLabel}>{campaign.endsAtLabel ? campaign.endsAtLabel.replace(/^2026年/, "").replace("（日本時間）", "") + "まで" : campaign.endsAt ? formatCompactSaleValuePeriod(campaign.startsAt, campaign.endsAt) : "期間未確定"}</dd>
               </div>
               <div className="min-w-0 px-2 py-2">
                 <dt className="font-bold text-slate-500">対象件数</dt>

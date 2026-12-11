@@ -9,7 +9,7 @@ export type SaleValueCampaign = {
   saleEndAtStored: string | null;
   salePrice: number | null;
   productIds?: string[];
-  selectionMode?: "campaign-products" | "current-active-sales";
+  selectionMode?: "campaign-products" | "current-active-sales" | "discount-rate-wave";
   description: string;
 };
 
@@ -22,14 +22,14 @@ export const saleValueCampaigns: SaleValueCampaign[] = [
   {
     slug: "year-end-2026",
     name: "FANZA年末セール｜記録最安値順",
-    startsAt: "2026-12-20T15:00:00Z",
-    endsAt: null,
-    startsAtLabel: "2026年12月21日（開始予定）",
-    endsAtLabel: null,
-    saleEndAtStored: null,
+    startsAt: "2026-12-11T00:00:00Z",
+    endsAt: "2026-12-14T00:59:00Z",
+    startsAtLabel: "2026年12月11日（開催中）",
+    endsAtLabel: "2026年12月14日 9:59（日本時間）",
+    saleEndAtStored: "2026-12-14T00:59:00",
     salePrice: null,
-    selectionMode: "current-active-sales",
-    description: "年末セールに向けた先行ページです。現在開催中として発掘LABに登録されているセール作品から、価格履歴と現在価格を比較できる作品を掲載しています。年末セール開始時に対象内容へ更新します。",
+    selectionMode: "discount-rate-wave",
+    description: "開催中の年末年始動画50%OFFキャンペーン第1弾の対象作品を、発掘LABが記録した同一プランの最安値順に掲載しています。第1弾は2026年12月14日 9:59（日本時間）まで。",
   },
   {
     slug: "100yen-2026-first-wave",
