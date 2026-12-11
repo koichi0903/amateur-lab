@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { getProductIds } from "@/lib/playwright/getProductIds";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
@@ -12,6 +13,15 @@ const CAMPAIGN_URL = "https://video.dmm.co.jp/amateur/list/?campaign=6565&sort=s
 function isCronAuthorized(request: NextRequest) {
   const secret = process.env.CRON_SECRET?.trim();
   return Boolean(secret && request.headers.get("authorization") === `Bearer ${secret}`);
+}
+
+function isLocalScheduleAuthorized(request: NextRequest) {
+  const expected = process.env.SCHEDULE_API_TOKEN?.trim();
+  const supplied = request.headers.get("x-hakkutsu-schedule-token")?.trim();
+  if (!expected || !supplied || !["localhost", "127.0.0.1"].includes(request.nextUrl.hostname)) return false;
+  const expectedBytes = Buffer.from(expected);
+  const suppliedBytes = Buffer.from(supplied);
+  return expectedBytes.length === suppliedBytes.length && timingSafeEqual(expectedBytes, suppliedBytes);
 }
 
 async function syncLimitedTimeSale() {
@@ -70,6 +80,18 @@ async function syncLimitedTimeSale() {
 export async function GET(request: NextRequest) {
   if (!isCronAuthorized(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: { "Cache-Control": "no-store" } });
+  }
+  try {
+    const result = await syncLimitedTimeSale();
+    return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500, headers: { "Cache-Control": "no-store" } });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  if (!isLocalScheduleAuthorized(request)) {
+    return NextResponse.json({ error: "Scheduled update authorization required" }, { status: 401, headers: { "Cache-Control": "no-store" } });
   }
   try {
     const result = await syncLimitedTimeSale();

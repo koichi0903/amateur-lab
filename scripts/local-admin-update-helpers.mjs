@@ -87,7 +87,7 @@ export async function requestScheduledTaskResult({
 }) {
   let response;
   try {
-    response = await postWithoutTimeout(`${baseUrl}${task.path}`);
+    response = await postWithoutTimeout(`${baseUrl}${task.path}`, { headers: task.headers });
   } catch (error) {
     if (isConnectionReset(error) && await recoverDisconnectedTask(task, startedAt)) {
       return { kind: "recovered" };
@@ -110,6 +110,9 @@ export function getScheduledTaskCompletionMessages({ name, taskLabel, result, el
   const messages = [];
   if (typeof result.warning === "string" && result.warning.trim()) {
     messages.push(`[情報] ${taskLabel}: ${result.warning.trim()}`);
+  }
+  if (name === "amateur-limited-time-sale") {
+    messages.push(`[情報] ${taskLabel}: 公式掲載${Number(result.importedCount ?? 0).toLocaleString("ja-JP")}件、カタログ照合${Number(result.catalogMatchedCount ?? 0).toLocaleString("ja-JP")}件、未照合${Number(result.catalogUnmatchedCount ?? 0).toLocaleString("ja-JP")}件`);
   }
   if (name === "ended-sale" && Number(result.deferredCount ?? 0) > 0) {
     messages.push(
