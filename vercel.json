@@ -6,9 +6,5 @@
       "path": "/api/cron/social-publishing",
       "schedule": "* * * * *"
     },
-    {
-      "path": "/api/cron/fanza-amateur-limited-time-sale",
-      "schedule": "0 21,9 * * *"
-    }
   ]
 }
