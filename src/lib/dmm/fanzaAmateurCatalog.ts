@@ -520,7 +520,7 @@ async function loadRankedBrowseSelection(
   }
 
   const rankedIds = new Set(rankedCatalog.map((item) => item.content_id.toLowerCase()));
-  let matchedItems = rankedItems;
+  let matchedItems: RankedFanzaAmateurItem[] = rankedItems;
   if (criteria.campaignOnly) {
     const candidates = new Map<string, RankedFanzaAmateurItem>();
     for (const [index, item] of rankedCatalog.entries()) {
