@@ -42,6 +42,7 @@ const TASKS = {
   score: { label: "スコア更新", path: "/api/score-update", jobName: "score" },
   "missing-prices": { label: "価格補完", path: "/api/update-missing-prices", jobName: "missing_prices" },
   "amateur-api-catalog": { label: "素人作品API全件補完", path: "/api/admin/fanza-amateur-api-catalog", jobName: "amateur_api_catalog" },
+  "amateur-limited-time-sale": { label: "素人期間限定セール取得", path: "/api/cron/fanza-amateur-limited-time-sale", scheduleToken: true },
 };
 
 const ALL_TASKS = [
@@ -58,8 +59,8 @@ const ALL_TASKS = [
 ];
 
 const TASK_GROUPS = {
-  "daily-0030": ["reserve", "new", "old", "sale", "ended-sale", "ranking", "score", "amateur-api-catalog"],
-  "daily-1030": ["sale", "ended-sale", "ranking", "score", "amateur-api-catalog"],
+  "daily-0030": ["reserve", "new", "old", "sale", "ended-sale", "ranking", "score", "amateur-api-catalog", "amateur-limited-time-sale"],
+  "daily-1030": ["sale", "ended-sale", "ranking", "score", "amateur-api-catalog", "amateur-limited-time-sale"],
   "tue-fri-1800": ["review", "semi-new"],
   "sunday-1800": ["missing-prices"],
 };
@@ -660,7 +661,7 @@ async function run(taskName) {
       console.log(`\n[開始] ${task.label}${task.repeat ? `（バッチ${batch}）` : ""}`);
       const startedAt = Date.now();
       const outcome = await requestScheduledTaskResult({
-        task,
+        task: task.scheduleToken ? { ...task, headers: { "x-hakkutsu-schedule-token": localScheduleToken } } : task,
         baseUrl,
         startedAt,
         postWithoutTimeout,
