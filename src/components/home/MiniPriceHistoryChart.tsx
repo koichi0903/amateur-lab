@@ -103,6 +103,7 @@ export default function MiniPriceHistoryChart({
       <svg
         viewBox={`0 0 ${size.width} ${size.height}`}
         className={`w-full ${size.className}`}
+        preserveAspectRatio="none"
         role="img"
         aria-label={`取得できた最大90日分の価格履歴。履歴${historyCount}点、現在価格${price(currentPrice)}`}
       >
@@ -213,9 +214,15 @@ export default function MiniPriceHistoryChart({
         })}
       </svg>
 
-      <div className="mt-1 flex items-center justify-between gap-2 text-[13px] font-bold text-slate-600">
-        <span>履歴 {historyCount}点</span>
-        <span className="text-emerald-700">記録最安 {price(lowPrice)}</span>
+      <div className="mt-1 grid min-w-0 gap-0.5 text-[11px] font-bold leading-4 text-slate-600 md:text-[13px]">
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <span className="whitespace-nowrap">履歴 {historyCount}点</span>
+          <span className="whitespace-nowrap text-slate-500">90日</span>
+        </div>
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <span className="whitespace-nowrap">記録最安</span>
+          <span className="whitespace-nowrap text-emerald-700">{price(lowPrice)}</span>
+        </div>
       </div>
     </div>
   );

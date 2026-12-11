@@ -20,7 +20,7 @@ export default async function HomeActressSaleSection() {
   return (
     <section className="bg-slate-50 py-16">
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
-        <HomeSectionHeader eyebrow="ACTRESS × PRICE HISTORY" title="今、セール・最安値記録が動いている女優" href="/actress" nowrapSuffix="最安値記録" />
+        <HomeSectionHeader eyebrow="ACTRESS × PRICE HISTORY" title="今、セール・最安値記録が動いている女優" href="/actress" nowrapPhrase="最安値記録" />
         <p className="mb-6 text-base leading-7 text-slate-700">統合パイロット5名の通常・素人作品を横断して表示しています。</p>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
           {ranked.map(({ name, summary }, index) => (

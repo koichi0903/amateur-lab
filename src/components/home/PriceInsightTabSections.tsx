@@ -220,13 +220,12 @@ function formatPrice(value: number | null | undefined) {
   return value && value > 0 ? `¥${value.toLocaleString("ja-JP")}` : "価格確認中";
 }
 
-function PriceFields({ work, color = "pink" }: { work: SignalWork; color?: "pink" | "green" | "blue" }) {
-  const colorClass = color === "green" ? "text-emerald-700" : color === "blue" ? "text-blue-700" : "text-pink-700";
+function PriceFields({ work }: { work: SignalWork }) {
   return (
     <div className="min-w-0">
       <h3 className="line-clamp-2 min-h-10 text-[13px] font-black leading-5 text-slate-950 md:min-h-12 md:text-[15px] md:leading-6">{work.title}</h3>
       <p className="mt-1 text-[11px] font-bold text-slate-600 md:mt-2 md:text-[13px]">現在価格</p>
-      <p className={`mt-0.5 text-lg font-black tabular-nums md:mt-1 md:text-xl ${colorClass}`}>{formatPrice(work.currentPrice)}</p>
+      <p className={`mt-0.5 text-lg font-black tabular-nums md:mt-1 md:text-xl text-pink-700`}>{formatPrice(work.currentPrice)}</p>
       <p className="mt-0.5 text-[12px] font-bold text-slate-600 md:mt-1 md:text-[14px]">通常価格 <span className="line-through">{formatPrice(work.normalPrice)}</span></p>
       <p className="mt-1 text-[11px] font-bold text-emerald-800 md:mt-2 md:text-[13px]">記録最安（90日） {formatPrice(work.low90Price)}</p>
       <p className="mt-1 inline-flex rounded-md bg-pink-50 px-1.5 py-0.5 text-[11px] font-black text-pink-800 md:mt-2 md:px-2 md:py-1 md:text-[13px]">{work.normalPrice > work.currentPrice ? Math.round((1 - work.currentPrice / work.normalPrice) * 100) : 0}% OFF</p>
@@ -238,7 +237,7 @@ type MoreLink = { href: string; label: string };
 
 function MoreCard({ links, spanFullRow = false }: { links: MoreLink[]; spanFullRow?: boolean }) {
   return (
-    <div className={`flex h-full min-h-[220px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-pink-200 bg-white p-4 text-center text-pink-700 shadow-sm ${spanFullRow ? "col-span-2" : ""} md:hidden`}>
+    <div className={`flex min-h-[144px] self-start flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-pink-200 bg-white p-4 text-center text-pink-700 shadow-sm ${spanFullRow ? "col-span-2" : ""} md:hidden`}>
       {links.map((link) => (
         <Link key={link.href} href={link.href} className="flex min-h-11 w-full items-center justify-center gap-1 rounded-lg bg-pink-50 px-2 text-base font-black transition hover:bg-pink-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500">
           {link.label}<span aria-hidden="true" className="text-xl leading-none">→</span>
@@ -248,7 +247,7 @@ function MoreCard({ links, spanFullRow = false }: { links: MoreLink[]; spanFullR
   );
 }
 
-function SignalCard({ work, color, itemListName, index, rank, showSourceLabel = false }: { work: SignalWork; color: "blue" | "green" | "pink"; itemListName: string; index: number; rank?: number; showSourceLabel?: boolean }) {
+function SignalCard({ work, itemListName, index, rank, showSourceLabel = false }: { work: SignalWork; itemListName: string; index: number; rank?: number; showSourceLabel?: boolean }) {
   const featured = itemListName === "buy_timing";
   const cardClass = featured
     ? "group min-w-0 overflow-hidden rounded-xl border-2 border-amber-200 bg-white shadow-md transition hover:-translate-y-0.5 hover:border-pink-300 hover:shadow-lg md:rounded-2xl"
@@ -264,10 +263,10 @@ function SignalCard({ work, color, itemListName, index, rank, showSourceLabel = 
           </div>
         </div>
         {showSourceLabel && <p className="px-1 text-[11px] font-black text-slate-600 md:hidden">{work.channel === "amateur" ? "FANZA素人" : "FANZA作品"}</p>}
-        <PriceFields work={work} color={color} />
+        <PriceFields work={work} />
       </div>
       <div className="px-2 pb-2 md:px-3 md:pb-3">
-        <p className="mb-1 text-[11px] font-bold text-slate-600 md:mb-2 md:text-[13px]">{work.badge}</p>
+        {work.badge === "急落" ? <span className="mb-1 inline-flex rounded-full bg-pink-700 px-3 py-1 text-[12px] font-black text-white shadow-sm md:mb-2 md:text-[13px]">急落</span> : <p className="mb-1 text-[11px] font-bold text-slate-600 md:mb-2 md:text-[13px]">{work.badge}</p>}
         <div className="rounded-lg border border-slate-100 bg-slate-50 px-2 py-1">
           <MiniPriceHistoryChart points={work.priceHistory} windowStartAt={work.priceWindowStartAt} windowEndAt={work.priceWindowEndAt} lowPrice={work.low90Price} currentPrice={work.currentPrice} variant={featured ? "main" : "compact"} />
         </div>
@@ -286,19 +285,18 @@ function SignalCard({ work, color, itemListName, index, rank, showSourceLabel = 
 
 function InsightRow({ eyebrow, title, links, works, kind, showSourceLabel }: { eyebrow: string; title: string; links: MoreLink[]; works: SignalWork[]; kind: "lowest" | "drops" | "buy"; showSourceLabel: boolean }) {
   if (!works.length) return null;
-  const color = kind === "lowest" ? "green" : "blue";
   const visibleWorks = works.slice(0, kind === "buy" ? 3 : 5);
   return (
     <section>
       <HomeSectionHeader eyebrow={eyebrow} title={title} actions={links} hideMoreOnMobile nowrapSuffix={kind === "buy" ? "ランキング" : undefined} />
       {kind === "buy" ? (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-1 md:gap-5 lg:grid-cols-3">
-          {visibleWorks.map((work, index) => <SignalCard key={work.key} work={work} color="pink" itemListName="buy_timing" index={index + 1} rank={index + 1} showSourceLabel={showSourceLabel} />)}
+          {visibleWorks.map((work, index) => <SignalCard key={work.key} work={work} itemListName="buy_timing" index={index + 1} rank={index + 1} showSourceLabel={showSourceLabel} />)}
           {links.length > 0 && <MoreCard links={links} spanFullRow={visibleWorks.length % 2 === 0} />}
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-5">
-          {visibleWorks.map((work, index) => <div key={work.key} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}><SignalCard work={work} color={color} itemListName={kind === "lowest" ? "record_low" : "price_drop"} index={index + 1} showSourceLabel={showSourceLabel} /></div>)}
+          {visibleWorks.map((work, index) => <div key={work.key} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}><SignalCard work={work} itemListName={kind === "lowest" ? "record_low" : "price_drop"} index={index + 1} showSourceLabel={showSourceLabel} /></div>)}
           {links.length > 0 && <MoreCard links={links} spanFullRow={visibleWorks.length % 2 === 0} />}
         </div>
       )}
