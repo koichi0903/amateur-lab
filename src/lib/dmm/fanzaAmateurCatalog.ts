@@ -385,6 +385,66 @@ async function loadUnrankedActiveCampaignItems(rankedIds: ReadonlySet<string>) {
   return archivedItems;
 }
 
+type OfficialLimitedTimeSaleOffer = { sale_price: number; regular_price: number | null };
+
+async function loadOfficialLimitedTimeSaleOffers() {
+  const cutoff = new Date(Date.now() - 18 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await supabaseAdmin
+    .from("fanza_amateur_limited_time_sales")
+    .select("content_id,sale_price,regular_price")
+    .eq("campaign_id", 6565)
+    .gte("last_seen_at", cutoff);
+  if (error) throw new Error("公式期間限定セール作品を読み込めませんでした: " + error.message);
+  return new Map<string, OfficialLimitedTimeSaleOffer>(
+    (data ?? []).map((row) => [String(row.content_id).toLowerCase(), {
+      sale_price: Number(row.sale_price),
+      regular_price: row.regular_price == null ? null : Number(row.regular_price),
+    }]),
+  );
+}
+
+function applyOfficialLimitedTimeSaleOffer(
+  item: FanzaAmateurCatalogItem,
+  offer: OfficialLimitedTimeSaleOffer | undefined,
+) {
+  if (!offer) return item;
+  return {
+    ...item,
+    currentPrice: offer.sale_price,
+    prices: {
+      ...item.prices,
+      price: String(offer.sale_price),
+      list_price: offer.regular_price == null ? item.prices.list_price : String(offer.regular_price),
+    },
+    campaigns: [
+      ...item.campaigns.filter((campaign) => campaign.title !== "公式期間限定セール"),
+      { title: "公式期間限定セール", dateBegin: "", dateEnd: "" },
+    ],
+  };
+}
+
+async function loadUnrankedOfficialLimitedTimeSaleItems(
+  rankedIds: ReadonlySet<string>,
+  offers: ReadonlyMap<string, OfficialLimitedTimeSaleOffer>,
+) {
+  const ids = [...offers.keys()].filter((contentId) => !rankedIds.has(contentId));
+  const items = new Map<string, FanzaAmateurCatalogItem>();
+  for (let offset = 0; offset < ids.length; offset += 300) {
+    const batch = ids.slice(offset, offset + 300);
+    const { data, error } = await supabaseAdmin
+      .from("fanza_amateur_works")
+      .select("raw_item")
+      .in("content_id", batch);
+    if (error) throw new Error("順位未取得の公式期間限定セール作品を読み込めませんでした: " + error.message);
+    for (const row of data ?? []) {
+      const item = normalizeCatalogItem(row.raw_item, buildFanzaAmateurAffiliateUrl);
+      if (!item) continue;
+      items.set(item.content_id, applyOfficialLimitedTimeSaleOffer(item, offers.get(item.content_id.toLowerCase())));
+    }
+  }
+  return items;
+}
+
 function buildRankedBrowseSelection(
   items: RankedFanzaAmateurItem[],
   safePage: number,
@@ -446,7 +506,12 @@ async function loadRankedBrowseSelection(
   criteria: FanzaAmateurBrowseCriteria,
   safePage: number,
 ): Promise<CatalogBrowseSelection> {
-  const rankedCatalog = await getDmmFanzaAmateurRankedCatalog();
+  const rankedCatalogRaw = await getDmmFanzaAmateurRankedCatalog();
+  const limitedTimeOffers = criteria.campaignOnly
+    ? await loadOfficialLimitedTimeSaleOffers()
+    : new Map<string, OfficialLimitedTimeSaleOffer>();
+  const rankedCatalog = rankedCatalogRaw.map((item) =>
+    applyOfficialLimitedTimeSaleOffer(item, limitedTimeOffers.get(item.content_id.toLowerCase())));
   const rankedItems = rankedCatalog
     .map((item, index) => ({ item, rank: index + 1 }))
     .filter(({ item }) => matchesFanzaAmateurRankedFilters(item, criteria, Date.now()));
@@ -454,17 +519,28 @@ async function loadRankedBrowseSelection(
     return loadRankedEntityBrowseSelection(criteria, rankedItems, safePage);
   }
 
-  const rankedIds = new Set(rankedCatalog.map((item) => item.content_id));
-  const catalogItems = criteria.campaignOnly
-    ? [
-        ...rankedCatalog.map((item, index) => ({ item, rank: index + 1 })),
-        ...[...(await loadUnrankedActiveCampaignItems(rankedIds)).values()]
-          .map((item) => ({ item, rank: null })),
-      ]
-    : rankedItems;
-  const matchedItems = criteria.campaignOnly
-    ? catalogItems.filter(({ item }) => matchesFanzaAmateurRankedFilters(item, criteria, Date.now()))
-    : rankedItems;
+  const rankedIds = new Set(rankedCatalog.map((item) => item.content_id.toLowerCase()));
+  let matchedItems: RankedFanzaAmateurItem[] = rankedItems;
+  if (criteria.campaignOnly) {
+    const candidates = new Map<string, RankedFanzaAmateurItem>();
+    for (const [index, item] of rankedCatalog.entries()) {
+      candidates.set(item.content_id.toLowerCase(), { item, rank: index + 1 });
+    }
+    const [activeCampaignItems, limitedSaleItems] = await Promise.all([
+      loadUnrankedActiveCampaignItems(rankedIds),
+      loadUnrankedOfficialLimitedTimeSaleItems(rankedIds, limitedTimeOffers),
+    ]);
+    for (const item of activeCampaignItems.values()) {
+      const id = item.content_id.toLowerCase();
+      if (!candidates.has(id)) candidates.set(id, { item: applyOfficialLimitedTimeSaleOffer(item, limitedTimeOffers.get(id)), rank: null });
+    }
+    for (const item of limitedSaleItems.values()) {
+      const id = item.content_id.toLowerCase();
+      if (!candidates.has(id)) candidates.set(id, { item, rank: null });
+    }
+    matchedItems = [...candidates.values()]
+      .filter(({ item }) => matchesFanzaAmateurRankedFilters(item, criteria, Date.now()));
+  }
   const orderedItems = [...matchedItems];
   if (criteria.campaignOnly) sortFanzaAmateurCampaignItems(orderedItems, criteria.sort);
   return buildRankedBrowseSelection(orderedItems, safePage);
@@ -635,7 +711,7 @@ const getCachedFanzaAmateurBrowsePage = unstable_cache(
 
 const getCachedFanzaAmateurSalePage = unstable_cache(
   loadFanzaAmateurBrowsePage,
-  ["fanza-amateur-sale-page-v2-weekly-price-snapshots"],
+  ["fanza-amateur-sale-page-v3-official-limited-time-sales"],
   { revalidate: 300, tags: ["fanza-amateur-catalog"] },
 );
 
