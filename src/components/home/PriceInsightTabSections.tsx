@@ -149,22 +149,35 @@ function ensureAmateurMinimum(
   reserved: Set<string>,
   limit: number,
   compare: (a: SignalWork, b: SignalWork) => number,
+  visibleLimit = limit,
 ) {
-  if (selected.some((work) => work.channel === "amateur")) return selected;
+  const visibleCount = Math.min(visibleLimit, limit);
+  const visibleAmateurIndex = selected
+    .slice(0, visibleCount)
+    .findIndex((work) => work.channel === "amateur");
+  if (visibleAmateurIndex >= 0) return selected;
+
+  const selectedAmateurIndex = selected.findIndex((work) => work.channel === "amateur");
+  if (selectedAmateurIndex >= visibleCount) {
+    const next = [...selected];
+    const targetIndex = visibleCount - 1;
+    [next[targetIndex], next[selectedAmateurIndex]] = [next[selectedAmateurIndex], next[targetIndex]];
+    return next;
+  }
+
   const amateur = rankedEligible.find((work) => work.channel === "amateur" && !reserved.has(work.key));
   if (!amateur) return selected;
 
-  const next = [...selected];
-  let replaceIndex = -1;
-  for (let index = next.length - 1; index >= 0; index -= 1) {
-    if (next[index].channel === "fanza") {
-      replaceIndex = index;
-      break;
-    }
-  }
-  if (replaceIndex >= 0) next[replaceIndex] = amateur;
-  else if (next.length < limit) next.push(amateur);
-  return next.sort(compare);
+  if (selected.length < visibleCount) return [...selected, amateur].sort(compare);
+
+  // Keep the global ranking order for the first three cards; place the best
+  // eligible amateur inside the visible range, retaining the displaced item
+  // in the fifth slot when available.
+  return [
+    ...selected.slice(0, visibleCount - 1),
+    amateur,
+    ...selected.slice(visibleCount - 1, limit - 1),
+  ];
 }
 
 function selectRows(candidates: SignalWork[]) {
@@ -181,6 +194,7 @@ function selectRows(candidates: SignalWork[]) {
     reserved,
     5,
     comparePriceDrops,
+    4,
   );
   for (const work of priceDrops) reserved.add(work.key);
 
@@ -192,6 +206,7 @@ function selectRows(candidates: SignalWork[]) {
     reserved,
     5,
     compareLowestUpdates,
+    4,
   );
   return { lowestUpdates, priceDrops, buyTiming };
 }
