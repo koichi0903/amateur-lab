@@ -70,11 +70,12 @@ export default function FanzaAmateurTopCard({ card, showChart = true, showRank =
             }} /> : <span className="flex h-full items-center justify-center text-[13px] font-black tracking-widest text-slate-500">NO IMAGE</span>}
           </Link>
           {showRank && rank != null && <span className={`absolute left-2 top-2 rounded-md bg-white/95 px-2 py-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-xs"} font-black text-slate-900 shadow-sm`}>{rank}位</span>}
-          {sourceLabel && <span className="absolute right-2 top-2 rounded-md bg-slate-950/90 px-1.5 py-1 text-[10px] font-black text-white shadow-sm sm:px-2 sm:text-[12px]">{sourceLabel}</span>}
+          {sourceLabel && <span className="absolute right-2 top-2 hidden rounded-md bg-slate-950/90 px-1.5 py-1 text-[10px] font-black text-white shadow-sm md:block md:px-2 md:text-[12px]">{sourceLabel}</span>}
           {discountRate > 0 && <span className={`absolute bottom-2 left-2 rounded-full bg-pink-600 px-2 py-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[10px]"} font-black text-white shadow-sm`}>{discountRate}%OFF</span>}
           <AmateurFavoriteButton contentId={item.content_id} iconOnly className="absolute bottom-2 right-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-xl leading-none text-pink-600 shadow-sm transition hover:bg-white" />
         </div>
-        <h3 className={`mt-3 line-clamp-2 ${homeLayout ? (compactMobile ? "min-h-10 text-[13px] leading-5 sm:min-h-12 sm:text-[15px] sm:leading-6" : "min-h-12 text-[15px] leading-6") : "min-h-10 text-sm leading-5"} font-black text-slate-900`}>{item.title}</h3>
+        {sourceLabel && <p className="mt-1 text-[11px] font-black text-slate-600 sm:text-[12px] md:hidden">{sourceLabel}</p>}
+        <h3 className={`${sourceLabel ? "mt-1 md:mt-3" : "mt-3"} line-clamp-2 ${homeLayout ? (compactMobile ? "min-h-10 text-[13px] leading-5 sm:min-h-12 sm:text-[15px] sm:leading-6" : "min-h-12 text-[15px] leading-6") : "min-h-10 text-sm leading-5"} font-black text-slate-900`}>{item.title}</h3>
         <p className={homeLayout ? (compactMobile ? "mt-1 truncate text-[11px] font-bold text-slate-600 sm:text-[13px]" : "mt-1 truncate text-[13px] font-bold text-slate-600") : "mt-1 truncate text-[11px] font-bold text-slate-500"}>発売日：{releaseDate || "未取得"}</p>
         <div className="mt-1 flex min-h-11 max-h-11 min-w-0 content-start flex-wrap gap-1 overflow-hidden">
           {performers.map((performer) => <Link key={`performer:${performer}`} href={`/amateur/actress/${encodeURIComponent(performer)}`} aria-label={`${performer}の素人出演作品一覧`} className={`max-w-full truncate rounded-md bg-pink-100 px-1.5 py-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[10px]"} font-bold text-pink-700 hover:bg-pink-200 hover:underline`}>{performer}</Link>)}
