@@ -1,0 +1,286 @@
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+
+export type MyfansPublicCreator = {
+  id: number;
+  display_name: string;
+  myfans_url: string;
+  affiliate_profile_url: string;
+  genre: string;
+  is_active: boolean;
+  roster_role: string | null;
+};
+
+export type MyfansCreatorSnapshot = {
+  snapshot_date: string;
+  creator_id: number;
+  follower_count: number | null;
+  post_count: number | null;
+  plan_composition: unknown;
+  single_price_min: number | null;
+  single_price_max: number | null;
+  capture_status: "success" | "partial" | "failed";
+};
+
+export type MyfansWorkSnapshot = {
+  snapshot_date: string;
+  creator_id: number;
+  external_work_key: string;
+  title: string;
+  work_url: string;
+  price: number | null;
+  is_on_sale: boolean | null;
+  view_count: number | null;
+  likes_count: number | null;
+  saves_count: number | null;
+  field_notes: Record<string, unknown> | null;
+  capture_status: "success" | "partial" | "failed";
+};
+
+export type MyfansCaptureRun = {
+  snapshot_date: string;
+  creator_id: number;
+  status: "success" | "partial" | "failed";
+  discovered_works: number;
+  recorded_works: number;
+  observed_at: string;
+};
+
+export type MyfansPublicAsset = {
+  id: string;
+  asset_key: string;
+  public_url: string;
+  media_type: "image" | "video";
+  mime_type: string;
+  alt_text: string;
+  created_at: string | null;
+};
+
+export type MyfansPublicData = {
+  creators: MyfansPublicCreator[];
+  creatorSnapshots: MyfansCreatorSnapshot[];
+  workSnapshots: MyfansWorkSnapshot[];
+  captureRuns: MyfansCaptureRun[];
+  assets: MyfansPublicAsset[];
+};
+
+const PAGE_SIZE = 1000;
+const MYFANS_PUBLIC_MEDIA_BUCKET = "myfans-public-media";
+const MYFANS_PUBLIC_MEDIA_CREATOR_HANDLES = new Map([[27, "alain"], [198, "hentaicouplejp"], [194, "msr_466"]]);
+
+async function listCreatorAssets(handle: string): Promise<MyfansPublicAsset[]> {
+  const assets: MyfansPublicAsset[] = [];
+  async function visit(folder: string) {
+    const { data, error } = await supabaseAdmin.storage.from(MYFANS_PUBLIC_MEDIA_BUCKET)
+      .list(folder, { limit: 1000, sortBy: { column: "name", order: "asc" } });
+    if (error) throw new Error(`myfans素材を読み込めません: ${error.message}`);
+    for (const item of data ?? []) {
+      const path = `${folder}/${item.name}`;
+      const metadata = item.metadata && typeof item.metadata === "object" ? item.metadata as Record<string, unknown> : {};
+      const mimeType = typeof metadata.mime_type === "string"
+        ? metadata.mime_type
+        : typeof metadata.mimetype === "string"
+          ? metadata.mimetype
+          : item.name.toLowerCase().endsWith(".mp4") ? "video/mp4" : "";
+      if (!item.id) {
+        await visit(path);
+        continue;
+      }
+      // Supabase Storage list() returns standard object metadata only, not the
+      // custom creator_id supplied at upload time. This traversal is already
+      // scoped to the creator handle prefix.
+      if (!mimeType.startsWith("image/") && !mimeType.startsWith("video/")) continue;
+      const { data: publicUrlData } = supabaseAdmin.storage.from(MYFANS_PUBLIC_MEDIA_BUCKET).getPublicUrl(path);
+      assets.push({
+        id: item.id,
+        asset_key: path,
+        public_url: typeof metadata.public_url === "string" ? metadata.public_url : publicUrlData.publicUrl,
+        media_type: mimeType.startsWith("video/") ? "video" : "image",
+        mime_type: mimeType,
+        alt_text: typeof metadata.alt_text === "string" ? metadata.alt_text : `${handle}の${mimeType.startsWith("video/") ? "動画" : "画像"}`,
+        created_at: item.created_at ?? null,
+      });
+    }
+  }
+  await visit(handle);
+  return assets;
+}
+
+async function readAllWorkSnapshots() {
+  const rows: MyfansWorkSnapshot[] = [];
+  for (let start = 0; ; start += PAGE_SIZE) {
+    const { data, error } = await supabaseAdmin
+      .from("myfans_public_work_daily_snapshots")
+      .select("snapshot_date,creator_id,external_work_key,title,work_url,price,is_on_sale,view_count,likes_count,saves_count,field_notes,capture_status")
+      .order("snapshot_date", { ascending: false })
+      .range(start, start + PAGE_SIZE - 1);
+    if (error) throw new Error(`myfans作品記録を読み込めません: ${error.message}`);
+    rows.push(...((data ?? []) as MyfansWorkSnapshot[]));
+    if (!data || data.length < PAGE_SIZE) return rows;
+  }
+}
+
+export async function getMyfansPublicData(): Promise<MyfansPublicData> {
+  const { data: creatorRows, error: creatorError } = await supabaseAdmin
+    .from("myfans_creators")
+    .select("id,display_name,myfans_url,affiliate_profile_url,genre,is_active,roster_role")
+    .eq("roster_role", "primary16")
+    .eq("is_active", true)
+    .order("id");
+  if (creatorError) throw new Error(`myfansクリエイターを読み込めません: ${creatorError.message}`);
+
+  const creators = (creatorRows ?? []) as MyfansPublicCreator[];
+  const creatorIds = creators.map((creator) => creator.id);
+  if (!creatorIds.length) return { creators, creatorSnapshots: [], workSnapshots: [], captureRuns: [], assets: [] };
+
+  const [creatorResult, workSnapshots, runResult, bucketResult] = await Promise.all([
+    supabaseAdmin
+      .from("myfans_creator_daily_snapshots")
+      .select("snapshot_date,creator_id,follower_count,post_count,plan_composition,single_price_min,single_price_max,capture_status")
+      .in("creator_id", creatorIds)
+      .order("snapshot_date", { ascending: false }),
+    readAllWorkSnapshots(),
+    supabaseAdmin
+      .from("myfans_public_work_daily_capture_runs")
+      .select("snapshot_date,creator_id,status,discovered_works,recorded_works,observed_at")
+      .in("creator_id", creatorIds)
+      .order("snapshot_date", { ascending: false }),
+    supabaseAdmin.storage.listBuckets(),
+  ]);
+
+  if (creatorResult.error) throw new Error(`myfans日次プロフィール記録を読み込めません: ${creatorResult.error.message}`);
+  if (runResult.error) throw new Error(`myfans取得状況を読み込めません: ${runResult.error.message}`);
+  if (bucketResult.error) throw new Error(`myfans素材ストレージを確認できません: ${bucketResult.error.message}`);
+  const hasMediaBucket = (bucketResult.data ?? []).some((bucket) => bucket.name === MYFANS_PUBLIC_MEDIA_BUCKET);
+  const assets = hasMediaBucket
+    ? (await Promise.all(creators.flatMap((creator) => {
+      const handle = MYFANS_PUBLIC_MEDIA_CREATOR_HANDLES.get(creator.id);
+      return handle ? [listCreatorAssets(handle)] : [];
+    }))).flat()
+    : [];
+
+  return {
+    creators,
+    creatorSnapshots: (creatorResult.data ?? []) as MyfansCreatorSnapshot[],
+    workSnapshots,
+    captureRuns: (runResult.data ?? []) as MyfansCaptureRun[],
+    assets: assets.sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "")),
+  };
+}
+
+export function myfansHandle(creator: MyfansPublicCreator) {
+  try {
+    const segments = new URL(creator.myfans_url).pathname.split("/").filter(Boolean);
+    return segments.at(-1) ?? String(creator.id);
+  } catch {
+    return String(creator.id);
+  }
+}
+
+export function myfansAffiliateProfileUrl(creator: MyfansPublicCreator) {
+  const url = creator.affiliate_profile_url?.trim();
+  return url || null;
+}
+
+export function myfansWorkUrl(creator: MyfansPublicCreator, workUrl: string) {
+  return myfansAffiliateProfileUrl(creator) ?? workUrl;
+}
+
+export function planData(snapshot: MyfansCreatorSnapshot | undefined) {
+  const value = snapshot?.plan_composition;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return { label: "公式ページで確認", unitPrice: null as number | null, includedWorks: null as number | null };
+  const plan = value as Record<string, unknown>;
+  const label = typeof plan.plan_price_band === "string" && plan.plan_price_band.trim()
+    ? plan.plan_price_band.trim()
+    : "公式ページで確認";
+  const monthlyPrice = typeof plan.monthly_price === "number" ? plan.monthly_price : typeof plan.price === "number" ? plan.price : null;
+  const includedWorks = typeof plan.included_work_count === "number"
+    ? plan.included_work_count
+    : typeof plan.works_count === "number"
+      ? plan.works_count
+      : typeof plan.post_count === "number"
+        ? plan.post_count
+        : null;
+  return {
+    label,
+    unitPrice: monthlyPrice !== null && includedWorks && includedWorks > 0 ? Math.round(monthlyPrice / includedWorks) : null,
+    includedWorks,
+  };
+}
+
+export function latestCreatorSnapshot(data: MyfansPublicData, creatorId: number) {
+  return data.creatorSnapshots.find((row) => row.creator_id === creatorId);
+}
+
+export function latestCaptureRun(data: MyfansPublicData, creatorId: number) {
+  return data.captureRuns.find((row) => row.creator_id === creatorId);
+}
+
+export function latestCreatorWorks(data: MyfansPublicData, creatorId: number) {
+  const run = latestCaptureRun(data, creatorId);
+  if (!run || run.status === "failed") return [] as MyfansWorkSnapshot[];
+  const latestDate = run.snapshot_date;
+  return data.workSnapshots
+    .filter((row) => row.creator_id === creatorId && row.snapshot_date === latestDate && row.title.trim())
+    .sort((a, b) => (b.likes_count ?? -1) - (a.likes_count ?? -1) || a.title.localeCompare(b.title, "ja"))
+    .slice(0, 6);
+}
+
+export function latestAssets(data: MyfansPublicData, creatorId: number) {
+  const handle = MYFANS_PUBLIC_MEDIA_CREATOR_HANDLES.get(creatorId);
+  return handle ? data.assets.filter((asset) => asset.asset_key.startsWith(`${handle}/`)) : [];
+}
+
+export function priceAndSaleSignals(data: MyfansPublicData) {
+  const byWork = new Map<string, MyfansWorkSnapshot[]>();
+  const currentRunByCreator = new Map<number, MyfansCaptureRun>();
+  for (const run of data.captureRuns) {
+    if (!currentRunByCreator.has(run.creator_id)) currentRunByCreator.set(run.creator_id, run);
+  }
+  for (const row of data.workSnapshots) {
+    const run = currentRunByCreator.get(row.creator_id);
+    if (!run || run.status === "failed" || row.snapshot_date !== run.snapshot_date) continue;
+    const history = byWork.get(row.external_work_key) ?? [];
+    history.push(row);
+    byWork.set(row.external_work_key, history);
+  }
+  const signals: Array<MyfansWorkSnapshot & { signal: "sale" | "price_drop"; previousPrice?: number }> = [];
+  for (const history of byWork.values()) {
+    history.sort((a, b) => a.snapshot_date.localeCompare(b.snapshot_date));
+    const current = history.at(-1);
+    if (!current || current.capture_status === "failed") continue;
+    if (current.is_on_sale === true && current.price !== null) signals.push({ ...current, signal: "sale" });
+    if (history.length < 2 || current.price === null) continue;
+    const previousPrice = [...history.slice(0, -1)].reverse().find((row) => row.price !== null)?.price;
+    if (previousPrice !== undefined && previousPrice !== null && current.price < previousPrice) {
+      signals.push({ ...current, signal: "price_drop", previousPrice });
+    }
+  }
+  return signals.sort((a, b) => b.snapshot_date.localeCompare(a.snapshot_date)).slice(0, 12);
+}
+
+export function numericPlanPrice(label: string) {
+  if (!/^\s*¥?\s*[\d,]+\s*円?\s*$/.test(label)) return null;
+  const value = Number(label.replace(/[^\d]/g, ""));
+  return Number.isSafeInteger(value) && value > 0 ? value : null;
+}
+
+export function planPriceHistory(data: MyfansPublicData, creatorId: number) {
+  return data.creatorSnapshots
+    .filter((row) => row.creator_id === creatorId)
+    .map((row) => ({ date: row.snapshot_date, price: numericPlanPrice(planData(row).label) }))
+    .filter((row): row is { date: string; price: number } => row.price !== null)
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function workLikeHistory(data: MyfansPublicData, creatorId: number) {
+  const byWork = new Map<string, MyfansWorkSnapshot[]>();
+  for (const row of data.workSnapshots) {
+    if (row.creator_id !== creatorId || row.likes_count === null) continue;
+    const history = byWork.get(row.external_work_key) ?? [];
+    history.push(row);
+    byWork.set(row.external_work_key, history);
+  }
+  const candidates = [...byWork.values()].map((history) => history.sort((a, b) => a.snapshot_date.localeCompare(b.snapshot_date)));
+  const selected = candidates.sort((a, b) => b.length - a.length || (b.at(-1)?.snapshot_date ?? "").localeCompare(a.at(-1)?.snapshot_date ?? ""))[0] ?? [];
+  return selected.map((row) => ({ date: row.snapshot_date, likes: row.likes_count as number, title: row.title, key: row.external_work_key }));
+}
