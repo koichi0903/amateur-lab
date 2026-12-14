@@ -25,6 +25,7 @@ import Header from "@/components/layout/Header";
 import MobilePurchaseBar from "@/app/components/MobilePurchaseBar";
 import FanzaStyleWorkCard from "@/components/catalog/FanzaStyleWorkCard";
 import { parseDatabaseDate } from "@/lib/dateTime";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 
 function currentTimeMs() {
@@ -224,7 +225,7 @@ const getRelatedWorks = cache(
       async () => {
     if (!mainSeries && !mainActress && !mainGenre && !mainMaker) return [];
 
-    const { data, error } = await supabase.rpc("get_work_related_candidates", {
+    const { data, error } = await supabaseAdmin.rpc("get_work_related_candidates", {
       p_work_id: workId,
       p_actress: mainActress || null,
       p_series: mainSeries || null,

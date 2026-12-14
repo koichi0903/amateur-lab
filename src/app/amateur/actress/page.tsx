@@ -9,7 +9,7 @@ import CollectionPageJsonLd from "@/app/components/CollectionPageJsonLd";
 import { getFanzaAmateurActressIndex, type FanzaAmateurActressSort } from "@/lib/dmm/fanzaAmateurCatalog";
 import { pageMetadata, SITE_URL } from "@/lib/seo";
 
-export const revalidate = 3600;
+export const revalidate = 300;
 
 const SORTS: Array<{ value: FanzaAmateurActressSort; label: string }> = [
   { value: "count-desc", label: "登録作品数（多い順）" },
