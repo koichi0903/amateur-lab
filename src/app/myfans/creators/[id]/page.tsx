@@ -8,7 +8,7 @@ import {
   latestAssets,
   latestCaptureRun,
   latestCreatorSnapshot,
-  latestCreatorWorks,
+  latestCreatorWorkSections,
   myfansHandle,
   myfansAffiliateProfileUrl,
   myfansRecentWorkUrl,
@@ -16,6 +16,8 @@ import {
   planPriceHistory,
   workLikeHistory,
   type MyfansPublicCreator,
+  type MyfansWorkAffiliateLink,
+  type MyfansWorkSnapshot,
 } from "@/lib/myfansPublic";
 
 export const revalidate = 300;
@@ -29,6 +31,21 @@ function dateLabel(value: string | null | undefined) {
 
 function yen(value: number | null | undefined) {
   return value == null ? "公式ページで確認" : `¥${value.toLocaleString("ja-JP")}`;
+}
+
+function WorkGroup({ title, works, creator, links }: {
+  title: string;
+  works: MyfansWorkSnapshot[];
+  creator: MyfansPublicCreator;
+  links: MyfansWorkAffiliateLink[];
+}) {
+  return <>
+    <h3>{title}</h3>
+    {works.length > 0 ? <ul className={styles.workList}>{works.map((work) => <li key={work.external_work_key}>
+      <div><time dateTime={work.snapshot_date}>{dateLabel(work.snapshot_date)}</time>{work.likes_count !== null && <span>{"\u3044\u3044\u306d "}{work.likes_count.toLocaleString("ja-JP")}</span>}</div>
+      <a href={myfansRecentWorkUrl(creator, work, links)} target="_blank" rel="nofollow noopener noreferrer">{work.title}</a>
+    </li>)}</ul> : <p className={styles.chartEmpty}>{"\u63b2\u8f09\u3067\u304d\u308b\u4f5c\u54c1\u8a18\u9332\u304c\u3042\u308a\u307e\u305b\u3093\u3002"}</p>}
+  </>;
 }
 
 async function findCreator(id: string) {
@@ -87,11 +104,11 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
   const snapshot = latestCreatorSnapshot(data, creator.id);
   const plan = planData(snapshot);
   const capture = latestCaptureRun(data, creator.id);
-  const works = latestCreatorWorks(data, creator.id);
+  const { newest: newestWorks, popular: popularWorks } = latestCreatorWorkSections(data, creator.id);
   const likeHistory = workLikeHistory(data, creator.id);
   const priceHistory = planPriceHistory(data, creator.id);
   const assets = latestAssets(data, creator.id);
-  const profileUrl = myfansAffiliateProfileUrl(creator);
+  const profileUrl = myfansHandle(creator).toLowerCase() === "runa_06" ? null : myfansAffiliateProfileUrl(creator);
 
   if (myfansHandle(creator).toLowerCase() === "alain") {
     const composition = snapshot?.plan_composition && typeof snapshot.plan_composition === "object" && !Array.isArray(snapshot.plan_composition)
@@ -186,6 +203,13 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
           </div>
         </section>
 
+        <section className={styles.alanSection}>
+          <h2>{"\u6700\u65b0\u306e\u6295\u7a3f"}</h2>
+          <p>{"\u6700\u65b0\u6295\u7a3f5\u4ef6\u3068\u4eba\u6c1725\u4ef6\u3092\u8868\u793a\u3057\u307e\u3059\u3002"}</p>
+          <WorkGroup title={"\u65b0\u7740\uff085\u4ef6\uff09"} works={newestWorks} creator={creator} links={data.workAffiliateLinks} />
+          <WorkGroup title={"\u4eba\u6c17\uff0825\u4ef6\uff09"} works={popularWorks} creator={creator} links={data.workAffiliateLinks} />
+        </section>
+
         <footer className={styles.alanFooter}>
           <p>価格・本数の確認日：{dateLabel(confirmationDate)}（myfans公式プロフィール・加入画面）</p>
           <p>出典：myfans公式プロフィール・加入画面（2026/12/14確認）、アラン提供の値上げ案内・継続率資料（2026年11月）。</p>
@@ -240,10 +264,8 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
             <p className={styles.eyebrow}>RECENT POSTS</p>
             <h2>最近の投稿</h2>
             <p className={styles.sectionCopy}>作品ページと公開データを記録日つきで掲載しています。</p>
-            {works.length > 0 ? <ul className={styles.workList}>{works.map((work) => <li key={work.external_work_key}>
-              <div><time dateTime={work.snapshot_date}>{dateLabel(work.snapshot_date)}</time>{work.likes_count !== null && <span>いいね {work.likes_count.toLocaleString("ja-JP")}</span>}</div>
-              <a href={myfansRecentWorkUrl(creator, work, data.workAffiliateLinks)} target="_blank" rel="nofollow noopener noreferrer">{work.title}</a>
-            </li>)}</ul> : <p className={styles.chartEmpty}>{capture?.status === "failed" ? "最新の作品記録が失敗したため、作品一覧を表示していません。" : "掲載できる最近の作品記録がありません。"}</p>}
+            <WorkGroup title={"\u65b0\u7740\uff085\u4ef6\uff09"} works={newestWorks} creator={creator} links={data.workAffiliateLinks} />
+            <WorkGroup title={"\u4eba\u6c17\uff0825\u4ef6\uff09"} works={popularWorks} creator={creator} links={data.workAffiliateLinks} />
           </section>
         </div>
 

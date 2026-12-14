@@ -22,6 +22,7 @@ export type MyfansCreatorSnapshot = {
 };
 
 export type MyfansWorkSnapshot = {
+  id: number;
   snapshot_date: string;
   creator_id: number;
   external_work_key: string;
@@ -117,8 +118,9 @@ async function readAllWorkSnapshots() {
   for (let start = 0; ; start += PAGE_SIZE) {
     const { data, error } = await supabaseAdmin
       .from("myfans_public_work_daily_snapshots")
-      .select("snapshot_date,creator_id,external_work_key,title,work_url,price,is_on_sale,view_count,likes_count,saves_count,field_notes,capture_status")
+      .select("id,snapshot_date,creator_id,external_work_key,title,work_url,price,is_on_sale,view_count,likes_count,saves_count,field_notes,capture_status")
       .order("snapshot_date", { ascending: false })
+      .order("id", { ascending: true })
       .range(start, start + PAGE_SIZE - 1);
     if (error) throw new Error(`myfans作品記録を読み込めません: ${error.message}`);
     rows.push(...((data ?? []) as MyfansWorkSnapshot[]));
@@ -211,6 +213,7 @@ export function myfansRecentWorkUrl(
   work: Pick<MyfansWorkSnapshot, "external_work_key" | "work_url">,
   links: MyfansWorkAffiliateLink[],
 ) {
+  if (myfansHandle(creator).toLowerCase() === "runa_06") return work.work_url;
   const postId = myfansPostId(work);
   const workLink = postId ? links.find((link) => link.post_id === postId && link.creator_id === creator.id)?.affiliate_url : null;
   return workLink || myfansWorkUrl(creator, work.work_url);
@@ -246,14 +249,30 @@ export function latestCaptureRun(data: MyfansPublicData, creatorId: number) {
   return data.captureRuns.find((row) => row.creator_id === creatorId);
 }
 
-export function latestCreatorWorks(data: MyfansPublicData, creatorId: number) {
+export function latestCreatorWorkSections(data: MyfansPublicData, creatorId: number) {
   const run = latestCaptureRun(data, creatorId);
-  if (!run || run.status === "failed") return [] as MyfansWorkSnapshot[];
+  if (!run || run.status === "failed") return { newest: [] as MyfansWorkSnapshot[], popular: [] as MyfansWorkSnapshot[] };
   const latestDate = run.snapshot_date;
-  return data.workSnapshots
+  const currentWorks = data.workSnapshots
     .filter((row) => row.creator_id === creatorId && row.snapshot_date === latestDate && row.title.trim())
+    .slice();
+  // Capture follows the MyFans profile DOM order and upserts the rows in that
+  // order. The identity id therefore records the observed list position.
+  const newest = currentWorks
+    .slice()
+    .sort((a, b) => b.id - a.id)
+    .slice(0, 5);
+  const newestKeys = new Set(newest.map((row) => row.external_work_key));
+  const popular = currentWorks
+    .filter((row) => !newestKeys.has(row.external_work_key))
     .sort((a, b) => (b.likes_count ?? -1) - (a.likes_count ?? -1) || a.title.localeCompare(b.title, "ja"))
-    .slice(0, 6);
+    .slice(0, 25);
+  return { newest, popular };
+}
+
+export function latestCreatorWorks(data: MyfansPublicData, creatorId: number) {
+  const { newest, popular } = latestCreatorWorkSections(data, creatorId);
+  return [...newest, ...popular];
 }
 
 export function latestAssets(data: MyfansPublicData, creatorId: number) {
