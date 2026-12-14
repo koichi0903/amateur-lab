@@ -22,7 +22,7 @@ type ScanRun = {
   range_count: number;
 };
 type RunResponse = { run: ScanRun | null; processedItemCount: number; error?: string };
-type RunsResponse = { runs: Record<RunType, ScanRun | null>; activeRun: ScanRun | null; error?: string };
+type RunsResponse = { runs: { weekly_full: ScanRun | null }; activeRun: ScanRun | null; error?: string };
 type AmateurWork = {
   content_id: string;
   title: string | null;
@@ -63,7 +63,7 @@ function isLegacyActiveRun(run: ScanRun | null) {
 }
 
 export default function AmateurApiCatalogScan() {
-  const [runs, setRuns] = useState<Record<RunType, ScanRun | null>>({ daily_incremental: null, weekly_full: null });
+  const [runs, setRuns] = useState<{ weekly_full: ScanRun | null }>({ weekly_full: null });
   const [activeRun, setActiveRun] = useState<ScanRun | null>(null);
   const [busyType, setBusyType] = useState<RunType | null>(null);
   const [message, setMessage] = useState("");
@@ -77,7 +77,7 @@ export default function AmateurApiCatalogScan() {
     const response = await fetch("/api/admin/fanza-amateur-api-catalog", { cache: "no-store" });
     const data = await response.json() as RunsResponse;
     if (!response.ok) throw new Error(data.error || "補完状況を読み込めませんでした。");
-    setRuns(data.runs);
+    setRuns({ weekly_full: data.runs.weekly_full });
     setActiveRun(data.activeRun);
     return data;
   }, []);
@@ -100,7 +100,7 @@ export default function AmateurApiCatalogScan() {
     const data = await response.json() as RunResponse;
     if (!response.ok) throw new Error(data.error || "補完を進められませんでした。");
     if (data.run) {
-      setRuns((current) => ({ ...current, [data.run!.run_type]: data.run }));
+      if (data.run.run_type === "weekly_full") setRuns({ weekly_full: data.run });
       setActiveRun(data.run.status === "running" ? data.run : null);
     }
     return data;
@@ -144,7 +144,7 @@ export default function AmateurApiCatalogScan() {
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
     const mode = query.get("mode");
-    const runType: RunType | null = mode === "full" || mode === "weekly" ? "weekly_full" : mode === "daily" ? "daily_incremental" : null;
+    const runType: RunType | null = mode === "full" || mode === "weekly" ? "weekly_full" : null;
     if (query.get("start") === "1" && runType && !autoStartRef.current) {
       autoStartRef.current = true;
       window.history.replaceState(null, "", window.location.pathname);
@@ -163,7 +163,7 @@ export default function AmateurApiCatalogScan() {
     return "失敗";
   };
 
-  const renderRunCard = (runType: RunType, description: string, rangeDescription: string) => {
+  const renderRunCard = (runType: "weekly_full", description: string, rangeDescription: string) => {
     const run = runs[runType];
     const isActive = activeRun?.run_type === runType;
     const isLegacy = isActive && isLegacyActiveRun(activeRun);

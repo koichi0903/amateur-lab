@@ -199,8 +199,8 @@ const { data: creators, error: creatorsError } = await db
   .eq("roster_role", "primary16")
   .order("id");
 if (creatorsError) throw creatorsError;
-if (!creators || creators.length !== 16) {
-  throw new Error(`主力ロスターが16名ではありません: ${creators?.length ?? 0}名`);
+if (!creators || creators.length !== 18) {
+  throw new Error(`Primary roster must contain 18 creators; found ${creators?.length ?? 0}`);
 }
 
 const browser = await chromium.launch({ headless: true });

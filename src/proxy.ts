@@ -35,6 +35,7 @@ const LOCAL_UPDATE_API_PATHS = new Set([
 ]);
 const LOCAL_SCHEDULE_API_PATHS = new Set([
   "/api/admin/fanza-amateur-api-catalog",
+  "/api/cron/fanza-amateur-limited-time-sale",
 ]);
 const LOCAL_ADMIN_API_PATHS = new Set([
   "/api/dmm",

@@ -19,21 +19,31 @@ const FANZA_AGE_COOKIES = [
   },
 ];
 
+async function gotoFanzaWithDiagnostics(page: Page, url: string) {
+  const response = await page.goto(url, {
+    waitUntil: "domcontentloaded",
+    timeout: 60_000,
+  });
+  if (response && !response.ok()) {
+    let bodyPrefix = "(本文取得失敗)";
+    try {
+      bodyPrefix = (await response.text()).replace(/\s+/g, " ").trim().slice(0, 1000) || "(空の応答)";
+    } catch {
+      // Keep the HTTP status and URL even if Playwright cannot read the body.
+    }
+    throw new Error(`FANZA response error request_url=${url} response_url=${response.url()} HTTP ${response.status()} response_body_prefix=${bodyPrefix}`);
+  }
+  return response;
+}
 export async function openFanzaPage(page: Page, url: string) {
   // These cookies must exist before the first request. The age-gate button
   // is not a stable API and its markup can change without notice.
   await page.context().addCookies(FANZA_AGE_COOKIES);
-  await page.goto(url, {
-    waitUntil: "domcontentloaded",
-    timeout: 60_000,
-  });
+  await gotoFanzaWithDiagnostics(page, url);
 
   if (page.url().includes("/age_check/")) {
     await page.context().addCookies(FANZA_AGE_COOKIES);
-    await page.goto(url, {
-      waitUntil: "domcontentloaded",
-      timeout: 60_000,
-    });
+    await gotoFanzaWithDiagnostics(page, url);
   }
 
   if (page.url().includes("/age_check/")) {

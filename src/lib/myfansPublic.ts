@@ -55,11 +55,18 @@ export type MyfansPublicAsset = {
   created_at: string | null;
 };
 
+export type MyfansWorkAffiliateLink = {
+  post_id: string;
+  creator_id: number;
+  affiliate_url: string;
+};
+
 export type MyfansPublicData = {
   creators: MyfansPublicCreator[];
   creatorSnapshots: MyfansCreatorSnapshot[];
   workSnapshots: MyfansWorkSnapshot[];
   captureRuns: MyfansCaptureRun[];
+  workAffiliateLinks: MyfansWorkAffiliateLink[];
   assets: MyfansPublicAsset[];
 };
 
@@ -130,9 +137,9 @@ export async function getMyfansPublicData(): Promise<MyfansPublicData> {
 
   const creators = (creatorRows ?? []) as MyfansPublicCreator[];
   const creatorIds = creators.map((creator) => creator.id);
-  if (!creatorIds.length) return { creators, creatorSnapshots: [], workSnapshots: [], captureRuns: [], assets: [] };
+  if (!creatorIds.length) return { creators, creatorSnapshots: [], workSnapshots: [], captureRuns: [], workAffiliateLinks: [], assets: [] };
 
-  const [creatorResult, workSnapshots, runResult, bucketResult] = await Promise.all([
+  const [creatorResult, workSnapshots, runResult, workAffiliateLinksResult, bucketResult] = await Promise.all([
     supabaseAdmin
       .from("myfans_creator_daily_snapshots")
       .select("snapshot_date,creator_id,follower_count,post_count,plan_composition,single_price_min,single_price_max,capture_status")
@@ -144,12 +151,19 @@ export async function getMyfansPublicData(): Promise<MyfansPublicData> {
       .select("snapshot_date,creator_id,status,discovered_works,recorded_works,observed_at")
       .in("creator_id", creatorIds)
       .order("snapshot_date", { ascending: false }),
+    supabaseAdmin
+      .from("myfans_work_affiliate_links")
+      .select("post_id,creator_id,affiliate_url")
+      .in("creator_id", creatorIds),
     supabaseAdmin.storage.listBuckets(),
   ]);
 
   if (creatorResult.error) throw new Error(`myfans日次プロフィール記録を読み込めません: ${creatorResult.error.message}`);
   if (runResult.error) throw new Error(`myfans取得状況を読み込めません: ${runResult.error.message}`);
   if (bucketResult.error) throw new Error(`myfans素材ストレージを確認できません: ${bucketResult.error.message}`);
+  if (workAffiliateLinksResult.error && workAffiliateLinksResult.error.code !== "PGRST205") {
+    throw new Error(`myfans work affiliate links could not be read: ${workAffiliateLinksResult.error.message}`);
+  }
   const hasMediaBucket = (bucketResult.data ?? []).some((bucket) => bucket.name === MYFANS_PUBLIC_MEDIA_BUCKET);
   const assets = hasMediaBucket
     ? (await Promise.all(creators.flatMap((creator) => {
@@ -163,6 +177,7 @@ export async function getMyfansPublicData(): Promise<MyfansPublicData> {
     creatorSnapshots: (creatorResult.data ?? []) as MyfansCreatorSnapshot[],
     workSnapshots,
     captureRuns: (runResult.data ?? []) as MyfansCaptureRun[],
+    workAffiliateLinks: (workAffiliateLinksResult.data ?? []) as MyfansWorkAffiliateLink[],
     assets: assets.sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "")),
   };
 }
@@ -183,6 +198,22 @@ export function myfansAffiliateProfileUrl(creator: MyfansPublicCreator) {
 
 export function myfansWorkUrl(creator: MyfansPublicCreator, workUrl: string) {
   return myfansAffiliateProfileUrl(creator) ?? workUrl;
+}
+
+export function myfansPostId(work: Pick<MyfansWorkSnapshot, "external_work_key" | "work_url">) {
+  const urlMatch = work.work_url.match(/^https?:\/\/(?:www\.)?myfans\.jp\/posts\/([^/?#]+)/i);
+  const key = work.external_work_key.trim();
+  return urlMatch && urlMatch[1] === key ? key : null;
+}
+
+export function myfansRecentWorkUrl(
+  creator: MyfansPublicCreator,
+  work: Pick<MyfansWorkSnapshot, "external_work_key" | "work_url">,
+  links: MyfansWorkAffiliateLink[],
+) {
+  const postId = myfansPostId(work);
+  const workLink = postId ? links.find((link) => link.post_id === postId && link.creator_id === creator.id)?.affiliate_url : null;
+  return workLink || myfansWorkUrl(creator, work.work_url);
 }
 
 export function planData(snapshot: MyfansCreatorSnapshot | undefined) {
