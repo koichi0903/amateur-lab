@@ -173,7 +173,7 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
             <p className="mt-5 hidden text-xs font-black tracking-widest text-pink-600 sm:block">RECORDED LOW PRICE CHECK</p>
             <h1 className="mt-1.5 text-2xl font-black sm:mt-2 sm:text-5xl">{campaign.name}</h1>
             {campaign.selectionMode === "discount-rate-wave" && (
-              <p className="mt-2 text-sm font-black text-rose-700">第1弾終了：2026年12月14日 9:59（日本時間）</p>
+              <p className="mt-2 text-sm font-black text-rose-700">第2弾終了：{campaign.endsAtLabel}</p>
             )}
             {campaign.selectionMode === "current-active-sales" ? (
               <p className="mt-2 text-xs font-bold text-slate-600">開催中のセール作品を掲載しています</p>
