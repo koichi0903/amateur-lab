@@ -74,8 +74,8 @@ export type MyfansPublicData = {
 const PAGE_SIZE = 1000;
 const MYFANS_INDEX_WORK_SNAPSHOT_LIMIT = 1000;
 const MYFANS_PUBLIC_MEDIA_BUCKET = "myfans-public-media";
-const MYFANS_PUBLIC_EXTRA_CREATOR_IDS = [434];
-const MYFANS_PUBLIC_MEDIA_CREATOR_HANDLES = new Map([[27, "alain"], [198, "hentaicouplejp"], [194, "msr_466"], [434, "mitoakane"]]);
+const MYFANS_PUBLIC_EXTRA_CREATOR_IDS = [434, 429];
+const MYFANS_PUBLIC_MEDIA_CREATOR_HANDLES = new Map([[27, "alain"], [198, "hentaicouplejp"], [194, "msr_466"], [434, "mitoakane"], [429, "airi_yanooo"]]);
 
 async function listCreatorAssets(handle: string): Promise<MyfansPublicAsset[]> {
   const assets: MyfansPublicAsset[] = [];

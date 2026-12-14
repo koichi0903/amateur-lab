@@ -9,7 +9,7 @@ loadEnv({ path: resolve(process.cwd(), ".env.local"), quiet: true });
 const root = resolve(process.env.MYFANS_ASSET_DIR || "F:/HakkutsuLAB/myfans-v1-assets");
 const bucketName = "myfans-public-media";
 const MAX_FILE_BYTES = 50_000_000;
-const allowedCreators = new Map([[27, "alain"], [198, "hentaicouplejp"], [194, "msr_466"], [434, "mitoakane"]]);
+const allowedCreators = new Map([[27, "alain"], [198, "hentaicouplejp"], [194, "msr_466"], [434, "mitoakane"], [429, "airi_yanooo"]]);
 const mimeByExtension = new Map([
   [".jpg", "image/jpeg"], [".jpeg", "image/jpeg"], [".png", "image/png"],
   [".webp", "image/webp"], [".avif", "image/avif"], [".mp4", "video/mp4"],
