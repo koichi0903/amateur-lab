@@ -18,13 +18,13 @@ async function getActressSummary(actressName: string) {
 
 export async function amateurActressMetadata(actressName: string, page = 1): Promise<Metadata> {
   const summary = await getActressSummary(actressName).catch(() => null);
-  if (!summary) return pageMetadata({ title: `${actressName}の素人出演作品 | 発掘LAB`, description: `${actressName}が出演するFANZA素人作品一覧です。`, canonical: `/amateur/actress/${encodeURIComponent(actressName)}`, robots: { index: false, follow: true } });
+  if (!summary) return pageMetadata({ title: `${actressName}の素人出演作品 | 発掘LAB`, description: `${actressName}が出演するFANZA素人作品一覧です。`, canonical: `/actress/amateur/${encodeURIComponent(actressName)}`, robots: { index: false, follow: true } });
   const totalCount = Number(summary.work_count);
   const description = `${actressName}の出演が確認されたFANZA素人作品${totalCount.toLocaleString("ja-JP")}件。プロフィール、最新作、価格履歴をまとめています。履歴がある作品は価格推移チャートで確認できます。`;
   return pageMetadata({
     title: `${actressName}の素人出演作品・プロフィール${page > 1 ? ` ${page}ページ目` : ""} | 発掘LAB`,
     description,
-    canonical: `/amateur/actress/${encodeURIComponent(actressName)}${page > 1 ? `/page/${page}` : ""}`,
+    canonical: `/actress/amateur/${encodeURIComponent(actressName)}${page > 1 ? `/page/${page}` : ""}`,
     robots: page > 1 ? { index: false, follow: true } : undefined,
   });
 }
@@ -64,8 +64,8 @@ export async function AmateurActressDetailPage({ actressName, currentPage }: { a
     .slice(0, 6);
   const newestWorks = (newestResult?.cards ?? pageResult.cards).slice(0, 4);
   const pageHref = (targetPage: number) => targetPage > 1
-    ? `/amateur/actress/${encodeURIComponent(actressName)}/page/${targetPage}`
-    : `/amateur/actress/${encodeURIComponent(actressName)}`;
+    ? `/actress/amateur/${encodeURIComponent(actressName)}/page/${targetPage}`
+    : `/actress/amateur/${encodeURIComponent(actressName)}`;
   const profileImage = summary.profile_image_url || summary.image_url;
   const pageDescription = `${actressName}の出演が確認されたFANZA素人作品${totalCount.toLocaleString("ja-JP")}件。作品ごとの価格情報と、履歴がある作品の価格推移チャートを掲載しています。`;
   const canonicalUrl = `${SITE_URL}${pageHref(safeCurrentPage)}`;

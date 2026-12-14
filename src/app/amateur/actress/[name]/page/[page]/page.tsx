@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
-import { AmateurActressDetailPage, amateurActressMetadata } from "@/components/catalog/AmateurActressDetailPage";
+import { notFound, permanentRedirect } from "next/navigation";
+import { amateurActressMetadata } from "@/components/catalog/AmateurActressDetailPage";
 import { getCanonicalFanzaAmateurActressName } from "@/lib/dmm/fanzaAmateurCatalog";
+import { getAmateurActressProfileHref } from "@/lib/catalog/integratedActresses";
 
 export const revalidate = 3600;
 
@@ -16,8 +17,7 @@ export default async function AmateurActressPaginatedPage({ params }: { params: 
   if (!Number.isInteger(pageNumber) || pageNumber < 1) notFound();
   const decodedName = decodeURIComponent(name);
   const canonicalName = getCanonicalFanzaAmateurActressName(decodedName);
-  if (canonicalName !== decodedName) redirect(`/amateur/actress/${encodeURIComponent(canonicalName)}${pageNumber > 1 ? `/page/${pageNumber}` : ""}`);
-  if (pageNumber === 1) redirect(`/amateur/actress/${encodeURIComponent(canonicalName)}`);
-  return <AmateurActressDetailPage actressName={canonicalName} currentPage={pageNumber} />;
+  const href = await getAmateurActressProfileHref(canonicalName);
+  permanentRedirect(`${href}${pageNumber > 1 ? `/page/${pageNumber}` : ""}`);
 }
 

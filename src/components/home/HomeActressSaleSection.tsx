@@ -1,13 +1,14 @@
 import Link from "next/link";
 import WorkImage from "@/components/home/WorkImage";
-import { INTEGRATED_ACTRESS_PILOT_NAMES, getIntegratedActressSummary } from "@/lib/catalog/integratedActresses";
+import { getIntegratedActressStandardNames, getIntegratedActressSummary } from "@/lib/catalog/integratedActresses";
 import { getActressProfiles } from "@/lib/catalog/actressProfiles";
 import HomeSectionHeader from "@/components/home/HomeSectionHeader";
 
 export default async function HomeActressSaleSection() {
+  const names = await getIntegratedActressStandardNames().catch(() => []);
   const [summaries, profiles] = await Promise.all([
-    Promise.all(INTEGRATED_ACTRESS_PILOT_NAMES.map(async (name) => ({ name, summary: await getIntegratedActressSummary(name).catch(() => null) }))),
-    getActressProfiles([...INTEGRATED_ACTRESS_PILOT_NAMES]).catch(() => []),
+    Promise.all(names.map(async (name) => ({ name, summary: await getIntegratedActressSummary(name).catch(() => null) }))),
+    getActressProfiles(names).catch(() => []),
   ]);
   const images = new Map(profiles.map((item) => [item.name, item.image_url_large ?? item.image_url_small]));
   const order = new Map(summaries.map((item, index) => [item.name, index]));
@@ -21,7 +22,7 @@ export default async function HomeActressSaleSection() {
     <section className="bg-slate-50 py-16">
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
         <HomeSectionHeader eyebrow="ACTRESS × PRICE HISTORY" title="今、セール・最安値記録が動いている女優" href="/actress" nowrapPhrase="最安値記録" />
-        <p className="mb-6 text-base leading-7 text-slate-700">統合パイロット5名の通常・素人作品を横断して表示しています。</p>
+        <p className="mb-6 text-base leading-7 text-slate-700">確定リンクのある女優から、通常・素人の価格情報を集計しています。</p>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
           {ranked.map(({ name, summary }, index) => (
             <Link key={name} href={`/actress/${encodeURIComponent(name)}`} className={`grid min-w-0 grid-cols-[38%_minmax(0,1fr)] gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-pink-300 hover:shadow-md ${ranked.length % 2 === 1 && index === ranked.length - 1 ? "md:col-span-2 xl:col-span-1" : ""}`}>

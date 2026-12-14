@@ -10,6 +10,7 @@ import { buildInsightsForWorks, type HomePriceInsightWork } from "@/lib/getHomeP
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getFanzaAmateurActressIndex } from "@/lib/dmm/fanzaAmateurCatalog";
 import { getEntityIndexSummaries, isEntityIndexable } from "@/lib/catalog/entityIndexSummaries";
+import { getAmateurActressProfileHrefs } from "@/lib/catalog/integratedActresses";
 
 export const metadata: Metadata = pageMetadata({ title: "作品検索 | 発掘LAB", description: "作品名、品番、女優、メーカー、シリーズ、ジャンルからFANZA作品を検索できます。", canonical: "/search", robots: { index: false, follow: true } });
 
@@ -199,6 +200,19 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     amateurWorks = amateurWorksResult.items;
     regularActresses = regularActressesResult.items;
     amateurActresses = amateurActressesResult.items;
+    const amateurProfileHrefs = await getAmateurActressProfileHrefs(amateurActresses.map((actress: { name: string }) => actress.name)).catch(() => Object.fromEntries(amateurActresses.map((actress: { name: string }) => [actress.name, `/actress/amateur/${encodeURIComponent(actress.name)}`])));
+    const linkedStandardNames = [...new Set(amateurActresses.flatMap((actress: { name: string }) => {
+      const href = amateurProfileHrefs[actress.name];
+      return href && href.startsWith("/actress/") && !href.startsWith("/actress/amateur/")
+        ? [decodeURIComponent(href.slice("/actress/".length))]
+        : [];
+    }))];
+    const regularNameSet = new Set(regularActresses.map((profile: { name: string }) => profile.name));
+    regularActresses = [
+      ...regularActresses,
+      ...linkedStandardNames.filter((name) => !regularNameSet.has(name)).map((name) => ({ dmm_actress_id: `linked:${name}`, name, ruby: null })),
+    ];
+    amateurActresses = amateurActresses.filter((actress: { name: string }) => amateurProfileHrefs[actress.name]?.startsWith("/actress/amateur/"));
     crossSearchFailed = amateurWorksResult.failed || regularActressesResult.failed || amateurActressesResult.failed;
   }
   const hasCrossSearchResults = amateurWorks.length > 0 || regularActresses.length > 0 || amateurActresses.length > 0;
@@ -293,7 +307,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                   </div>
                   <div>
                     <h3 className="font-black text-slate-800">素人作品の女優 <span className="text-xs font-bold text-slate-500">{amateurActresses.length}件</span></h3>
-                    {amateurActresses.length ? <ul className="mt-3 space-y-2">{amateurActresses.map((actress: { name: string }) => <li key={actress.name}><Link href={`/amateur/actress/${encodeURIComponent(actress.name)}`} className="font-bold text-pink-700 hover:underline">{actress.name}</Link></li>)}</ul> : <p className="mt-3 text-sm text-slate-500">一致する素人側女優プロフィールはありません。</p>}
+                    {amateurActresses.length ? <ul className="mt-3 space-y-2">{amateurActresses.map((actress: { name: string }) => <li key={actress.name}><Link href={`/actress/amateur/${encodeURIComponent(actress.name)}`} className="font-bold text-pink-700 hover:underline">{actress.name}</Link></li>)}</ul> : <p className="mt-3 text-sm text-slate-500">一致する素人側女優プロフィールはありません。</p>}
                   </div>
                 </div>
               </section>
