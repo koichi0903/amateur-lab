@@ -54,9 +54,13 @@ export default async function ActressPage({ searchParams }: { searchParams: Prom
   const ranked = (await getEntityIndexSummaries("actress")).filter((summary) =>
     isEntityIndexable("actress", summary),
   );
-  const profiles = await getActressProfiles(ranked.map((item) => item.name));
-  const profileByName = new Map(profiles.map((profile) => [profile.name, profile]));
   const normalizedQuery = normalizeActressSearchText(query);
+  const usesProfileSort = !sort.startsWith("count-");
+  const needsAllProfiles = Boolean(normalizedQuery) || usesProfileSort;
+  const profiles = needsAllProfiles
+    ? await getActressProfiles(ranked.map((item) => item.name))
+    : [];
+  const profileByName = new Map(profiles.map((profile) => [profile.name, profile]));
   const filtered = normalizedQuery
     ? ranked.filter((item) => {
       const profile = profileByName.get(item.name);
@@ -96,6 +100,10 @@ export default async function ActressPage({ searchParams }: { searchParams: Prom
   if (page > totalPages) notFound();
   const currentPage = page;
   const visible = sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  if (!needsAllProfiles) {
+    const visibleProfiles = await getActressProfiles(visible.map((item) => item.name));
+    for (const profile of visibleProfiles) profileByName.set(profile.name, profile);
+  }
   const pageHref = (target: number) => {
     const next = new URLSearchParams();
     if (query) next.set("q", query);

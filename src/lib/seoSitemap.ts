@@ -206,6 +206,13 @@ const getListedAmateurWorkCount = unstable_cache(
   { revalidate: 3600, tags: ["fanza-amateur-catalog"] },
 );
 
+async function getCachedAmateurWorkSitemapShardCount(): Promise<number | null> {
+  const { data, error } = await supabaseAdmin.rpc("get_amateur_work_sitemap_shard_count");
+  if (error?.code === "PGRST202") return null;
+  if (error) throw error;
+  return typeof data === "number" ? data : Number(data ?? 0);
+}
+
 const getListedAmateurWorkContentIdAtOffset = unstable_cache(
   async (offset: number): Promise<string | null> => {
     const { data, error } = await supabaseAdmin
@@ -258,6 +265,22 @@ const getQualityAmateurWorkPage = unstable_cache(
   ["seo-sitemap-amateur-work-page-v3-keyset"],
   { revalidate: 3600, tags: ["fanza-amateur-catalog"] },
 );
+
+async function getCachedAmateurWorkSitemapEntries(
+  chunkNumber: number,
+): Promise<SitemapEntry[] | null> {
+  const { data, error } = await supabaseAdmin.rpc("get_amateur_work_sitemap_shard", {
+    p_shard_number: chunkNumber,
+  });
+  if (error?.code === "PGRST202") return null;
+  if (error) throw error;
+  return ((data ?? []) as Array<{ content_id: string; last_modified: string | null }>).map((work) => ({
+    url: `${SITE_URL}/amateur/${encodeURIComponent(work.content_id)}`,
+    lastModified: work.last_modified,
+    changeFrequency: "weekly",
+    priority: 0.8,
+  }));
+}
 
 const getSitemapIndexPaths = unstable_cache(
   async (): Promise<string[]> => {
@@ -379,11 +402,15 @@ export async function getAmateurActressSitemapEntries(chunkNumber: number): Prom
 }
 
 export async function getAmateurWorkSitemapPaths(): Promise<string[]> {
+  const cachedCount = await getCachedAmateurWorkSitemapShardCount();
+  if (cachedCount !== null) return buildAmateurWorkSitemapPaths(cachedCount * PAGE_SIZE);
   return buildAmateurWorkSitemapPaths(await getListedAmateurWorkCount());
 }
 
 export async function getAmateurWorkSitemapEntries(chunkNumber: number): Promise<SitemapEntry[]> {
   if (!Number.isInteger(chunkNumber) || chunkNumber < 1) return [];
+  const cachedEntries = await getCachedAmateurWorkSitemapEntries(chunkNumber);
+  if (cachedEntries !== null) return cachedEntries;
   const works = await getQualityAmateurWorkPage(chunkNumber);
   return works.map((work) => ({
     url: `${SITE_URL}/amateur/${encodeURIComponent(work.content_id)}`,
@@ -437,8 +464,8 @@ const getCachedSitemapXml = unstable_cache(
       generatedAt: Date.now(),
     };
   },
-  ["seo-sitemap-rendered-xml-v3-gzip"],
-  { revalidate: 86_400, tags: ["seo-sitemap-rendered"] },
+  ["seo-sitemap-rendered-xml-v4-snapshot-gzip"],
+  { revalidate: 21_600, tags: ["seo-sitemap-rendered"] },
 );
 
 type CachedSitemapDocument = { compressedXml: string; generatedAt: number };

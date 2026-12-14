@@ -53,7 +53,18 @@ export async function getFanzaAmateurActressSummary(name: string) {
 
 const getCachedFanzaAmateurActressIndex = unstable_cache(
   async (query: string | null, sort: FanzaAmateurActressSort, offset: number) => {
-    const { data, error } = await supabaseAdmin.rpc("get_fanza_amateur_actress_index", {
+    const { data: statusRows, error: statusError } = await supabaseAdmin.rpc("get_fanza_amateur_actress_index_cache_status");
+    if (statusError && statusError.code !== "PGRST202") {
+      throw new Error(`素人出演女優の集計状態を読み込めませんでした: ${statusError.message}`);
+    }
+
+    const cacheReady = !statusError &&
+      Array.isArray(statusRows) &&
+      (statusRows[0] as { is_ready?: unknown } | undefined)?.is_ready === true;
+    const rpcName = cacheReady
+      ? "get_fanza_amateur_actress_index_cached"
+      : "get_fanza_amateur_actress_index";
+    const { data, error } = await supabaseAdmin.rpc(rpcName, {
       p_query: query,
       p_sort: sort,
       p_offset: offset,
@@ -62,8 +73,8 @@ const getCachedFanzaAmateurActressIndex = unstable_cache(
     if (error) throw new Error(`素人出演女優を読み込めませんでした: ${error.message}`);
     return (data ?? []) as FanzaAmateurActressSummary[];
   },
-  ["fanza-amateur-actress-index-v2-aliases"],
-  { revalidate: 3_600, tags: ["fanza-amateur-actress"] },
+  ["fanza-amateur-actress-index-v3-incremental-cache"],
+  { revalidate: 300, tags: ["fanza-amateur-actress"] },
 );
 
 export async function getFanzaAmateurActressIndex({ query, sort, page }: { query?: string; sort: FanzaAmateurActressSort; page: number }) {
