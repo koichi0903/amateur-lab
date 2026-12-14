@@ -93,6 +93,108 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
   const assets = latestAssets(data, creator.id);
   const profileUrl = myfansAffiliateProfileUrl(creator);
 
+  if (myfansHandle(creator).toLowerCase() === "alain") {
+    const composition = snapshot?.plan_composition && typeof snapshot.plan_composition === "object" && !Array.isArray(snapshot.plan_composition)
+      ? snapshot.plan_composition as Record<string, unknown>
+      : {};
+    const isFreshSnapshot = snapshot?.snapshot_date != null && snapshot.snapshot_date >= "2026-12-14";
+    const dynamicNumber = (key: string, fallback: number) => {
+      const value = composition[key];
+      return isFreshSnapshot && typeof value === "number" && Number.isFinite(value) ? value : fallback;
+    };
+    const priceFromPlan = typeof composition.monthly_price === "number"
+      ? composition.monthly_price
+      : typeof composition.price === "number"
+        ? composition.price
+        : Number(String(composition.plan_price_band ?? "").replace(/[^\d]/g, "")) || null;
+    const monthlyPrice = isFreshSnapshot && priceFromPlan ? priceFromPlan : 4980;
+    const includedCount = isFreshSnapshot && plan.includedWorks ? plan.includedWorks : dynamicNumber("included_work_count", 681);
+    const singleCount = dynamicNumber("single_item_count", 620);
+    const singlePriceMin = isFreshSnapshot && snapshot?.single_price_min ? snapshot.single_price_min : 3980;
+    const singlePriceMax = isFreshSnapshot && snapshot?.single_price_max ? snapshot.single_price_max : 4980;
+    const confirmationDate = snapshot?.snapshot_date && isFreshSnapshot ? snapshot.snapshot_date : "2026-12-14";
+    const featuredVideo = assets.find((asset) => asset.media_type === "video");
+    const workStories = [
+      { title: "#07 ひな 〜朝〜", copy: "起こしに来た彼女が、そのまま離れない朝。" },
+      { title: "#07 ひな 〜朝〜（照れる顔）", copy: "僕のTシャツで起きてきて、照れて顔を隠す。" },
+    ];
+    const priceYearly = Math.round(monthlyPrice * 12 * 0.6 * 1.1);
+
+    return <main className={`${styles.page} ${styles.alanPage}`}>
+      <header className={styles.siteHeader}>
+        <Link href="/" className={styles.brand}>発掘<span>LAB</span></Link>
+        <nav aria-label="メインナビゲーション"><Link href="/">FANZA最安値</Link><Link href="/new">新着</Link><Link href="/myfans" aria-current="page">myfans</Link></nav>
+      </header>
+      <div className={styles.alanWrap}>
+        <section className={styles.alanHero} aria-labelledby="alan-title">
+          {featuredVideo && <video className={styles.alanHeroVideo} controls playsInline preload="metadata" src={featuredVideo.public_url} aria-label={featuredVideo.alt_text} />}
+          <div className={styles.alanHeroBody}>
+            <p className={styles.alanEyebrow}>アラン｜いつもの家</p>
+            <h1 id="alan-title">家に来る女の子との時間を、夜と朝の2本セットで追うチャンネル。</h1>
+            <p className={styles.alanConcept}>仕事終わりの会話から、僕のTシャツで起きてくる朝まで、その子の変化が見られる。</p>
+            <div className={styles.alanPriceLine}>
+              <strong>月額 ¥{monthlyPrice.toLocaleString("ja-JP")}</strong>
+              <span>月あたり ¥2,988〜</span>
+            </div>
+            <p className={styles.alanPriceNote}>12ヶ月まとめ払いの月あたり価格（40%OFF）。動画{includedCount.toLocaleString("ja-JP")}本を加入直後から見られます。</p>
+            {profileUrl && <a href={profileUrl} className={styles.alanCta} target="_blank" rel="nofollow sponsored noopener noreferrer">myfansで見る <span aria-hidden="true">↗</span></a>}
+            <p className={styles.alanPr}>#PR ・ 外部サイトへ移動します</p>
+          </div>
+        </section>
+
+        <section className={styles.alanUrgency} aria-label="値上げのお知らせ">
+          <h2>2027年1月、月額が ¥6,980 に上がります</h2>
+          <p>今入れば、値上げ後も加入時の ¥{monthlyPrice.toLocaleString("ja-JP")} のまま更新されます（価格が変わっても既存の加入者は加入時の価格、というのがmyfansの決まり）。差は月 ¥2,000、1年で ¥24,000。解約して入り直すと新価格になるので、続けるつもりなら今の価格で入るほうが得です。</p>
+        </section>
+
+        <section className={styles.alanSection}>
+          <h2>いくらで、何が見られるか</h2>
+          <div className={styles.alanTableScroll}>
+            <table className={styles.alanTable}><tbody>
+              <tr><th scope="row">プラン</th><td>「いつもの家」1つだけ。過去の作品もすべてこのプランで見られます</td></tr>
+              <tr><th scope="row">見られる範囲</th><td>動画 <b>{includedCount.toLocaleString("ja-JP")}本</b>（加入直後から全部）</td></tr>
+              <tr><th scope="row">1本あたり</th><td><span className={styles.alanBig}>約 ¥7</span>（¥4,980 ÷ 動画681本）</td></tr>
+              <tr><th scope="row">単品販売</th><td>{singleCount.toLocaleString("ja-JP")}件（1本 ¥{singlePriceMin.toLocaleString("ja-JP")}〜¥{singlePriceMax.toLocaleString("ja-JP")}）</td></tr>
+              <tr><th scope="row">単品と比べると</th><td>プランなら<span className={styles.alanBig}>単品1本分ほどの月額で、プラン対象の動画{includedCount.toLocaleString("ja-JP")}本ぜんぶ</span>見られる</td></tr>
+              <tr><th scope="row">まとめ払い</th><td>3ヶ月 ¥3,984/月（20%OFF）・6ヶ月 ¥3,486/月（30%OFF）・12ヶ月 <b>¥2,988/月（40%OFF）</b></td></tr>
+              <tr><th scope="row">実際の支払い</th><td>表示価格に購入手数料10%が加わります（月額プランなら ¥{monthlyPrice.toLocaleString("ja-JP")} → 実質 ¥{Math.round(monthlyPrice * 1.1).toLocaleString("ja-JP")}/月、12ヶ月まとめ払いの支払総額は ¥{priceYearly.toLocaleString("ja-JP")}）</td></tr>
+              <tr><th scope="row">新作</th><td>毎週、夜編＋朝編の2本セットで更新</td></tr>
+              <tr><th scope="row">続ける人の割合</th><td>会員継続率 87%（2026年11月・運営公表）</td></tr>
+            </tbody></table>
+          </div>
+        </section>
+
+        <section className={styles.alanSection}>
+          <h2>入る前に、ここだけ確認</h2>
+          <div className={styles.alanQaList}>
+            <article><h3>2か月目はいくら？</h3><p>月額プランは毎月 ¥{monthlyPrice.toLocaleString("ja-JP")}（＋手数料10%で実質 ¥{Math.round(monthlyPrice * 1.1).toLocaleString("ja-JP")}）です。初月だけ安くて2か月目に跳ね上がる設定ではありません。上がるのは2027年1月の価格改定からで、今入った人は ¥{monthlyPrice.toLocaleString("ja-JP")} のままです。</p></article>
+            <article><h3>加入直後、どこまで見られる？</h3><p>過去の動画{includedCount.toLocaleString("ja-JP")}本、最初から全部見られます（本人のプラン説明にも「過去の作品もこちらのプランですべて見れます」と明記）。続けないと開かない、という仕組みはこのプランにはありません。</p></article>
+            <article><h3>解約したらどうなる？</h3><p>月額プランは解約した時点で見られなくなります。日割りの返金もありません。やめると決めたら、次回更新日の前日に解約するのがいちばん損をしません（入り直すと、その日から新たに1か月分がかかります）。まとめ払いのプランは、解約しても期間が終わるまで見られます。</p></article>
+            <article><h3>加入画面で気をつけることは？</h3><p>「myfansプレミアム会員の無料体験」に最初からチェックが入っています。付けたままだと2週間後に年額 ¥19,800 が自動で課金されます。不要なら購入ボタンを押す前にチェックを外してください。</p></article>
+          </div>
+          {profileUrl && <><a href={profileUrl} className={styles.alanCta} target="_blank" rel="nofollow sponsored noopener noreferrer">myfansで見る <span aria-hidden="true">↗</span></a><p className={styles.alanPr}>#PR ・ 外部サイトへ移動します</p></>}
+        </section>
+
+        <section className={styles.alanSection}>
+          <h2>いま見られる回から</h2>
+          <div className={styles.alanWorks}>
+            {workStories.map((work) => <article className={styles.alanWork} key={work.title}>
+              {featuredVideo && <video controls playsInline preload="none" src={featuredVideo.public_url} aria-label={`${work.title}の素材`} />}
+              <h3>{work.title}</h3><p>{work.copy}</p>
+              {profileUrl && <a href={profileUrl} target="_blank" rel="nofollow sponsored noopener noreferrer">このチャンネルで見る ↗</a>}
+            </article>)}
+          </div>
+        </section>
+
+        <footer className={styles.alanFooter}>
+          <p>価格・本数の確認日：{dateLabel(confirmationDate)}（myfans公式プロフィール・加入画面）</p>
+          <p>出典：myfans公式プロフィール・加入画面（2026/12/14確認）、アラン提供の値上げ案内・継続率資料（2026年11月）。</p>
+          <p>#PR ／ 発掘LAB</p>
+        </footer>
+      </div>
+    </main>;
+  }
+
   return <main className={styles.page}>
     <header className={styles.siteHeader}>
       <Link href="/" className={styles.brand}>発掘<span>LAB</span></Link>
