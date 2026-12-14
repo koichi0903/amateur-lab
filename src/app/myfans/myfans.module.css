@@ -171,3 +171,69 @@
   .cardBody { padding: 14px; }
   .facts dd { font-size: 13px; }
 }
+
+.alanPage { --mf-pink: #c2185b; background: #f4f4f6; }
+.alanWrap { width: min(960px, calc(100% - 40px)); margin: 0 auto; padding-bottom: 30px; }
+.alanHero { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(320px, .88fr); overflow: hidden; margin-top: 22px; border: 1px solid #e9e6eb; border-radius: 18px; background: #fff; box-shadow: 0 8px 24px rgb(20 12 28 / 5%); }
+.alanHeroVideo { display: block; width: 100%; height: 100%; min-height: 300px; max-height: 520px; aspect-ratio: 16 / 9; align-self: stretch; object-fit: cover; background: #141218; }
+.alanHeroBody { align-self: center; padding: 25px; }
+.alanEyebrow { margin: 0 0 10px; color: var(--mf-pink); font-size: 15px; font-weight: 900; }
+.alanHero h1 { margin: 0; font-size: clamp(23px, 3vw, 32px); line-height: 1.42; letter-spacing: -.035em; }
+.alanConcept { margin: 10px 0 0; color: #49454d; font-size: 14px; line-height: 1.75; }
+.alanPriceLine { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-top: 17px; }
+.alanPriceLine strong { color: var(--mf-pink); font-size: 27px; line-height: 1.2; }
+.alanPriceLine span { color: #514b54; font-size: 13px; font-weight: 800; }
+.alanPriceNote { margin: 7px 0 0; color: #625d66; font-size: 12px; line-height: 1.6; }
+.alanCta { display: flex; min-height: 50px; align-items: center; justify-content: center; gap: 8px; margin-top: 16px; padding: 12px 16px; border-radius: 9px; color: #fff; background: #e91e63; text-decoration: none; font-size: 16px; font-weight: 900; }
+.alanCta:hover { background: #c2185b; }
+.alanPr { margin: 7px 0 0; color: #77717a; text-align: center; font-size: 11px; }
+.alanUrgency { margin-top: 16px; padding: 16px 19px; border: 1px solid #ffe082; border-radius: 12px; background: #fff8e1; }
+.alanUrgency h2 { margin: 0; color: #795f00; font-size: 16px; line-height: 1.5; }
+.alanUrgency p { margin: 6px 0 0; color: #4e3f00; font-size: 13px; line-height: 1.75; }
+.alanSection { margin-top: 16px; padding: 20px; border: 1px solid #e9e6eb; border-radius: 14px; background: #fff; }
+.alanSection h2 { margin: 0 0 13px; font-size: 20px; line-height: 1.4; }
+.alanTableScroll { width: 100%; overflow-x: auto; }
+.alanTable { width: 100%; border-collapse: collapse; font-size: 13px; }
+.alanTable th, .alanTable td { padding: 10px 11px; border: 1px solid #e3e0e5; text-align: left; line-height: 1.65; vertical-align: top; }
+.alanTable th { width: 170px; background: #f8f7f9; color: #55515a; font-weight: 700; }
+.alanBig { color: var(--mf-pink); font-size: 15px; font-weight: 900; }
+.alanQaList { display: grid; gap: 0; }
+.alanQaList article { padding: 13px 0; border-top: 1px solid #eeeaf0; }
+.alanQaList article:first-child { padding-top: 0; border-top: 0; }
+.alanQaList h3 { margin: 0; font-size: 15px; line-height: 1.5; }
+.alanQaList p { margin: 4px 0 0; color: #3e3942; font-size: 13px; line-height: 1.8; }
+.alanWorks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.alanWork { min-width: 0; overflow: hidden; padding: 10px; border: 1px solid #e8e5e9; border-radius: 11px; background: #fff; }
+.alanWork video { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 7px; object-fit: cover; background: #17151a; }
+.alanWork h3 { margin: 8px 0 0; font-size: 14px; line-height: 1.5; }
+.alanWork p { margin: 3px 0 0; color: #625d66; font-size: 12px; line-height: 1.6; }
+.alanWork a { display: inline-block; margin-top: 9px; color: #a8154d; font-size: 12px; font-weight: 800; text-decoration: none; }
+.alanFooter { padding: 17px 4px 0; color: #746f78; font-size: 11px; line-height: 1.7; }
+.alanFooter p { margin: 3px 0; }
+
+@media (max-width: 760px) {
+  .alanWrap { width: min(100% - 28px, 560px); }
+  .alanHero { grid-template-columns: 1fr; margin-top: 14px; }
+  .alanHeroVideo { min-height: 0; max-height: none; aspect-ratio: 16 / 9; }
+  .alanHeroBody { padding: 18px; }
+  .alanHero h1 { font-size: 24px; }
+  .alanPriceLine strong { font-size: 25px; }
+  .alanSection { padding: 16px; }
+  .alanSection h2 { font-size: 18px; }
+  .alanTable { min-width: 0; font-size: 12px; }
+  .alanTable th, .alanTable td { padding: 8px 7px; overflow-wrap: anywhere; }
+  .alanTable th { width: 100px; }
+  .alanBig { font-size: 13px; }
+  .alanWorks { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .alanWork { padding: 7px; }
+  .alanWork h3 { font-size: 12px; }
+  .alanWork p { font-size: 11px; }
+  .alanUrgency { padding: 13px 14px; }
+}
+
+@media (max-width: 380px) {
+  .alanWrap { width: calc(100% - 24px); }
+  .alanWorks { grid-template-columns: 1fr; }
+  .alanPriceLine { gap: 5px 9px; }
+  .alanPriceLine strong { font-size: 23px; }
+}
