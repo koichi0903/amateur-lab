@@ -16,6 +16,7 @@ import {
   planPriceHistory,
   workLikeHistory,
   type MyfansPublicCreator,
+  type MyfansPublicAsset,
   type MyfansWorkAffiliateLink,
   type MyfansWorkSnapshot,
 } from "@/lib/myfansPublic";
@@ -132,7 +133,8 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
     const singlePriceMax = isFreshSnapshot && snapshot?.single_price_max ? snapshot.single_price_max : 4980;
     const confirmationDate = snapshot?.snapshot_date && isFreshSnapshot ? snapshot.snapshot_date : "2026-12-14";
     const featuredVideo = assets.find((asset) => asset.media_type === "video");
-    const workStories = [
+    // Assign only a work-specific asset here; the creator hero video is not a work fallback.
+    const workStories: Array<{ title: string; copy: string; video?: MyfansPublicAsset }> = [
       { title: "#07 ひな 〜朝〜", copy: "起こしに来た彼女が、そのまま離れない朝。" },
       { title: "#07 ひな 〜朝〜（照れる顔）", copy: "僕のTシャツで起きてきて、照れて顔を隠す。" },
     ];
@@ -197,7 +199,7 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
           <h2>いま見られる回から</h2>
           <div className={styles.alanWorks}>
             {workStories.map((work) => <article className={styles.alanWork} key={work.title}>
-              {featuredVideo && <video controls playsInline preload="none" src={featuredVideo.public_url} aria-label={`${work.title}の素材`} />}
+              {work.video && <video controls playsInline preload="none" src={work.video.public_url} aria-label={`${work.title}の素材`} />}
               <h3>{work.title}</h3><p>{work.copy}</p>
               {profileUrl && <a href={profileUrl} target="_blank" rel="nofollow sponsored noopener noreferrer">このチャンネルで見る ↗</a>}
             </article>)}
