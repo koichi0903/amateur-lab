@@ -84,6 +84,21 @@ function isFutureReleaseDate(value: string | null | undefined): boolean {
   return Boolean(match && match[1] > japanDateKey());
 }
 
+function isDailyReserveTarget(value: string | null | undefined): boolean {
+  const match = value?.trim().match(/^(\d{4}-\d{2}-\d{2})(?:$|[ T])/);
+  if (!match) return false;
+  const today = japanDateKey();
+  const end = new Date(`${today}T00:00:00+09:00`);
+  end.setDate(end.getDate() + 14);
+  const endKey = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(end);
+  return match[1] <= endKey;
+}
+
 async function loadAllProductIds(): Promise<Set<string>> {
   const productIds = new Set<string>();
   const pageSize = 1000;
@@ -132,6 +147,7 @@ async function loadReservedWorks(): Promise<ReservedWork[]> {
 async function registerMissingReservedWorks(
   products: ReserveProduct[],
   browser: Browser,
+  mode: "daily" | "full",
   onProgress?: (
     processed: number,
     total: number,
@@ -171,6 +187,11 @@ async function registerMissingReservedWorks(
             console.warn(
               `[RESERVE_REGISTER_SKIP] DMM API未取得 ${product.productId}`,
             );
+            return;
+          }
+
+          if (mode === "daily" && !isDailyReserveTarget(item.date)) {
+            console.info(`[RESERVE_REGISTER_DEFERRED] ${product.productId}: outside daily release-date window`);
             return;
           }
 
@@ -226,7 +247,7 @@ async function registerMissingReservedWorks(
   return failures;
 }
 
-export async function updateReserveWorks() {
+export async function updateReserveWorks({ mode = "daily" }: { mode?: "daily" | "full" } = {}) {
   const updatedWorkIds: string[] = [];
   let browser: Browser | null = null;
   let jobStarted = false;
@@ -281,6 +302,7 @@ export async function updateReserveWorks() {
     const registrationFailures = await registerMissingReservedWorks(
       products,
       browser,
+      mode,
       async (processed, total, productId) => {
         await updateJobProgress(JOBS.RESERVE, {
           processedCount: resumeProcessedCount,
@@ -299,7 +321,11 @@ export async function updateReserveWorks() {
     await closeBrowser(browser);
     browser = await createBrowser();
 
-    const works = await loadReservedWorks();
+    const allReservedWorks = await loadReservedWorks();
+    const works = mode === "full"
+      ? allReservedWorks
+      : allReservedWorks.filter(({ release_date }) => isDailyReserveTarget(release_date));
+    console.log(`[RESERVE_SCOPE] mode=${mode} selected=${works.length}/${allReservedWorks.length}`);
     if (works.length === 0) {
       console.log("更新対象の予約作品はありません");
       if (registrationFailures.length > 0) {

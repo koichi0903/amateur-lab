@@ -86,13 +86,15 @@ export async function requestScheduledTaskResult({
   recoverDisconnectedTask,
 }) {
   let response;
+  const requestUrl = `${baseUrl}${task.path}`;
   try {
-    response = await postWithoutTimeout(`${baseUrl}${task.path}`, { headers: task.headers });
+    response = await postWithoutTimeout(requestUrl, { headers: task.headers });
   } catch (error) {
     if (isConnectionReset(error) && await recoverDisconnectedTask(task, startedAt)) {
       return { kind: "recovered" };
     }
-    throw error;
+    const requestError = error instanceof Error ? error.message : String(error);
+    throw new Error(`request_url=${requestUrl} HTTP status=未取得 response_body_prefix=(応答なし) request_error=${requestError}`);
   }
 
   const result = parseScheduledTaskResponse(response.text);
@@ -102,7 +104,10 @@ export async function requestScheduledTaskResult({
     taskLabel: task.label,
     result,
   });
-  if (responseError) throw new Error(responseError);
+  if (responseError) {
+    const bodyPrefix = summarizeResponseBody(response.text, 1000);
+    throw new Error(`${responseError} [request_url=${requestUrl} HTTP ${response.status} response_body_prefix=${bodyPrefix}]`);
+  }
   return { kind: "completed", result };
 }
 

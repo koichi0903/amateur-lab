@@ -30,6 +30,7 @@ import {
 loadEnv({ path: resolve(process.cwd(), ".env.local"), quiet: true });
 
 const TASKS = {
+  "reserve-full": { label: "Reserve full weekly pass", path: "/api/update-reserve?mode=full", jobName: "reserve" },
   reserve: { label: "予約作品更新", path: "/api/update-reserve", jobName: "reserve" },
   new: { label: "新作更新", path: "/api/update-new", jobName: "new_update" },
   "semi-new": { label: "準新作更新", path: "/api/update-semi-new", jobName: "semi_new" },
@@ -59,10 +60,13 @@ const ALL_TASKS = [
 ];
 
 const TASK_GROUPS = {
-  "daily-0030": ["reserve", "new", "old", "sale", "ended-sale", "ranking", "score", "amateur-api-catalog", "amateur-limited-time-sale"],
+  "daily-0030": ["reserve", "new", "old", "sale", "ended-sale", "ranking", "amateur-limited-time-sale"],
   "daily-1030": ["sale", "ended-sale", "ranking", "score", "amateur-api-catalog", "amateur-limited-time-sale"],
-  "tue-fri-1800": ["review", "semi-new"],
-  "sunday-1800": ["missing-prices"],
+  // This Windows task fires Tuesday and Friday at 18:00. Keep the two jobs
+  // sequential in one runner to avoid competing for the local-update mutex.
+  // Tuesday restores the semi-new price refresh; Friday runs both jobs.
+  "tue-fri-1800": new Date().getDay() === 5 ? ["review", "semi-new"] : ["semi-new"],
+  "sunday-1800": ["reserve-full", "missing-prices"],
 };
 
 const LOCAL_UPDATE_DIST_DIR = ".next-local-update-production-scheduled";
@@ -311,6 +315,7 @@ async function runBuild(distDirName) {
         env: {
           ...process.env,
           NEXT_DIST_DIR: distDirName,
+          NEXT_LOCAL_UPDATE_TYPESCRIPT_CONFIG: "true",
           NODE_ENV: "production",
           FORCE_COLOR: "1",
         },
@@ -684,7 +689,7 @@ async function run(taskName) {
   try {
     console.log(`[local-update] localhost:${port} を使用します。`);
     await reportProgress("更新用サーバーの応答を確認中");
-    await waitForHttpReady("/api/admin/server-health", "server", 60_000);
+    await waitForHttpReady("/api/admin/server-health", "server", 180_000);
     await waitForHttpReady("/api/admin/browser-health", "browser", 60_000);
     const taskNames = getScheduledTaskNames(taskName, ALL_TASKS, TASK_GROUPS);
     await reportProgress("更新サーバーの起動確認が完了。各更新工程を開始します");

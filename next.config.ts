@@ -13,9 +13,16 @@ const videoProcessingFiles = [
 
 const shouldBundleServerlessChromium =
   process.env.ENABLE_VERCEL_PLAYWRIGHT === "true" || !process.env.VERCEL;
+const localUpdateTsconfig =
+  process.env.NEXT_LOCAL_UPDATE_TYPESCRIPT_CONFIG === "true"
+    ? "tsconfig.local-update.json"
+    : undefined;
 
 const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
+  ...(localUpdateTsconfig
+    ? { typescript: { tsconfigPath: localUpdateTsconfig } }
+    : {}),
   staticPageGenerationTimeout: 180,
   async redirects() {
     return [

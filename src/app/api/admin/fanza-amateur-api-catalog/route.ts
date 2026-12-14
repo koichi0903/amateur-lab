@@ -49,14 +49,12 @@ export async function GET(request: NextRequest) {
         headers: { "Cache-Control": "no-store" },
       });
     }
-    const [dailyRun, weeklyRun, activeRun] = await Promise.all([
-      getLatestFanzaAmateurApiCatalogRun("daily_incremental"),
+    const [weeklyRun, activeRun] = await Promise.all([
       getLatestFanzaAmateurApiCatalogRun("weekly_full"),
       getActiveFanzaAmateurApiCatalogRun(),
     ]);
     return NextResponse.json({
       runs: {
-        daily_incremental: dailyRun,
         weekly_full: weeklyRun,
       },
       activeRun,
@@ -74,8 +72,8 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({})) as { action?: unknown; runId?: unknown; runType?: unknown };
   try {
     if (body.action === "start") {
-      if (body.runType !== "daily_incremental" && body.runType !== "weekly_full") {
-        return NextResponse.json({ error: "runTypeはdaily_incrementalまたはweekly_fullを指定してください。" }, { status: 400 });
+      if (body.runType !== "weekly_full") {
+        return NextResponse.json({ error: "週次の全件補完のみ実行できます。" }, { status: 400 });
       }
       const run = await startFanzaAmateurApiCatalogRun(body.runType as FanzaAmateurRunType);
       return NextResponse.json(withProgress(run), { headers: { "Cache-Control": "no-store" } });

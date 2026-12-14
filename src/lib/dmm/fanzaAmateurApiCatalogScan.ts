@@ -361,6 +361,16 @@ async function advanceFanzaAmateurCatalogFinalization(run: FanzaAmateurApiCatalo
   if (run.finalization_step === "campaigns") {
     const { error } = await supabaseAdmin.rpc("refresh_fanza_amateur_campaigns");
     if (error) throw new Error(`素人作品のセール情報集計を更新できませんでした: ${error.message}`);
+    try {
+      const { data, error: pruneError } = await supabaseAdmin.rpc("prune_fanza_amateur_api_catalog_items", {
+        p_batch_size: 2_000,
+        p_dry_run: false,
+      });
+      if (pruneError) throw pruneError;
+      console.info("[amateur-api-catalog] retention prune batch completed", data);
+    } catch (pruneError) {
+      console.error("[amateur-api-catalog] retention prune failed; catalog run will still complete", catalogPersistenceErrorDetails(pruneError));
+    }
     return persistRun(run, {
       status: "completed",
       finalization_step: "completed",
