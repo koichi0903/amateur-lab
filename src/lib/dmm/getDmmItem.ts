@@ -74,7 +74,8 @@ async function fetchDmmItem(url: string): Promise<Response> {
 }
 
 export async function getDmmItem(
-  productId: string
+  productId: string,
+  options?: { timeoutMs: number },
 ): Promise<DmmItem | null> {
   const apiId = process.env.DMM_API_ID;
   const affiliateId =
@@ -87,10 +88,12 @@ export async function getDmmItem(
     "&site=FANZA" +
     "&service=digital" +
     "&floor=videoa" +
-    `&cid=${productId}` +
+    `&cid=${encodeURIComponent(productId)}` +
     "&output=json";
 
-  const res = await fetchDmmItem(url);
+  const res = options
+    ? await fetch(url, { signal: AbortSignal.timeout(options.timeoutMs), cache: "no-store" })
+    : await fetchDmmItem(url);
 
   if (!res.ok) {
     throw new Error(`DMM API取得失敗（HTTP ${res.status}）`);
