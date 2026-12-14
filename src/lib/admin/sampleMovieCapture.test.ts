@@ -46,13 +46,16 @@ test("OLD bulk updates never force capture", () => {
 
 test("capture outcome semantics keep failures retryable and preserve non-null safety", () => {
   const checkedAt = "2026-09-30T00:00:00Z";
-  assert.equal(sampleMovieUpdateFor({ status: "failed-or-unchecked" }), null);
+  assert.deepEqual(
+    sampleMovieUpdateFor({ status: "failed-or-unchecked", checkedAt, errorCode: "browser_timeout" }),
+    { sample_movie_checked_at: checkedAt, sample_movie_error_code: "browser_timeout" },
+  );
   assert.deepEqual(
     sampleMovieUpdateFor({ status: "confirmed-none", checkedAt }),
-    { sample_movie_checked_at: checkedAt },
+    { sample_movie_checked_at: checkedAt, sample_movie_error_code: null },
   );
   assert.deepEqual(
     sampleMovieUpdateFor({ status: "found", url: "https://official/sample.mp4", checkedAt }),
-    { sample_movie_url: "https://official/sample.mp4", sample_movie_checked_at: checkedAt },
+    { sample_movie_url: "https://official/sample.mp4", sample_movie_checked_at: checkedAt, sample_movie_error_code: null },
   );
 });
