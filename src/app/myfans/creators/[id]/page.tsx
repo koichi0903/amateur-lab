@@ -132,11 +132,12 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
     const singlePriceMin = isFreshSnapshot && snapshot?.single_price_min ? snapshot.single_price_min : 3980;
     const singlePriceMax = isFreshSnapshot && snapshot?.single_price_max ? snapshot.single_price_max : 4980;
     const confirmationDate = snapshot?.snapshot_date && isFreshSnapshot ? snapshot.snapshot_date : "2026-12-14";
-    const featuredVideo = assets.find((asset) => asset.media_type === "video");
+    const featuredVideo = assets.find((asset) => asset.media_type === "video" && asset.asset_key.endsWith("/07-asa-fella.mp4"))
+      ?? assets.find((asset) => asset.media_type === "video");
     // Assign only a work-specific asset here; the creator hero video is not a work fallback.
     const workStories: Array<{ title: string; copy: string; video?: MyfansPublicAsset }> = [
-      { title: "#07 ひな 〜朝〜", copy: "起こしに来た彼女が、そのまま離れない朝。" },
-      { title: "#07 ひな 〜朝〜（照れる顔）", copy: "僕のTシャツで起きてきて、照れて顔を隠す。" },
+      { title: "#07 ひな 〜朝〜", copy: "起こしに来た彼女が、そのまま離れない朝。", video: assets.find((asset) => asset.asset_key.endsWith("/asa-neback-1-1.mp4")) },
+      { title: "#07 ひな 〜朝〜（照れる顔）", copy: "僕のTシャツで起きてきて、照れて顔を隠す。", video: assets.find((asset) => asset.asset_key.endsWith("/asa-chakui.mp4")) },
     ];
     const priceYearly = Math.round(monthlyPrice * 12 * 0.6 * 1.1);
 

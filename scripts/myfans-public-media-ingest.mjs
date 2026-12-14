@@ -19,6 +19,8 @@ const creatorIdArg = process.argv.find((arg) => arg.startsWith("--creator-id="))
 const scopedCreatorId = creatorIdArg ? Number(creatorIdArg.split("=")[1]) : null;
 const deactivateArg = process.argv.find((arg) => arg.startsWith("--deactivate-creator="));
 const deactivateCreatorId = deactivateArg ? Number(deactivateArg.split("=")[1]) : null;
+const selectedFileNames = new Set(process.argv.filter((arg) => arg.startsWith("--file=")).map((arg) => arg.slice("--file=".length)));
+const preserveExistingObjects = process.argv.includes("--no-prune");
 if (creatorIdArg && (!Number.isSafeInteger(scopedCreatorId) || !allowedCreators.has(scopedCreatorId))) {
   throw new Error("対象外のクリエイターIDです。");
 }
@@ -99,13 +101,14 @@ async function runIngest() {
   for (const [creatorId, creator] of creators) {
     const folder = resolve(root, String(creatorId));
     for (const filePath of await collectFiles(folder, folder)) {
+      const originalName = filePath.split(/[\\/]/).at(-1) ?? "";
+      if (selectedFileNames.size && !selectedFileNames.has(originalName)) continue;
       const extension = extname(filePath).toLowerCase();
       const mimeType = mimeByExtension.get(extension);
       if (!mimeType) { invalidFiles.push({ creatorId, reason: "unsupported_extension" }); continue; }
       const file = await readFile(filePath);
       if (file.byteLength > MAX_FILE_BYTES) { invalidFiles.push({ creatorId, reason: "file_too_large" }); continue; }
       const sha256 = createHash("sha256").update(file).digest("hex");
-      const originalName = filePath.split(/[\\/]/).at(-1) ?? `asset${extension}`;
       const safeName = originalName.normalize("NFKC").replace(/[^\p{L}\p{N}._-]+/gu, "-").replace(/^-+|-+$/g, "").slice(-100) || `asset${extension}`;
       const assetKey = `${allowedCreators.get(creatorId)}/${sha256}/${safeName}`;
       assets.push({
@@ -124,7 +127,11 @@ async function runIngest() {
   }
 
   if (!apply) {
-    console.log(JSON.stringify({ mode: "dry-run", assetRoot: root, allowedCreatorCount: creators.size, filesFound: assets.length, invalidFiles, uploadsPerformed: 0 }));
+    console.log(JSON.stringify({
+      mode: "dry-run", assetRoot: root, creatorIds: [...creators.keys()], filesFound: assets.length,
+      files: assets.map(({ creatorId, filePath, assetKey, file, sha256, mimeType }) => ({ creatorId, fileName: filePath.split(/[\\/]/).at(-1), bytes: file.byteLength, sha256, mimeType, assetKey })),
+      invalidFiles, pruneEnabled: !preserveExistingObjects, uploadsPerformed: 0,
+    }));
     return;
   }
 
@@ -160,6 +167,7 @@ async function runIngest() {
   }
   for (const [creatorId] of creators) {
     const handle = allowedCreators.get(creatorId);
+    if (preserveExistingObjects) continue;
     const remote = await listObjectKeys(handle);
     const expected = new Set(assets.filter((asset) => asset.creatorId === creatorId).map((asset) => asset.assetKey));
     const removed = remote.filter((path) => !expected.has(path));

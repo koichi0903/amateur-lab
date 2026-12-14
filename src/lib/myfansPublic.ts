@@ -299,7 +299,8 @@ export function latestCreatorWorks(data: MyfansPublicData, creatorId: number) {
 
 export function latestAssets(data: MyfansPublicData, creatorId: number) {
   const handle = MYFANS_PUBLIC_MEDIA_CREATOR_HANDLES.get(creatorId);
-  return handle ? data.assets.filter((asset) => asset.asset_key.startsWith(`${handle}/`)) : [];
+  return handle ? data.assets.filter((asset) => asset.asset_key.startsWith(`${handle}/`)
+    && !(creatorId === 198 && asset.asset_key.endsWith("/post4-cut.mp4"))) : [];
 }
 
 export function priceAndSaleSignals(data: MyfansPublicData) {
