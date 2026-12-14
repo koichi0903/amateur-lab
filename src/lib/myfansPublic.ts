@@ -72,8 +72,10 @@ export type MyfansPublicData = {
 };
 
 const PAGE_SIZE = 1000;
+const MYFANS_INDEX_WORK_SNAPSHOT_LIMIT = 1000;
 const MYFANS_PUBLIC_MEDIA_BUCKET = "myfans-public-media";
-const MYFANS_PUBLIC_MEDIA_CREATOR_HANDLES = new Map([[27, "alain"], [198, "hentaicouplejp"], [194, "msr_466"]]);
+const MYFANS_PUBLIC_EXTRA_CREATOR_IDS = [434];
+const MYFANS_PUBLIC_MEDIA_CREATOR_HANDLES = new Map([[27, "alain"], [198, "hentaicouplejp"], [194, "msr_466"], [434, "mitoakane"]]);
 
 async function listCreatorAssets(handle: string): Promise<MyfansPublicAsset[]> {
   const assets: MyfansPublicAsset[] = [];
@@ -113,41 +115,57 @@ async function listCreatorAssets(handle: string): Promise<MyfansPublicAsset[]> {
   return assets;
 }
 
-async function readAllWorkSnapshots() {
+async function readWorkSnapshots(creatorIds: number[], limit?: number) {
   const rows: MyfansWorkSnapshot[] = [];
   for (let start = 0; ; start += PAGE_SIZE) {
     const { data, error } = await supabaseAdmin
       .from("myfans_public_work_daily_snapshots")
       .select("id,snapshot_date,creator_id,external_work_key,title,work_url,price,is_on_sale,view_count,likes_count,saves_count,field_notes,capture_status")
+      .in("creator_id", creatorIds)
       .order("snapshot_date", { ascending: false })
       .order("id", { ascending: true })
       .range(start, start + PAGE_SIZE - 1);
     if (error) throw new Error(`myfans作品記録を読み込めません: ${error.message}`);
     rows.push(...((data ?? []) as MyfansWorkSnapshot[]));
-    if (!data || data.length < PAGE_SIZE) return rows;
+    if (!data || data.length < PAGE_SIZE || (limit !== undefined && rows.length >= limit)) {
+      return limit === undefined ? rows : rows.slice(0, limit);
+    }
   }
 }
 
-export async function getMyfansPublicData(): Promise<MyfansPublicData> {
-  const { data: creatorRows, error: creatorError } = await supabaseAdmin
-    .from("myfans_creators")
-    .select("id,display_name,myfans_url,affiliate_profile_url,genre,is_active,roster_role")
-    .eq("roster_role", "primary16")
-    .eq("is_active", true)
-    .order("id");
-  if (creatorError) throw new Error(`myfansクリエイターを読み込めません: ${creatorError.message}`);
+export async function getMyfansPublicData(options: { creatorHandle?: string } = {}): Promise<MyfansPublicData> {
+  const creatorSelection = "id,display_name,myfans_url,affiliate_profile_url,genre,is_active,roster_role";
+  const [rosterResult, extraCreatorResult] = await Promise.all([
+    supabaseAdmin.from("myfans_creators")
+      .select(creatorSelection)
+      .eq("roster_role", "primary16")
+      .eq("is_active", true)
+      .order("id"),
+    supabaseAdmin.from("myfans_creators")
+      .select(creatorSelection)
+      .in("id", MYFANS_PUBLIC_EXTRA_CREATOR_IDS)
+      .eq("is_active", true),
+  ]);
+  if (rosterResult.error) throw new Error(`myfansクリエイターを読み込めません: ${rosterResult.error.message}`);
+  if (extraCreatorResult.error) throw new Error(`myfans追加クリエイターを読み込めません: ${extraCreatorResult.error.message}`);
 
-  const creators = (creatorRows ?? []) as MyfansPublicCreator[];
+  const publicCreators = [...new Map(
+    [...(rosterResult.data ?? []), ...(extraCreatorResult.data ?? [])]
+      .map((creator) => [creator.id, creator as MyfansPublicCreator]),
+  ).values()].sort((a, b) => a.id - b.id);
+  const handleFilter = options.creatorHandle?.toLowerCase();
+  const creators = handleFilter
+    ? publicCreators.filter((creator) => myfansHandle(creator).toLowerCase() === handleFilter)
+    : publicCreators;
   const creatorIds = creators.map((creator) => creator.id);
   if (!creatorIds.length) return { creators, creatorSnapshots: [], workSnapshots: [], captureRuns: [], workAffiliateLinks: [], assets: [] };
 
-  const [creatorResult, workSnapshots, runResult, workAffiliateLinksResult, bucketResult] = await Promise.all([
+  const [creatorResult, runResult, workAffiliateLinksResult, bucketResult] = await Promise.all([
     supabaseAdmin
       .from("myfans_creator_daily_snapshots")
       .select("snapshot_date,creator_id,follower_count,post_count,plan_composition,single_price_min,single_price_max,capture_status")
       .in("creator_id", creatorIds)
       .order("snapshot_date", { ascending: false }),
-    readAllWorkSnapshots(),
     supabaseAdmin
       .from("myfans_public_work_daily_capture_runs")
       .select("snapshot_date,creator_id,status,discovered_works,recorded_works,observed_at")
@@ -166,6 +184,10 @@ export async function getMyfansPublicData(): Promise<MyfansPublicData> {
   if (workAffiliateLinksResult.error && workAffiliateLinksResult.error.code !== "PGRST205") {
     throw new Error(`myfans work affiliate links could not be read: ${workAffiliateLinksResult.error.message}`);
   }
+  const workSnapshots = await readWorkSnapshots(
+    creatorIds,
+    handleFilter ? undefined : MYFANS_INDEX_WORK_SNAPSHOT_LIMIT,
+  );
   const hasMediaBucket = (bucketResult.data ?? []).some((bucket) => bucket.name === MYFANS_PUBLIC_MEDIA_BUCKET);
   const assets = hasMediaBucket
     ? (await Promise.all(creators.flatMap((creator) => {

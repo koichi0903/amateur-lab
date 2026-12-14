@@ -9,14 +9,19 @@ loadEnv({ path: resolve(process.cwd(), ".env.local"), quiet: true });
 const root = resolve(process.env.MYFANS_ASSET_DIR || "F:/HakkutsuLAB/myfans-v1-assets");
 const bucketName = "myfans-public-media";
 const MAX_FILE_BYTES = 50_000_000;
-const allowedCreators = new Map([[27, "alain"], [198, "hentaicouplejp"], [194, "msr_466"]]);
+const allowedCreators = new Map([[27, "alain"], [198, "hentaicouplejp"], [194, "msr_466"], [434, "mitoakane"]]);
 const mimeByExtension = new Map([
   [".jpg", "image/jpeg"], [".jpeg", "image/jpeg"], [".png", "image/png"],
   [".webp", "image/webp"], [".avif", "image/avif"], [".mp4", "video/mp4"],
 ]);
 const apply = process.argv.includes("--apply");
+const creatorIdArg = process.argv.find((arg) => arg.startsWith("--creator-id="));
+const scopedCreatorId = creatorIdArg ? Number(creatorIdArg.split("=")[1]) : null;
 const deactivateArg = process.argv.find((arg) => arg.startsWith("--deactivate-creator="));
 const deactivateCreatorId = deactivateArg ? Number(deactivateArg.split("=")[1]) : null;
+if (creatorIdArg && (!Number.isSafeInteger(scopedCreatorId) || !allowedCreators.has(scopedCreatorId))) {
+  throw new Error("対象外のクリエイターIDです。");
+}
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -31,10 +36,10 @@ function handleFromUrl(value) {
 async function requireAuthorizedCreator(creatorId) {
   if (!allowedCreators.has(creatorId)) throw new Error("対象外のクリエイターIDです。");
   const { data, error } = await db.from("myfans_creators")
-    .select("id,display_name,myfans_url,roster_role")
+    .select("id,display_name,myfans_url,is_active")
     .eq("id", creatorId).maybeSingle();
   if (error) throw error;
-  if (!data || data.roster_role !== "primary16" || handleFromUrl(data.myfans_url) !== allowedCreators.get(creatorId)) {
+  if (!data || !data.is_active || handleFromUrl(data.myfans_url) !== allowedCreators.get(creatorId)) {
     throw new Error(`creator ${creatorId} の公開対象ロスターを確認できません。`);
   }
   return data;
@@ -86,7 +91,8 @@ async function runDeactivation() {
 
 async function runIngest() {
   const creators = new Map();
-  for (const creatorId of allowedCreators.keys()) creators.set(creatorId, await requireAuthorizedCreator(creatorId));
+  const targetCreatorIds = [...allowedCreators.keys()].filter((creatorId) => scopedCreatorId === null || creatorId === scopedCreatorId);
+  for (const creatorId of targetCreatorIds) creators.set(creatorId, await requireAuthorizedCreator(creatorId));
 
   const assets = [];
   const invalidFiles = [];

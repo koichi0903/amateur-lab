@@ -18,6 +18,7 @@ import {
 } from "@/lib/myfansPublic";
 
 export const revalidate = 300;
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "myfansのプランと新着を比較 | 発掘LAB",

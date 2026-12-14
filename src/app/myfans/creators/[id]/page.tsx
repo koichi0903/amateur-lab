@@ -49,8 +49,9 @@ function WorkGroup({ title, works, creator, links }: {
 }
 
 async function findCreator(id: string) {
-  const data = await getMyfansPublicData();
-  const creator = data.creators.find((item) => myfansHandle(item).toLowerCase() === decodeURIComponent(id).toLowerCase());
+  const handle = decodeURIComponent(id);
+  const data = await getMyfansPublicData({ creatorHandle: handle });
+  const creator = data.creators.find((item) => myfansHandle(item).toLowerCase() === handle.toLowerCase());
   return { data, creator };
 }
 
