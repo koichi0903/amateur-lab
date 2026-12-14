@@ -46,6 +46,11 @@ const TASKS = {
   "amateur-limited-time-sale": { label: "素人期間限定セール取得", path: "/api/cron/fanza-amateur-limited-time-sale", scheduleToken: true },
 };
 
+TASKS["amateur-mp4-completion"] = {
+  label: "素人作品MP4補完",
+  path: "/api/admin/fanza-amateur-mp4-completion",
+};
+
 const ALL_TASKS = [
   "reserve",
   "new",
@@ -60,7 +65,7 @@ const ALL_TASKS = [
 ];
 
 const TASK_GROUPS = {
-  "daily-0030": ["reserve", "new", "old", "sale", "ended-sale", "ranking", "amateur-limited-time-sale"],
+  "daily-0030": ["reserve", "new", "old", "sale", "ended-sale", "ranking", "amateur-limited-time-sale", "amateur-mp4-completion"],
   "daily-1030": ["sale", "ended-sale", "ranking", "score", "amateur-api-catalog", "amateur-limited-time-sale"],
   // This Windows task fires Tuesday and Friday at 18:00. Keep the two jobs
   // sequential in one runner to avoid competing for the local-update mutex.
@@ -653,11 +658,49 @@ async function run(taskName) {
     console.log("[完了] " + task.label + " " + Number(run.fetched_item_count ?? 0).toLocaleString("ja-JP") + "件");
   }
 
+  async function executeAmateurMp4Completion(task) {
+    const username = process.env.ADMIN_USERNAME?.trim();
+    const password = process.env.ADMIN_PASSWORD?.trim();
+    if (!username || !password) throw new Error("素人MP4定期実行にはADMIN_USERNAMEとADMIN_PASSWORDが必要です。");
+    const headers = {
+      authorization: `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`,
+    };
+    const send = async (body) => {
+      const response = await postWithoutTimeout(`http://127.0.0.1:${port}${task.path}`, {
+        headers,
+        body: JSON.stringify(body),
+      });
+      let result;
+      try { result = JSON.parse(response.text); }
+      catch { result = { message: response.text }; }
+      if (!response.ok || result.error) throw new Error(result.error || `${task.label} failed (HTTP ${response.status})`);
+      if (!result.run?.id || !result.run?.status) throw new Error(`${task.label}から有効なrun状態が返りませんでした。`);
+      return result.run;
+    };
+
+    console.log(`\n[開始] ${task.label}`);
+    let run = await send({ action: "start", runType: "daily_incremental" });
+    let pageCount = 0;
+    while (run.status === "running" && !interrupted) {
+      if (pageCount >= 1_000) throw new Error(`${task.label}が1,000バッチを超えたため停止しました。run ${run.id} は再開できます。`);
+      run = await send({ action: "continue", runId: run.id });
+      pageCount += 1;
+      console.log(`[進捗] ${task.label} ${run.processed_count}/${run.target_count}件 · MP4取得 ${run.found_count}件`);
+    }
+    if (interrupted && run.status === "running") throw new Error(`${task.label}は中断されました。run ${run.id} は管理画面から再開できます。`);
+    if (run.status !== "completed") throw new Error(`${task.label}が完了状態ではありません (${run.status})`);
+    console.log(`[完了] ${task.label}: 対象 ${run.target_count}件 / 処理 ${run.processed_count}件 / 取得 ${run.found_count}件 / 動画なし確定 ${run.no_video_count}件 / 失敗試行 ${run.failed_attempt_count}件`);
+  }
+
   async function executeTask(name) {
     const task = TASKS[name];
     await reportProgress(`${task.label}を実行中`);
     if (name === "amateur-api-catalog") {
       await executeAmateurApiCatalog(task);
+      return;
+    }
+    if (name === "amateur-mp4-completion") {
+      await executeAmateurMp4Completion(task);
       return;
     }
     let batch = 0;

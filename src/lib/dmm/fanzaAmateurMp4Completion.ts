@@ -10,8 +10,9 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 // the per-request browser startup overhead.
 const BATCH_SIZE = 6;
 const PAGE_CONCURRENCY = 3;
+const MAX_TARGETS_PER_RUN = 1_000;
 const RUN_FIELDS = "id,run_type,status,target_count,processed_count,found_count,no_video_count,failed_attempt_count,last_error,started_at,updated_at,completed_at";
-const WORK_FIELDS = "content_id,title,api_date,api_url,mp4_attempt_count,mp4_last_attempt_run_id";
+const WORK_FIELDS = "content_id,title,api_date,api_url,rank,mp4_attempt_count,mp4_last_attempt_run_id";
 
 export type FanzaAmateurMp4RunType = "daily_incremental" | "weekly_full";
 export type FanzaAmateurMp4Run = {
@@ -34,18 +35,12 @@ type Mp4Target = {
   title: string | null;
   api_date: string | null;
   api_url: string | null;
+  rank: number | null;
   mp4_attempt_count: number;
   mp4_last_attempt_run_id: string | null;
 };
 
-function jstDateOffset(days: number) {
-  const date = new Date(Date.now() + 9 * 60 * 60 * 1000);
-  date.setUTCHours(0, 0, 0, 0);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
-
-async function queryEligibleCount(runType: FanzaAmateurMp4RunType, runId?: string) {
+async function queryEligibleCount(runId?: string) {
   let query = supabaseAdmin
     .from("fanza_amateur_works")
     .select("content_id", { count: "exact", head: true })
@@ -53,7 +48,7 @@ async function queryEligibleCount(runType: FanzaAmateurMp4RunType, runId?: strin
     .eq("mp4_status", "pending")
     .is("mp4_url", null)
     .lt("mp4_attempt_count", 3);
-  if (runType === "daily_incremental") query = query.gte("api_date", jstDateOffset(-7)).lt("api_date", jstDateOffset(8));
+  // Drain the pending backlog, including older works, for either run mode.
   if (runId) query = query.or(`mp4_last_attempt_run_id.is.null,mp4_last_attempt_run_id.neq.${runId}`);
   const { count, error } = await query;
   if (error) throw new Error(`MP4補完対象件数を読み込めませんでした: ${error.message}`);
@@ -83,13 +78,10 @@ export async function getLatestFanzaAmateurMp4Run(runType: FanzaAmateurMp4RunTyp
 }
 
 export async function startFanzaAmateurMp4Run(runType: FanzaAmateurMp4RunType) {
-  if (runType !== "weekly_full") {
-    throw new Error("新規MP4補完は全対象の再照合のみ実行できます。日次新作補完は終了しました。");
-  }
   const active = await getActiveFanzaAmateurMp4Run();
   if (active) throw new Error("別のMP4補完が実行中です。進行中の処理を先に再開または完了してください。");
 
-  const targetCount = await queryEligibleCount(runType);
+  const targetCount = Math.min(await queryEligibleCount(), MAX_TARGETS_PER_RUN);
   const { data, error } = await supabaseAdmin
     .from("fanza_amateur_mp4_runs")
     .insert({ run_type: runType, target_count: targetCount, status: "running" })
@@ -153,10 +145,10 @@ async function loadTargets(run: FanzaAmateurMp4Run): Promise<Mp4Target[]> {
     .is("mp4_url", null)
     .lt("mp4_attempt_count", 3)
     .or(`mp4_last_attempt_run_id.is.null,mp4_last_attempt_run_id.neq.${run.id}`)
+    .order("rank", { ascending: true, nullsFirst: false })
     .order("api_date", { ascending: false, nullsFirst: false })
     .order("content_id", { ascending: true })
-    .limit(BATCH_SIZE);
-  if (run.run_type === "daily_incremental") query = query.gte("api_date", jstDateOffset(-7)).lt("api_date", jstDateOffset(8));
+    .limit(Math.min(BATCH_SIZE, Math.max(0, run.target_count - run.processed_count)));
   const { data, error } = await query;
   if (error) throw new Error(`MP4補完対象を読み込めませんでした: ${error.message}`);
   return (data ?? []) as Mp4Target[];
@@ -242,7 +234,7 @@ export async function continueFanzaAmateurMp4Run(runId: string) {
   }
 
   run = await markExhaustedAsNoVideo(run);
-  const remaining = await queryEligibleCount(run.run_type, run.id);
-  if (remaining === 0) return updateRun(run, { status: "completed", completed_at: new Date().toISOString(), last_error: null });
+  const remaining = await queryEligibleCount(run.id);
+  if (remaining === 0 || run.processed_count >= run.target_count) return updateRun(run, { status: "completed", completed_at: new Date().toISOString(), last_error: null });
   return run;
 }

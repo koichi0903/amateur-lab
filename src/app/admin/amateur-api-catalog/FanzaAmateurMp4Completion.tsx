@@ -21,7 +21,7 @@ type RunsResponse = { runs: Record<RunType, Mp4Run | null>; activeRun: Mp4Run | 
 type RunResponse = { run: Mp4Run | null; error?: string };
 
 const LABELS: Record<RunType, string> = {
-  daily_incremental: "日次・新作MP4補完",
+  daily_incremental: "日次・pending MP4補完",
   weekly_full: "週次・全作品MP4補完",
 };
 
@@ -111,7 +111,7 @@ export default function FanzaAmateurMp4Completion() {
     return (
       <article key={runType} className="rounded-2xl border border-violet-900 bg-zinc-900 p-5">
         <div className="flex items-start justify-between gap-3">
-          <div><p className="text-xs font-black tracking-[0.14em] text-violet-300">{runType === "daily_incremental" ? "DAILY NEW WORKS" : "WEEKLY FULL CATALOG"}</p><h3 className="mt-2 text-lg font-black">{LABELS[runType]}</h3></div>
+          <div><p className="text-xs font-black tracking-[0.14em] text-violet-300">{runType === "daily_incremental" ? "DAILY PENDING WORKS" : "WEEKLY PENDING WORKS"}</p><h3 className="mt-2 text-lg font-black">{LABELS[runType]}</h3></div>
           <span className="rounded-full bg-zinc-800 px-3 py-1 text-xs font-bold">{status}</span>
         </div>
         <p className="mt-3 text-sm leading-6 text-zinc-300">{description}</p>
@@ -138,11 +138,11 @@ export default function FanzaAmateurMp4Completion() {
       <h2 className="mt-2 text-2xl font-black">素人作品 MP4リンク補完</h2>
       <p className="mt-3 max-w-4xl text-sm leading-6 text-zinc-300">APIに含まれない公式MP4リンクを、既存と同じ商品ページ・プレイヤー検出方法で確認し、素人専用テーブルに保存します。MP4取得済みと動画なし確定の作品は再処理しません。失敗は実行ごとに1回だけ記録し、3回目で動画なしとして終了します。</p>
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
-        {renderCard("daily_incremental", "新着作品のMP4リンクを補完します。失敗作品は同じ実行中に繰り返さず、次の日次実行で再試行できます。", "今日の7日前〜7日後")}
-        {renderCard("weekly_full", "全掲載中作品のうち、MP4未取得で試行回数が3回未満の作品を補完します。", "素人専用テーブルの未処理作品")}
+        {renderCard("daily_incremental", "掲載中でMP4未取得の作品を優先順に処理します。", "rank昇順・api_date新しい順、最大1,000件")}
+        {renderCard("weekly_full", "掲載中作品の未取得MP4を試行回数が少ない順に処理します。", "rank昇順・api_date新しい順、最大1,000件")}
       </div>
       {message && <p role="status" className="mt-4 rounded-xl bg-zinc-950 p-4 text-sm leading-6 text-zinc-200">{message}</p>}
-      <p className="mt-4 text-[11px] leading-5 text-zinc-500">ローカル管理画面から手動で開始する処理です。週次/日次の自動スケジュールは設定しません。MP4 URLは期限付きの場合があるため、保存リンクの再生可否は取得後に別途確認が必要です。</p>
+      <p className="mt-4 text-[11px] leading-5 text-zinc-500">管理画面から手動起動でき、Update Managerの日次グループからも自動実行されます。対象上限は1回1,000件です。MP4 URLは未取得作品にのみ追加します。</p>
     </section>
   );
 }

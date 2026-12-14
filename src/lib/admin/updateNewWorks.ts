@@ -159,7 +159,12 @@ async function registerMissingNewWorks(
         try {
           let item: Awaited<ReturnType<typeof getDmmItem>>;
           try {
-            item = await retryEmptyResultOnce(() => getDmmItem(product.productId));
+            item = await retryEmptyResultOnce(
+              () => getDmmItem(product.productId),
+              () => console.warn(
+                `[NEW_REGISTER_RETRY] DMM APIの検索結果が空のため1回だけ再試行 ${product.productId}`,
+              ),
+            );
           } catch (error) {
             failures.push({
               productId: product.productId,
@@ -173,7 +178,7 @@ async function registerMissingNewWorks(
           if (!item) {
             failures.push({
               productId: product.productId,
-              reason: "DMM APIから作品情報を取得できませんでした",
+              reason: "DMM APIの商品情報が見つからず、次回の新作更新で再試行",
               severity: "warning",
             });
             console.warn("[NEW_REGISTER_DEFERRED] DMM API未取得、次回の新作更新で再試行 " + product.productId);
@@ -291,19 +296,20 @@ export async function updateNewWorks() {
           registrationFailures.at(-1)!.productId,
           message,
         );
-        const fatalFailures = registrationFailures.filter((failure) => failure.severity !== "warning");
-        const exceededMissLimit = exceedsNewRegisterMissLimit(products.length, registrationFailures.length);
-        if (fatalFailures.length > 0 || exceededMissLimit) {
+        const warnings = registrationFailures.filter((failure) => failure.severity === "warning");
+        const hasFatalFailures = registrationFailures.some((failure) => failure.severity !== "warning");
+        const warningMessage = newRegisterWarningMessage(warnings.length);
+
+        if (hasFatalFailures || exceedsNewRegisterMissLimit(products.length, warnings.length)) {
           throw new NewWorkPartialUpdateError(
-            message.replace(/^INFO: /, "") + "。個別失敗数が許容上限を超えたため新作工程を失敗扱いにしました。",
+            `${message.replace(/^INFO: /, "")}。登録に失敗した作品を確認してください。`,
             registrationFailures.map((failure) => failure.productId),
           );
         }
 
-        const warningMessage = newRegisterWarningMessage(registrationFailures.length);
         await finishJob(
           JOBS.NEW_UPDATE,
-          warningMessage ? message + "。これらの作品は次回の新作更新で再試行します。" : message,
+          warningMessage ? `${message}。${warningMessage}` : message,
         );
         return {
           workIds: updatedWorkIds,
@@ -459,6 +465,8 @@ export async function updateNewWorks() {
       console.log(`${current}/${works.length}`);
     }
 
+    const deferredRegistrationFailures = failures.filter((failure) => failure.severity === "warning");
+    const fatalFailures = failures.filter((failure) => failure.severity !== "warning");
     const unresolvedCount = priorUnresolvedCount + failures.length;
     const failureExamples = [...new Set([
       ...priorFailureExamples,
@@ -475,7 +483,6 @@ export async function updateNewWorks() {
       priorResultsUnknown,
     });
 
-    const fatalFailures = failures.filter((failure) => failure.severity !== "warning");
     const exceededMissLimit = exceedsNewRegisterMissLimit(
       Math.max(products.length, works.length + registrationFailures.length),
       unresolvedCount,
@@ -494,7 +501,7 @@ export async function updateNewWorks() {
     const warningMessage = newRegisterWarningMessage(unresolvedCount);
     await finishJob(
       JOBS.NEW_UPDATE,
-      warningMessage ? `${resultSummary}。これらの作品は次回の新作更新で再試行します。` : resultSummary,
+      warningMessage ? `${resultSummary}。${warningMessage}` : resultSummary,
     );
     try {
       await notifySeriesAlertsForProducts(updatedWorkIds);
@@ -502,10 +509,7 @@ export async function updateNewWorks() {
       console.error("[push] series notifications failed", notificationError);
     }
     console.log("新作更新完了");
-    return {
-      workIds: updatedWorkIds,
-      ...(warningMessage ? { warning: warningMessage } : {}),
-    };
+    return { workIds: updatedWorkIds, ...(warningMessage ? { warning: warningMessage } : {}) };
   } catch (error) {
     console.error("updateNewWorks エラー:", error);
 

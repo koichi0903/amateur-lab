@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { BIJYO_MANUAL_PAGE_SIZE, offsetPageBounds } from "@/lib/bijyoPagination";
-import { buildBijyoReplyText } from "@/lib/bijyoReservedWorkflow";
+import { buildBijyoReplyText, canCheckBijyoOfficialSale, withBijyoOfficialSaleName, withBijyoStoredSaleName, type BijyoStoredSaleCampaign } from "@/lib/bijyoReservedWorkflow";
+import { getDmmItem } from "@/lib/dmm/getDmmItem";
 
 const BIJYO_ACCOUNT = "bijyo1010";
 const JOB_SELECT = "id,work_id,kind,slot_date,slot_index,scheduled_at,status,trim_start_seconds,trim_status,trim_reason,trim_failure_reason,main_text,reply_text,x_post_id,posted_at,failure_reason,skip_reason";
@@ -13,6 +14,7 @@ type Work = {
   release_date: string;
   sample_movie_url: string;
   product_id: string | null;
+  sale_end_at: string | null;
 };
 
 type ManualJob = {
@@ -77,7 +79,7 @@ export async function getBijyoManualJobsPage(page = 1, traceId = crypto.randomUU
   const worksStartedAt = performance.now();
   console.info(`[bijyo-manual-jobs] trace=${traceId} stage=works-query-start ids=${workIds.length}`);
   const worksResult = workIds.length
-    ? await supabaseAdmin.from("works").select("id,title,stage,created_at,release_date,sample_movie_url,product_id").in("id", workIds)
+    ? await supabaseAdmin.from("works").select("id,title,stage,created_at,release_date,sample_movie_url,product_id,sale_end_at").in("id", workIds)
     : { data: [], error: null };
   if (worksResult.error) {
     const errorCode = typeof worksResult.error.code === "string" ? worksResult.error.code : "unknown";
@@ -88,10 +90,31 @@ export async function getBijyoManualJobsPage(page = 1, traceId = crypto.randomUU
   const works = (worksResult.data ?? []) as Work[];
   console.info(`[bijyo-manual-jobs] trace=${traceId} stage=works-query-done ms=${elapsedMs(worksStartedAt)} rows=${works.length} error=false`);
   const worksById = new Map(works.map((work) => [work.id, work]));
-  const jobs = rows.map((row) => {
-    const workId = Number(row.work_id);
-    return { ...row, reply_text: buildBijyoReplyText(workId), work: worksById.get(workId) ?? null } as unknown as ManualJob;
+  const now = new Date();
+  const campaignWorkIds = rows.flatMap((row) => {
+    const id = Number(row.work_id);
+    const work = worksById.get(id);
+    return work && typeof row.main_text === "string" && canCheckBijyoOfficialSale(row.main_text, work, now) ? [id] : [];
   });
+  const campaigns = campaignWorkIds.length
+    ? await supabaseAdmin.from("fanza_video_campaign_observations")
+      .select("work_id,product_id,title,starts_at,ends_at,observed_at").in("work_id", campaignWorkIds)
+    : { data: [], error: null };
+  const stored = new Map((campaigns.data ?? []).map((row) => [Number(row.work_id), row as BijyoStoredSaleCampaign]));
+  const jobs = await Promise.all(rows.map(async (row) => {
+    const workId = Number(row.work_id);
+    const work = worksById.get(workId) ?? null;
+    let mainText = typeof row.main_text === "string" ? row.main_text : "";
+    if (work?.product_id && canCheckBijyoOfficialSale(mainText, work, now)) {
+      const fromDb = withBijyoStoredSaleName(mainText, work, stored.get(workId), now);
+      if (fromDb !== mainText) mainText = fromDb;
+      else {
+        const official = await getDmmItem(work.product_id, { timeoutMs: 2000 }).catch(() => null);
+        mainText = withBijyoOfficialSaleName(mainText, work, official, now);
+      }
+    }
+    return { ...row, main_text: mainText, reply_text: buildBijyoReplyText(workId), work } as unknown as ManualJob;
+  }));
   const total = result.count ?? rows.length;
 
   return {

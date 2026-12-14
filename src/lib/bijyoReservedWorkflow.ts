@@ -274,6 +274,86 @@ export function buildBijyoSaleMainText(work: { title: string; sale_end_at: strin
   return `${work.title}\n🉐この作品今ならセール中 ${saleEndLabel}まで🉐`;
 }
 
+// Official schedule: https://video.dmm.co.jp/feature/half/
+const VERIFIED_YEAR_END_WAVES = [
+  { number: 1, start: "2026-12-11T10:00:00+09:00", end: "2026-12-14T09:59:00+09:00" },
+  { number: 2, start: "2026-12-14T10:10:00+09:00", end: "2026-12-16T09:59:00+09:00" },
+];
+const GENERIC_SALE_TEXT = "この作品今ならセール中";
+const MAX_CAMPAIGN_AGE_MS = 12 * 60 * 60 * 1000;
+type BijyoSaleWork = { product_id?: string | null; sale_end_at?: string | null };
+type BijyoDmmCampaign = { title?: string; date_begin?: string; date_end?: string };
+type BijyoDmmItem = { content_id: string; campaign?: BijyoDmmCampaign | BijyoDmmCampaign[] };
+export type BijyoStoredSaleCampaign = {
+  product_id: string; title: string | null; starts_at: string | null; ends_at: string | null; observed_at: string;
+};
+
+function parseCampaignTime(value?: string) {
+  const match = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})$/.exec(value ?? "");
+  return match ? Date.parse(match[1] + "T" + match[2] + "+09:00") : Number.NaN;
+}
+
+function sameSaleMinute(actualEnd: number, expectedEnd: number) {
+  return Math.floor(actualEnd / 60_000) === Math.floor(expectedEnd / 60_000);
+}
+
+export function canCheckBijyoOfficialSale(text: string, work: BijyoSaleWork, now = new Date()) {
+  const end = parseBijyoSaleEnd(work.sale_end_at)?.getTime() ?? Number.NaN;
+  const label = formatBijyoSaleEndLabel(work.sale_end_at);
+  return Boolean(work.product_id && label && Number.isFinite(end)
+    && text.endsWith("\n🉐" + GENERIC_SALE_TEXT + " " + label + "まで🉐")
+    && now.getTime() < Math.floor(end / 60_000) * 60_000 + 60_000);
+}
+
+export function observeBijyoOfficialSale(
+  work: BijyoSaleWork, official: BijyoDmmItem | null, now = new Date(),
+): BijyoStoredSaleCampaign | null {
+  if (!work.product_id || official?.content_id !== work.product_id) return null;
+  const end = parseBijyoSaleEnd(work.sale_end_at)?.getTime() ?? Number.NaN;
+  const campaigns = Array.isArray(official.campaign) ? official.campaign : [official.campaign];
+  const valid = new Map<string, { title: string; starts_at: string; ends_at: string }>();
+  for (const campaign of campaigns) {
+    const title = typeof campaign?.title === "string" ? campaign.title.trim() : "";
+    const startMs = parseCampaignTime(campaign?.date_begin);
+    const endMs = parseCampaignTime(campaign?.date_end);
+    if (!title || title.length > 120 || /[\r\n\u0000-\u001f]/u.test(title)
+      || !Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs >= endMs
+      || now.getTime() < startMs || now.getTime() > endMs || !sameSaleMinute(endMs, end)) continue;
+    const row = { title, starts_at: new Date(startMs).toISOString(), ends_at: new Date(endMs).toISOString() };
+    valid.set(JSON.stringify(row), row);
+  }
+  const match = valid.size === 1 ? [...valid.values()][0] : null;
+  return { product_id: work.product_id, title: match?.title ?? null, starts_at: match?.starts_at ?? null,
+    ends_at: match?.ends_at ?? null, observed_at: now.toISOString() };
+}
+
+export function isFreshBijyoSaleObservation(row: BijyoStoredSaleCampaign | undefined, work: BijyoSaleWork, now = new Date()) {
+  if (!row || row.product_id !== work.product_id) return false;
+  const age = now.getTime() - Date.parse(row.observed_at);
+  return age >= 0 && age < MAX_CAMPAIGN_AGE_MS;
+}
+
+export function withBijyoStoredSaleName(
+  text: string, work: BijyoSaleWork, row: BijyoStoredSaleCampaign | null | undefined, now = new Date(),
+) {
+  if (!canCheckBijyoOfficialSale(text, work, now) || !row?.title || !row.starts_at || !row.ends_at
+    || !isFreshBijyoSaleObservation(row, work, now)) return text;
+  const start = Date.parse(row.starts_at);
+  const end = Date.parse(row.ends_at);
+  const saleEnd = parseBijyoSaleEnd(work.sale_end_at)?.getTime() ?? Number.NaN;
+  if (!(start <= now.getTime() && now.getTime() <= end && sameSaleMinute(end, saleEnd))) return text;
+  const wave = row.title.normalize("NFKC") === "50%OFFキャンペーン"
+    ? VERIFIED_YEAR_END_WAVES.find((w) => start === Date.parse(w.start) && sameSaleMinute(end, Date.parse(w.end)))
+    : undefined;
+  const label = wave ? "FANZA 年末年始の動画50%OFFキャンペーン 第" + wave.number + "弾" : row.title;
+  const i = text.lastIndexOf("\n");
+  return text.slice(0, i) + text.slice(i).replace(GENERIC_SALE_TEXT, () => label);
+}
+
+export function withBijyoOfficialSaleName(text: string, work: BijyoSaleWork, official: BijyoDmmItem | null, now = new Date()) {
+  return withBijyoStoredSaleName(text, work, observeBijyoOfficialSale(work, official, now), now);
+}
+
 export function buildBijyoReplyText(workId: number) {
   const key = encodeURIComponent(bijyoPostTrackingKey(workId));
   return `👇作品の続き、セール価格推移はこちら\nhttps://amateur-lab.vercel.app/works/${workId}?from=x&x_post=${key}`;

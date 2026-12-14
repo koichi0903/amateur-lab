@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { BIJYO_RESERVED_REGISTRATION_WINDOW_MS, bijyoManualIdempotencyKey, buildBijyoMainText, buildBijyoReplyText, evaluateBijyoFutureOperation, filterBijyoReservedQueueWorks, filterRecentReleaseWorks, isBijyoFutureOperationEligible, isBijyoManualCandidate, isBijyoReservedQueueEligible, isBijyoReservedRegistrationRecent, pageBijyoReservedQueueWorks, recentReleaseDateRange } from "./bijyoReservedWorkflow.ts";
+import { BIJYO_RESERVED_REGISTRATION_WINDOW_MS, bijyoManualIdempotencyKey, buildBijyoMainText, buildBijyoReplyText, withBijyoOfficialSaleName, evaluateBijyoFutureOperation, filterBijyoReservedQueueWorks, filterRecentReleaseWorks, isBijyoFutureOperationEligible, isBijyoManualCandidate, isBijyoReservedQueueEligible, isBijyoReservedRegistrationRecent, pageBijyoReservedQueueWorks, recentReleaseDateRange } from "./bijyoReservedWorkflow.ts";
 import { BIJYO_RESERVED_QUEUE_PAGE_SIZE, BIJYO_SECTION_ORDER, HISTORY_PAGE_SIZE, UPCOMING_RELEASE_INITIAL_LIMIT, UPCOMING_RELEASE_PAGE_SIZE, historyBlockStart, visibleUpcomingReleaseCount } from "../app/admin/bijyo-reserved/ui.ts";
 
 test("手動追加のidempotency keyは同じworkで安定する", () => {
@@ -231,4 +231,19 @@ test("手動追加カードは内部条件の長文を表示せず、サーバ�
   assert.match(server, /!isBijyoManualCandidate\(work,/);
   assert.match(server, /code: "candidate_unavailable"/);
   assert.match(server, /new Set\(jobs\.jobs\.map\(\(job\) => job\.work_id\)\)/);
+});
+
+test("公式の作品IDとセール期間が一致する第2弾だけ名前に置き換える", () => {
+  const text = "作品A\n🉐この作品今ならセール中 12月16日09:59まで🉐";
+  const work = { product_id: "snos00399", sale_end_at: "2026-12-16T00:59:00" };
+  const campaign = { title: "50％OFFキャンペーン", date_begin: "2026-12-14 10:10:00", date_end: "2026-12-16 09:59:59" };
+  const official = { content_id: work.product_id, campaign: [campaign] };
+  const now = new Date("2026-12-14T14:22:00+09:00");
+  assert.equal(withBijyoOfficialSaleName(text, work, official, now),
+    "作品A\n🉐FANZA 年末年始の動画50%OFFキャンペーン 第2弾 12月16日09:59まで🉐");
+  assert.equal(withBijyoOfficialSaleName(text, work, null, now), text);
+  assert.equal(withBijyoOfficialSaleName(text, work, { ...official, content_id: "unrelated" }, now), text);
+  assert.equal(withBijyoOfficialSaleName(text, work, { ...official, campaign: [{ ...campaign, date_begin: "2026-12-14 10:11:00" }] }, now), text.replace("この作品今ならセール中", "50％OFFキャンペーン"));
+  assert.equal(withBijyoOfficialSaleName(text, work, official, new Date("2026-12-16T10:00:00+09:00")), text);
+  assert.equal(withBijyoOfficialSaleName("予約作品", work, official, now), "予約作品");
 });
