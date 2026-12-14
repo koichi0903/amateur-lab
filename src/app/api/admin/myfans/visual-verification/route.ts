@@ -30,10 +30,6 @@ function renderStatusValue(value: unknown) {
 const GATE_REASONS = /sensitive|login|challenge|blocked/i;
 type ClaimedQueueItem = { id: number; quote_candidate_id: number; source_url: string; media_type: string; attempt_count: number; claim_token: string | null };
 
-function queueLog(event: string, fields: Record<string, unknown> = {}) {
-  console.info("[MYFANS_VISUAL_QUEUE]", JSON.stringify({ event, at: new Date().toISOString(), ...fields }));
-}
-
 async function ensureQueue(payload: Record<string, unknown>) {
   const approvedMediaId = numberValue(payload.approvedMediaId, 0) || null;
   const batchSize = 5;
@@ -103,17 +99,14 @@ async function controlQueue(payload: Record<string, unknown>) {
 }
 
 async function selectCompanionBatch(payload: Record<string, unknown>) {
-  const startedAt = Date.now();
   const limit = 5;
   const queue = await ensureQueue({ ...payload, batchSize: limit });
   if (["paused", "cancelled", "completed"].includes(queue.status)) return NextResponse.json({ ok: true, analyzerVersion: MYFANS_VISUAL_ANALYZER_VERSION, checked: 0, paused: queue.status === "paused", job: queue, candidates: [] });
   if (queue.status === "pending") await supabaseAdmin.from("myfans_visual_verification_jobs").update({ status: "running", started_at: new Date().toISOString() }).eq("id", queue.id);
   const claimToken = randomUUID();
-  const claimStartedAt = Date.now();
   const { data: claimedItems, error: queueError } = await supabaseAdmin.rpc("claim_myfans_visual_verification_batch", { p_job_id: queue.id, p_requested_limit: limit, p_claim_token: claimToken });
   if (queueError) throw queueError;
   const queueItems = (claimedItems ?? []) as ClaimedQueueItem[];
-  queueLog("claim", { jobId: queue.id, claimed: queueItems.length, claimMs: Date.now() - claimStartedAt });
   const ids = (queueItems ?? []).map((item) => item.quote_candidate_id);
   const candidateQuery = supabaseAdmin
     .from("myfans_quote_candidates")
@@ -128,7 +121,6 @@ async function selectCompanionBatch(payload: Record<string, unknown>) {
     const { error: releaseError } = await supabaseAdmin.from("myfans_visual_verification_queue").update({ status: "pending", claim_token: null, claimed_at: null, claim_expires_at: null, updated_at: new Date().toISOString() }).in("id", unselectedIds).eq("job_id", queue.id).eq("claim_token", claimToken);
     if (releaseError) throw releaseError;
   }
-  queueLog("select_ack", { jobId: queue.id, claimed: queueItems.length, selected: candidates.length, totalMs: Date.now() - startedAt });
   return NextResponse.json({
     ok: true,
     analyzerVersion: MYFANS_VISUAL_ANALYZER_VERSION,
@@ -149,7 +141,6 @@ async function selectCompanionBatch(payload: Record<string, unknown>) {
 }
 
 async function saveCompanionEvidence(payload: Record<string, unknown>) {
-  const startedAt = Date.now();
   const id = numberValue(payload.id, 0);
   if (!id) return NextResponse.json({ error: "candidate idが不正です。" }, { status: 400 });
   const evidence = payload.evidence && typeof payload.evidence === "object" ? payload.evidence as Record<string, unknown> : {};
@@ -174,7 +165,6 @@ async function saveCompanionEvidence(payload: Record<string, unknown>) {
     inspected_url: cleanText(evidence.inspectedUrl, 240),
     media_type: cleanText(evidence.mediaType, 20),
   };
-  const candidateUpdateStartedAt = Date.now();
   const { error } = await supabaseAdmin
     .from("myfans_quote_candidates")
     .update({
@@ -186,7 +176,6 @@ async function saveCompanionEvidence(payload: Record<string, unknown>) {
     })
     .eq("id", id);
   if (error) throw error;
-  queueLog("candidate_saved", { candidateId: id, status, candidateUpdateMs: Date.now() - candidateUpdateStartedAt });
   let resolvedQueueJobId = queueJobId;
   let resolvedQueueItemId = queueItemId;
   let resolvedClaimToken = cleanText(payload.claimToken, 80);
@@ -205,7 +194,6 @@ async function saveCompanionEvidence(payload: Record<string, unknown>) {
       resolvedQueueJobId = Number(legacyQueueItem.job_id);
       resolvedQueueItemId = Number(legacyQueueItem.id);
       resolvedClaimToken = resolvedClaimToken || String(legacyQueueItem.claim_token || "");
-      queueLog("legacy_claim_reconciled", { candidateId: id, queueJobId: resolvedQueueJobId, queueItemId: resolvedQueueItemId });
     }
   }
   let queuePaused = false;
@@ -224,7 +212,6 @@ async function saveCompanionEvidence(payload: Record<string, unknown>) {
     const batchSize = Math.max(1, Number(job?.batch_size ?? 5));
     batchComplete = !queuePaused && (count ?? 0) > 0 && (count ?? 0) % batchSize === 0;
     const nextStatus = queuePaused || batchComplete ? "paused" : undefined;
-    const jobUpdateStartedAt = Date.now();
     const { error: jobUpdateError } = await supabaseAdmin.from("myfans_visual_verification_jobs").update({
       ...(status === "verified" ? { verified_count: (job?.verified_count ?? 0) + 1 } : {}),
       ...(status === "partial" ? { partial_count: (job?.partial_count ?? 0) + 1 } : {}),
@@ -237,7 +224,6 @@ async function saveCompanionEvidence(payload: Record<string, unknown>) {
       updated_at: new Date().toISOString(),
     }).eq("id", resolvedQueueJobId);
     if (jobUpdateError) throw jobUpdateError;
-    queueLog("evidence_saved", { jobId: resolvedQueueJobId, queueItemId: resolvedQueueItemId, status, terminalCount: count ?? 0, queuePaused: queuePaused || batchComplete, jobUpdateMs: Date.now() - jobUpdateStartedAt, totalMs: Date.now() - startedAt });
   }
   return NextResponse.json({ ok: true, id, status, visualRenderStatus: renderStatusValue(payload.visualRenderStatus), analysis, queuePaused: queuePaused || batchComplete });
 }

@@ -205,16 +205,6 @@ export async function GET(request: Request) {
         responseShape === "valid" && result ? "valid" : "invalid",
     };
 
-    console.info("DMM API diagnostic", {
-      requestedKeyword: keyword,
-      endpoint,
-      httpStatus: diagnostic.httpStatus,
-      logicalStatus: diagnostic.logicalStatus,
-      logicalCode: diagnostic.logicalCode,
-      totalCount: diagnostic.totalCount,
-      itemsLength: diagnostic.itemsLength,
-      responseShape: diagnostic.responseShape,
-    });
 
     return {
       response,
@@ -340,7 +330,6 @@ export async function GET(request: Request) {
 
   diagnostics.finalSource = searchMode === "actress" ? "actress" : finalItems.length > 0 ? "keyword" : "none";
   diagnostics.normalizedFinalItemsLength = finalItems.length;
-  console.info("DMM search diagnostics", diagnostics);
 
   return NextResponse.json({
     success: true,

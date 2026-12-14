@@ -83,7 +83,7 @@ const WORK_DETAIL_COLUMNS = [
   "sample_movie_url", "long_hit_rank", "url",
 ].join(",");
 
-export const revalidate = 900;
+export const revalidate = 100800;
 
 function isValidWorkId(id: string): boolean {
   return /^\d{1,10}$/.test(id);

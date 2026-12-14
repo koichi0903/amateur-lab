@@ -87,10 +87,7 @@ export async function POST(request: NextRequest) {
     for (let offset = 0; offset < works.length; offset += parallel) {
       const batch = works.slice(offset, offset + parallel);
       const batchResults = await Promise.all(
-        batch.map(async (work, batchIndex) => {
-          console.log(
-            `[local-playwright-update] ${offset + batchIndex + 1}/${works.length} ${work.product_id}`,
-          );
+        batch.map(async (work) => {
 
           try {
             const status = await updatePlaywrightItem(

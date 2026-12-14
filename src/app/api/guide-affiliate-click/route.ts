@@ -91,14 +91,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not record guide CTA click" }, { status: 503 });
   }
 
-  console.info("[guide-affiliate-click] recorded", {
-    requestId,
-    clickId: data.id,
-    guideSlug,
-    ctaKey,
-    nativePing: isNativePing,
-    affiliateId: HAKKUTSU_SITE_DMM_AFFILIATE_ID,
-  });
 
   // Tracking success must never delay the outbound affiliate link.
   return new NextResponse(null, { status: 204 });

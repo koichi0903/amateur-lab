@@ -10,7 +10,6 @@ export async function POST() {
   if (blocked) return blocked;
 
   try {
-    console.log("===== セール更新開始 =====");
 
     const result = await updateSaleWorks();
 
@@ -23,7 +22,6 @@ export async function POST() {
       : null;
     if (warning) console.warn(`[SALE_LIST_WARNING] ${warning}`);
 
-    console.log("===== セール更新完了 =====");
 
     return NextResponse.json({
       success: true,

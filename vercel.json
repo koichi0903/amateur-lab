@@ -1,10 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "ignoreCommand": "node scripts/vercel-ignore-build.mjs",
-  "crons": [
-    {
-      "path": "/api/cron/social-publishing",
-      "schedule": "* * * * *"
-    }
-  ]
+  "ignoreCommand": "node scripts/vercel-ignore-build.mjs"
 }
