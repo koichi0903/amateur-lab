@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { revalidatePublicCacheForTasks } from "@/lib/admin/revalidatePublicCache";
 import { blockVercelAdminUpdate } from "@/lib/admin/updateGuard";
-import { fillSampleMovieUrls } from "@/lib/admin/fillSampleMovieUrls";
+import { fillSampleMovieUrls, type SampleMovieFillMode } from "@/lib/admin/fillSampleMovieUrls";
 import { formatUnknownError } from "@/lib/errorMessage";
 
 export const runtime = "nodejs";
@@ -12,12 +12,12 @@ const requestState = globalThis as typeof globalThis & {
   __sampleMovieFillRequestActive?: boolean;
 };
 
-async function runSampleMovieWorker() {
+async function runSampleMovieWorker(mode: SampleMovieFillMode) {
   try {
     let completed = false;
 
     while (!completed) {
-      const result = await fillSampleMovieUrls();
+      const result = await fillSampleMovieUrls(mode);
       completed = result.completed;
 
       try {
@@ -36,7 +36,7 @@ async function runSampleMovieWorker() {
   }
 }
 
-export async function POST() {
+export async function POST(request: Request) {
   const blocked = blockVercelAdminUpdate();
   if (blocked) return blocked;
 
@@ -51,8 +51,9 @@ export async function POST() {
     );
   }
 
+  const mode: SampleMovieFillMode = new URL(request.url).searchParams.get("mode") === "retry" ? "retry" : "all";
   requestState.__sampleMovieFillRequestActive = true;
-  void runSampleMovieWorker();
+  void runSampleMovieWorker(mode);
 
   return NextResponse.json(
     {

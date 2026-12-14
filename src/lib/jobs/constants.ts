@@ -26,6 +26,7 @@ SCORE: "score",
   MISSING_PRICES: "missing_prices",
 
   SAMPLE_MOVIE: "sample_movie",
+  SAMPLE_MOVIE_RETRY: "sample_movie_retry",
 
 } as const;
 

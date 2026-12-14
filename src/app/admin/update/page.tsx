@@ -33,6 +33,56 @@ type UpdateResponse = {
   nextOffset?: number | null;
 };
 
+type SampleMovieSummary = {
+  asOf: string;
+  totalWorks: number;
+  urlPresent: number;
+  retryEligible: number;
+  checkedWithinSevenDays: number;
+  noVideo: number;
+  excluded: { discontinued: number; missingProductUrl: number; titleVr: number; seriesVr: number; genreVr: number; countsMayOverlap: boolean };
+};
+
+function SampleMovieSummaryPanel() {
+  const [summary, setSummary] = useState<SampleMovieSummary | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/sample-movie-summary", { cache: "no-store" })
+      .then(async (response) => {
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error ?? "内訳を取得できませんでした。");
+        if (active) setSummary(payload as SampleMovieSummary);
+      })
+      .catch((reason: unknown) => {
+        if (active) setError(reason instanceof Error ? reason.message : "内訳を取得できませんでした。");
+      });
+    return () => { active = false; };
+  }, []);
+
+  const number = (value: number) => value.toLocaleString("ja-JP");
+  return (
+    <section className="mb-6 rounded-xl border border-zinc-800 bg-zinc-900 p-5">
+      <h2 className="font-bold text-white">通常サンプル動画の状態内訳</h2>
+      {error ? <p className="mt-3 text-sm text-rose-300">{error}</p> : !summary ? <p className="mt-3 text-sm text-zinc-400">読み込み中…</p> : (
+        <>
+          <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {[["全作品", summary.totalWorks], ["URLあり", summary.urlPresent], ["週次再試行対象", summary.retryEligible], ["7日以内に確認", summary.checkedWithinSevenDays], ["no_video", summary.noVideo]].map(([label, value]) => (
+              <div key={label} className="rounded-lg bg-zinc-950 p-3"><dt className="text-xs text-zinc-400">{label}</dt><dd className="mt-1 font-black text-white">{number(value as number)}</dd></div>
+            ))}
+          </dl>
+          <div className="mt-4 text-xs text-zinc-400">
+            <span className="font-bold text-zinc-300">除外理由（各件数は重複を含みます）:</span>{" "}
+            DISCONTINUED {number(summary.excluded.discontinued)} / 商品URL欠損 {number(summary.excluded.missingProductUrl)} / タイトルVR {number(summary.excluded.titleVr)} / シリーズVR {number(summary.excluded.seriesVr)} / ジャンルVR {number(summary.excluded.genreVr)}
+          </div>
+          <p className="mt-2 text-[11px] text-zinc-500">集計時刻: {new Date(summary.asOf).toLocaleString("ja-JP")}</p>
+        </>
+      )}
+    </section>
+  );
+}
+
 const PUBLIC_CACHE_TASKS = [
   "reserve",
   "new",
@@ -512,13 +562,30 @@ async function handleRunSchedule(
       },
       "sunday-1800": {
         label: "日曜18:00更新",
-        tasks: [["/api/update-missing-prices", "価格補完"]],
+        tasks: [["/api/update-missing-prices", "価格補完"], ["/api/admin/fill-sample-movie?mode=retry", "通常サンプル動画の週次再試行"]],
       },
     } as const;
     const selected = schedules[schedule];
     setRunningAll(true);
     try {
       for (const [url, label] of selected.tasks) {
+        if (url.includes("mode=retry")) {
+          const requestStartedAt = Date.now();
+          const response = await fetch(url, { method: "POST" });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok || payload.success === false) throw new Error(payload.message ?? `${label}を開始できませんでした。`);
+          const deadline = Date.now() + 12 * 60 * 60 * 1000;
+          while (Date.now() < deadline) {
+            const currentJobs = await loadJobs();
+            const retryJob = currentJobs.find((job) => job.job_name === "sample_movie_retry");
+            const isCurrentRun = retryJob?.started_at != null && Date.parse(retryJob.started_at) >= requestStartedAt - 1_000;
+            if (retryJob?.status === "completed" && isCurrentRun) break;
+            if (retryJob?.status === "failed" && isCurrentRun) throw new Error(retryJob.error_message ?? `${label}に失敗しました。`);
+            await new Promise((resolve) => setTimeout(resolve, 5_000));
+          }
+          if (Date.now() >= deadline) throw new Error(`${label}の監視が12時間でタイムアウトしました。`);
+          continue;
+        }
         await runUpdateUntilCompleted(url, label);
       }
       alert(`${selected.label}が完了しました。`);
@@ -661,6 +728,8 @@ const idleJobCount = displayedJobs.filter(
       <div className="mx-auto max-w-7xl p-10">
 
         <UpdateHeader />
+
+        <SampleMovieSummaryPanel />
 
         <ScheduleStatusPanel />
 

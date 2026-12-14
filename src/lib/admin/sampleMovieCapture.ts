@@ -33,19 +33,23 @@ export function shouldCaptureSampleMovie({
 export type SampleMovieOutcome =
   | { status: "found"; url: string; checkedAt: string }
   | { status: "confirmed-none"; checkedAt: string }
-  | { status: "failed-or-unchecked" };
+  | { status: "failed-or-unchecked"; checkedAt: string; errorCode: string };
 
-/** Return only safe DB fields; failed checks deliberately produce no update. */
+/** Return only safe DB fields; transport failures do not count as confirmed misses. */
 export function sampleMovieUpdateFor(outcome: SampleMovieOutcome): {
   sample_movie_url?: string;
   sample_movie_checked_at?: string;
-} | null {
-  if (outcome.status === "failed-or-unchecked") return null;
+  sample_movie_error_code?: string | null;
+} {
+  if (outcome.status === "failed-or-unchecked") {
+    return { sample_movie_checked_at: outcome.checkedAt, sample_movie_error_code: outcome.errorCode };
+  }
   if (outcome.status === "found") {
     return {
       sample_movie_url: outcome.url,
       sample_movie_checked_at: outcome.checkedAt,
+      sample_movie_error_code: null,
     };
   }
-  return { sample_movie_checked_at: outcome.checkedAt };
+  return { sample_movie_checked_at: outcome.checkedAt, sample_movie_error_code: null };
 }

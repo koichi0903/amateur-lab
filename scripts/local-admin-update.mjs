@@ -31,6 +31,7 @@ loadEnv({ path: resolve(process.cwd(), ".env.local"), quiet: true });
 
 const TASKS = {
   "reserve-full": { label: "Reserve full weekly pass", path: "/api/update-reserve?mode=full", jobName: "reserve" },
+  "sample-movie-retry": { label: "通常サンプル動画の週次再試行", path: "/api/admin/fill-sample-movie?mode=retry", jobName: "sample_movie_retry", backgroundJob: true },
   reserve: { label: "予約作品更新", path: "/api/update-reserve", jobName: "reserve" },
   new: { label: "新作更新", path: "/api/update-new", jobName: "new_update" },
   "semi-new": { label: "準新作更新", path: "/api/update-semi-new", jobName: "semi_new" },
@@ -71,7 +72,7 @@ const TASK_GROUPS = {
   // sequential in one runner to avoid competing for the local-update mutex.
   // Tuesday restores the semi-new price refresh; Friday runs both jobs.
   "tue-fri-1800": new Date().getDay() === 5 ? ["review", "semi-new"] : ["semi-new"],
-  "sunday-1800": ["reserve-full", "missing-prices"],
+  "sunday-1800": ["reserve-full", "missing-prices", "sample-movie-retry"],
 };
 
 const LOCAL_UPDATE_DIST_DIR = ".next-local-update-production-scheduled";
@@ -702,6 +703,37 @@ async function run(taskName) {
     if (name === "amateur-mp4-completion") {
       await executeAmateurMp4Completion(task);
       return;
+    }
+    if (task.backgroundJob) {
+      const requestStartedAt = Date.now();
+      const start = await requestScheduledTaskResult({
+        task,
+        baseUrl,
+        startedAt: requestStartedAt,
+        postWithoutTimeout,
+        isConnectionReset,
+        recoverDisconnectedTask,
+      });
+      if (start.kind !== "completed") throw new Error(`${task.label}の開始状態を確認できませんでした`);
+      const deadline = Date.now() + 12 * 60 * 60 * 1000;
+      while (Date.now() < deadline && !interrupted) {
+        const response = await fetch(`${baseUrl}/api/admin/jobs`, { signal: AbortSignal.timeout(30_000) });
+        if (!response.ok) throw new Error(`${task.label}のジョブ状態を取得できません: HTTP ${response.status}`);
+        const payload = await response.json();
+        const job = payload.jobs?.find((item) => item.job_name === task.jobName);
+        const isCurrentRun = job?.started_at && Date.parse(job.started_at) >= requestStartedAt - 1_000;
+        if (job?.status === "completed" && isCurrentRun) {
+          console.log(`[完了] ${task.label} ${job.processed_count}/${job.total_count}件`);
+          return;
+        }
+        if (job?.status === "failed" && !isCurrentRun) {
+          await new Promise((resolveWait) => setTimeout(resolveWait, 5_000));
+          continue;
+        }
+        if (job?.status === "failed") throw new Error(`${task.label}に失敗しました: ${job.error_message ?? "理由未記録"}`);
+        await new Promise((resolveWait) => setTimeout(resolveWait, 5_000));
+      }
+      throw new Error(`${task.label}の監視が中断または12時間上限に達しました`);
     }
     let batch = 0;
     do {

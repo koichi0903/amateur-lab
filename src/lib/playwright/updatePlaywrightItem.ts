@@ -34,6 +34,16 @@ export type PlaywrightUpdateOptions = {
   unavailableMode?: "legacy" | "record";
 };
 
+function sampleMovieFailureCode(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  if (/timeout|timed out|TimeoutError/i.test(message)) return "browser_timeout";
+  if (/age.?check|age.?gate|年齢認証/i.test(message)) return "age_gate_blocked";
+  if (/disconnect|target closed|browser has been closed/i.test(message)) return "browser_disconnected";
+  if (/net::|navigation|ERR_/i.test(message)) return "navigation_error";
+  if (/supabase|database|fetch failed/i.test(message)) return "persistence_error";
+  return "sample_check_error";
+}
+
 function japanDateKey(date = new Date()): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Tokyo",
@@ -351,8 +361,25 @@ if (!workUrl) {
               : "sample_movie_missing";
         }
       } catch (error) {
+        const failureAt = new Date().toISOString();
+        const errorCode = sampleMovieFailureCode(error);
+        try {
+          const failureUpdate = sampleMovieUpdateFor({
+            status: "failed-or-unchecked",
+            checkedAt: failureAt,
+            errorCode,
+          });
+          const { error: recordError } = await supabase
+            .from("works")
+            .update(failureUpdate)
+            .eq("product_id", productId)
+            .is("sample_movie_url", null);
+          if (recordError) throw recordError;
+        } catch (recordError) {
+          console.error(`[SAMPLE_MOVIE_FAILURE_RECORD_ERROR] ${productId}`, recordError);
+        }
         console.error(
-          `[SAMPLE_MOVIE_RESULT] ${productId} status=failed-or-unchecked`,
+          `[SAMPLE_MOVIE_RESULT] ${productId} status=failed-or-unchecked code=${errorCode}`,
           error,
         );
         throw error;

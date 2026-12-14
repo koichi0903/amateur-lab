@@ -19,6 +19,8 @@ type SampleMovieTarget = {
   url: string;
 };
 
+export type SampleMovieFillMode = "all" | "retry";
+
 const LOCAL_BATCH_LIMIT = 20;
 const SERVERLESS_BATCH_LIMIT = 4;
 const LOCAL_PARALLEL = 4;
@@ -74,7 +76,7 @@ function resolveBatchLimit(): number {
   return process.env.VERCEL ? SERVERLESS_BATCH_LIMIT : LOCAL_BATCH_LIMIT;
 }
 
-async function countTargets(afterProductId?: string | null): Promise<number> {
+async function countTargets(afterProductId?: string | null, mode: SampleMovieFillMode = "all"): Promise<number> {
   return retryDatabaseOperation("動画補完対象件数の取得", async () => {
     const retryBefore = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
     let query = supabase
@@ -83,11 +85,19 @@ async function countTargets(afterProductId?: string | null): Promise<number> {
       .is("sample_movie_url", null)
       .neq("sample_movie_status", "no_video")
       .not("url", "is", null)
+      .neq("url", "")
       .neq("stage", "DISCONTINUED")
       .or(NON_VR_GENRE_OR_FILTER)
       .not("title", "ilike", "%VR%")
-      .or("series.is.null,series.not.ilike.%VR%")
-      .or(`sample_movie_checked_at.is.null,sample_movie_checked_at.lt.${retryBefore}`);
+      .or("series.is.null,series.not.ilike.%VR%");
+    if (mode === "retry") {
+      query = query
+        .gte("sample_movie_attempt_count", 1)
+        .lte("sample_movie_attempt_count", 2)
+        .lt("sample_movie_checked_at", retryBefore);
+    } else {
+      query = query.or(`sample_movie_checked_at.is.null,sample_movie_checked_at.lt.${retryBefore}`);
+    }
     if (afterProductId) query = query.gt("product_id", afterProductId);
 
     const { count, error } = await query;
@@ -96,14 +106,15 @@ async function countTargets(afterProductId?: string | null): Promise<number> {
   });
 }
 
-async function beginOrResumeJob(): Promise<SampleMovieJob> {
+async function beginOrResumeJob(mode: SampleMovieFillMode = "all"): Promise<SampleMovieJob> {
+  const jobName = mode === "retry" ? JOBS.SAMPLE_MOVIE_RETRY : JOBS.SAMPLE_MOVIE;
   const currentJob = await retryDatabaseOperation(
     "動画補完ジョブ状態の取得",
     async () => {
       const { data, error } = await supabase
         .from("jobs")
         .select("job_name,status,processed_count,total_count,last_product_id")
-        .eq("job_name", JOBS.SAMPLE_MOVIE)
+        .eq("job_name", jobName)
         .maybeSingle();
       if (error) throw error;
       return data as SampleMovieJob | null;
@@ -115,7 +126,7 @@ async function beginOrResumeJob(): Promise<SampleMovieJob> {
     currentJob.processed_count > 0 &&
     currentJob.last_product_id
   ) {
-    const remainingCount = await countTargets(currentJob.last_product_id);
+    const remainingCount = await countTargets(currentJob.last_product_id, mode);
     const totalCount = currentJob.processed_count + remainingCount;
     return retryDatabaseOperation("動画補完ジョブの再開", async () => {
       const { data, error } = await supabase
@@ -127,7 +138,7 @@ async function beginOrResumeJob(): Promise<SampleMovieJob> {
           finished_at: null,
           updated_at: new Date().toISOString(),
         })
-        .eq("job_name", JOBS.SAMPLE_MOVIE)
+        .eq("job_name", jobName)
         .eq("status", "failed")
         .select("job_name,status,processed_count,total_count,last_product_id")
         .single();
@@ -140,16 +151,17 @@ async function beginOrResumeJob(): Promise<SampleMovieJob> {
     });
   }
 
-  const targetCount = await countTargets();
+  const targetCount = await countTargets(undefined, mode);
   return retryDatabaseOperation(
     "動画補完ジョブの開始",
-    () => beginJob(JOBS.SAMPLE_MOVIE, targetCount) as Promise<SampleMovieJob>,
+    () => beginJob(jobName, targetCount) as Promise<SampleMovieJob>,
   );
 }
 
 async function loadTargets(
   afterProductId: string | null,
   limit: number,
+  mode: SampleMovieFillMode = "all",
 ): Promise<SampleMovieTarget[]> {
   return retryDatabaseOperation("動画補完対象の取得", async () => {
     const retryBefore = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -159,22 +171,29 @@ async function loadTargets(
       .is("sample_movie_url", null)
       .neq("sample_movie_status", "no_video")
       .not("url", "is", null)
+      .neq("url", "")
       .neq("stage", "DISCONTINUED")
       .or(NON_VR_GENRE_OR_FILTER)
       .not("title", "ilike", "%VR%")
       .or("series.is.null,series.not.ilike.%VR%")
-      .or(`sample_movie_checked_at.is.null,sample_movie_checked_at.lt.${retryBefore}`)
       .order("product_id", { ascending: true })
       .limit(limit);
+
+    if (mode === "retry") {
+      query = query
+        .gte("sample_movie_attempt_count", 1)
+        .lte("sample_movie_attempt_count", 2)
+        .lt("sample_movie_checked_at", retryBefore);
+    } else {
+      query = query.or(`sample_movie_checked_at.is.null,sample_movie_checked_at.lt.${retryBefore}`);
+    }
 
     if (afterProductId) query = query.gt("product_id", afterProductId);
 
     const { data, error } = await query;
     if (error) throw error;
 
-    return (data ?? []).filter(
-      (work): work is SampleMovieTarget => Boolean(work.url),
-    );
+    return (data ?? []) as SampleMovieTarget[];
   });
 }
 
@@ -213,18 +232,18 @@ async function processTargets(
   return results;
 }
 
-export async function fillSampleMovieUrls() {
+export async function fillSampleMovieUrls(mode: SampleMovieFillMode = "all") {
   let browser: Browser | null = null;
 
   try {
-    const job = await beginOrResumeJob();
+    const job = await beginOrResumeJob(mode);
     const processedBefore = job.processed_count ?? 0;
-    const targets = await loadTargets(job.last_product_id, resolveBatchLimit());
+    const targets = await loadTargets(job.last_product_id, resolveBatchLimit(), mode);
 
     if (targets.length === 0) {
       await retryDatabaseOperation(
         "動画補完ジョブの完了記録",
-        () => finishJob(JOBS.SAMPLE_MOVIE),
+        () => finishJob(mode === "retry" ? JOBS.SAMPLE_MOVIE_RETRY : JOBS.SAMPLE_MOVIE),
       );
       return {
         completed: true,
@@ -290,7 +309,7 @@ export async function fillSampleMovieUrls() {
     await retryDatabaseOperation(
       "動画補完進捗の保存",
       () => updateJob(
-        JOBS.SAMPLE_MOVIE,
+        mode === "retry" ? JOBS.SAMPLE_MOVIE_RETRY : JOBS.SAMPLE_MOVIE,
         processedCount,
         lastProductId,
       ),
@@ -304,7 +323,7 @@ export async function fillSampleMovieUrls() {
     if (completed) {
       await retryDatabaseOperation(
         "動画補完ジョブの完了記録",
-        () => finishJob(JOBS.SAMPLE_MOVIE),
+        () => finishJob(mode === "retry" ? JOBS.SAMPLE_MOVIE_RETRY : JOBS.SAMPLE_MOVIE),
       );
     }
 
@@ -322,7 +341,7 @@ export async function fillSampleMovieUrls() {
     const message = formatUnknownError(error);
     await retryDatabaseOperation(
       "動画補完ジョブの失敗記録",
-      () => failJob(JOBS.SAMPLE_MOVIE, message),
+      () => failJob(mode === "retry" ? JOBS.SAMPLE_MOVIE_RETRY : JOBS.SAMPLE_MOVIE, message),
       2,
     ).catch((recordError) => {
       console.error(

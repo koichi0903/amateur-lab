@@ -83,6 +83,13 @@ export const JOB_REGISTRY = {
     method: "POST",
     visible: true,
   },
+  sample_movie_retry: {
+    title: "通常サンプル動画 週次再試行",
+    order: 13,
+    api: "/api/admin/fill-sample-movie?mode=retry",
+    method: "POST",
+    visible: true,
+  },
   actress_profiles: {
     title: "👩 女優プロフィール補完",
     order: 13,
