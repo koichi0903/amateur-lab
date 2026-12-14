@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
-import { AmateurActressDetailPage, amateurActressMetadata } from "@/components/catalog/AmateurActressDetailPage";
+import { permanentRedirect } from "next/navigation";
+import { amateurActressMetadata } from "@/components/catalog/AmateurActressDetailPage";
 import { getCanonicalFanzaAmateurActressName } from "@/lib/dmm/fanzaAmateurCatalog";
+import { getAmateurActressProfileHref } from "@/lib/catalog/integratedActresses";
 
 export const revalidate = 3600;
 
@@ -12,6 +13,6 @@ export async function generateMetadata({ params }: { params: Promise<{ name: str
 export default async function AmateurActressPage({ params }: { params: Promise<{ name: string }> }) {
   const name = decodeURIComponent((await params).name);
   const canonicalName = getCanonicalFanzaAmateurActressName(name);
-  if (canonicalName !== name) redirect(`/amateur/actress/${encodeURIComponent(canonicalName)}`);
-  return <AmateurActressDetailPage actressName={canonicalName} currentPage={1} />;
+  const href = await getAmateurActressProfileHref(canonicalName);
+  permanentRedirect(`${href}`);
 }

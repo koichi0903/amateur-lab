@@ -11,7 +11,7 @@ import { supabase } from "@/lib/supabase";
 import { analyzerGuideArticles } from "@/lib/analyzerGuideContent";
 import { editorialGuides, reportDefinitions } from "@/lib/editorialContent";
 import { saleValueCampaigns } from "@/lib/saleValueCampaigns";
-import { INTEGRATED_ACTRESS_PILOT_NAMES } from "@/lib/catalog/integratedActresses";
+import { getIntegratedActressStandardNames, getAmateurActressProfileHrefs } from "@/lib/catalog/integratedActresses";
 import { getFanzaAmateurActressIndex } from "@/lib/dmm/fanzaAmateurCatalog";
 import { getAmateurActressSitemapPaths as buildAmateurActressSitemapPaths, getAmateurActressSitemapUrls } from "@/lib/amateurActressSitemap";
 import { getAmateurWorkPrice, getAmateurWorkSitemapPaths as buildAmateurWorkSitemapPaths, isAmateurWorkIndexable } from "@/lib/amateurWorkIndexability";
@@ -376,7 +376,8 @@ export async function getCatalogSitemapEntries(): Promise<SitemapEntry[]> {
     );
   }
 
-  entries.push(...INTEGRATED_ACTRESS_PILOT_NAMES.map((name) => ({
+  const integratedActressNames = await getIntegratedActressStandardNames().catch(() => []);
+  entries.push(...integratedActressNames.map((name) => ({
     url: `${SITE_URL}/actress/${encodeURIComponent(name)}`,
     changeFrequency: "weekly" as const,
     priority: 0.7,
@@ -394,7 +395,9 @@ export async function getAmateurActressSitemapEntries(chunkNumber: number): Prom
   if (!Number.isInteger(chunkNumber) || chunkNumber < 1) return [];
 
   const { items } = await getFanzaAmateurActressIndex({ sort: "count-desc", page: chunkNumber });
-  return getAmateurActressSitemapUrls(items, SITE_URL).map((url) => ({
+  const hrefs: Record<string, string> = await getAmateurActressProfileHrefs(items.map((item) => item.name)).catch(() => ({}));
+  const unlinkedItems = items.filter((item) => hrefs[item.name]?.startsWith("/actress/amateur/"));
+  return getAmateurActressSitemapUrls(unlinkedItems, SITE_URL).map((url) => ({
     url,
     changeFrequency: "weekly",
     priority: 0.7,

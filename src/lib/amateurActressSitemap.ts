@@ -11,5 +11,5 @@ export function getAmateurActressSitemapPaths(totalPages: number): string[] {
 export function getAmateurActressSitemapUrls(summaries: AmateurActressSitemapSummary[], siteUrl: string): string[] {
   return summaries
     .filter((summary) => summary.name.trim() && Number(summary.work_count) > 0)
-    .map((summary) => `${siteUrl}/amateur/actress/${encodeURIComponent(summary.name)}`);
+    .map((summary) => `${siteUrl}/actress/amateur/${encodeURIComponent(summary.name)}`);
 }

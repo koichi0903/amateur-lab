@@ -73,7 +73,7 @@ export default async function AmateurActressPage({ searchParams }: { searchParam
       url={canonicalUrl}
       items={result.items.map((item) => ({
         name: item.name,
-        url: `${SITE_URL}/amateur/actress/${encodeURIComponent(item.name)}`,
+        url: `${SITE_URL}/actress/amateur/${encodeURIComponent(item.name)}`,
         image: item.profile_image_url || item.image_url || undefined,
       }))}
     />
@@ -102,7 +102,7 @@ export default async function AmateurActressPage({ searchParams }: { searchParam
       {result.items.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
         {result.items.map((item) => {
           const profileImage = item.profile_image_url;
-          return <Link key={item.name} href={`/amateur/actress/${encodeURIComponent(item.name)}`} className="group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm transition hover:-translate-y-1 hover:border-pink-200 hover:shadow-lg sm:p-3">
+          return <Link key={item.name} href={`/actress/amateur/${encodeURIComponent(item.name)}`} className="group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm transition hover:-translate-y-1 hover:border-pink-200 hover:shadow-lg sm:p-3">
             <div className="relative flex items-center justify-center"><div className="relative h-28 w-28 overflow-hidden rounded-xl border-2 border-slate-300 bg-white shadow-sm">
               <WorkImage src={profileImage || item.image_url} fallbackSrc={profileImage ? item.image_url : null} alt={`${item.name}のプロフィール画像`} sizes="112px" unoptimized className="object-cover object-[50%_25%] transition duration-300 group-hover:scale-105" />
             </div></div>

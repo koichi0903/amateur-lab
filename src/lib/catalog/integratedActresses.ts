@@ -3,7 +3,22 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
-export const INTEGRATED_ACTRESS_PILOT_NAMES = ["天馬ゆい", "皆月ひかる", "波多野結衣", "逢沢みゆ", "美園和花"] as const;
+export async function getIntegratedActressStandardNames() {
+  const names = new Set<string>();
+  for (let offset = 0; ; offset += 1_000) {
+    const { data, error } = await supabaseAdmin
+      .from("fanza_amateur_performer_matches")
+      .select("standard_actress_name")
+      .eq("verification_status", "confirmed")
+      .not("standard_actress_name", "is", null)
+      .order("standard_actress_name", { ascending: true })
+      .range(offset, offset + 999);
+    if (error) throw new Error(`統合女優名を読み込めませんでした: ${error.message}`);
+    for (const row of data ?? []) if (row.standard_actress_name) names.add(row.standard_actress_name);
+    if ((data ?? []).length < 1_000) break;
+  }
+  return [...names];
+}
 
 export type IntegratedActressSummary = {
   regular_work_count: number | string;
@@ -19,6 +34,16 @@ export type IntegratedActressSummary = {
   amateur_history_row_count: number | string;
   amateur_history_first_at: string | null;
   amateur_history_last_at: string | null;
+};
+
+export type IntegratedActressWorkRow = {
+  source_type: "regular" | "amateur";
+  regular_work: Record<string, unknown> | null;
+  amateur_item: unknown;
+  amateur_fetched_at: string | null;
+  amateur_image_url: unknown;
+  amateur_sample_image_url: unknown;
+  total_count: number | string;
 };
 
 const getCachedIntegratedActressSummary = unstable_cache(
@@ -42,26 +67,43 @@ const getCachedIntegratedActressSummary = unstable_cache(
         p_actress_name: actressName,
       });
     }
-    if (result.error) {
-      throw new Error(`統合女優の集計を読み込めませんでした: ${result.error.message}`);
-    }
+    if (result.error) throw new Error(`統合女優の集計を読み込めませんでした: ${result.error.message}`);
     return ((result.data ?? [])[0] ?? null) as IntegratedActressSummary | null;
   },
-  ["integrated-actress-summary-v1"],
-  { revalidate: 3_600, tags: ["integrated-actress-pilot"] },
+  ["integrated-actress-summary-v2"],
+  { revalidate: 3_600, tags: ["integrated-actress"] },
 );
 
 export function getIntegratedActressSummary(actressName: string) {
   const normalized = actressName.trim().slice(0, 100);
-  if (!INTEGRATED_ACTRESS_PILOT_NAMES.includes(normalized as (typeof INTEGRATED_ACTRESS_PILOT_NAMES)[number])) {
-    return Promise.resolve(null);
-  }
-  return getCachedIntegratedActressSummary(normalized);
+  return normalized ? getCachedIntegratedActressSummary(normalized) : Promise.resolve(null);
+}
+
+const getCachedIntegratedActressWorksPage = unstable_cache(
+  async (actressName: string, offset: number, limit: number) => {
+    const { data, error } = await supabaseAdmin.rpc("get_integrated_actress_works_page", {
+      p_actress_name: actressName,
+      p_offset: offset,
+      p_limit: limit,
+    });
+    if (error) throw new Error(`統合女優の作品一覧を読み込めませんでした: ${error.message}`);
+    return (data ?? []) as IntegratedActressWorkRow[];
+  },
+  ["integrated-actress-works-page-v1"],
+  { revalidate: 3_600, tags: ["integrated-actress"] },
+);
+
+export async function getIntegratedActressWorksPage(actressName: string, page: number, pageSize: number) {
+  const safeName = actressName.trim().slice(0, 100);
+  const safePage = Math.max(1, Math.trunc(page));
+  const safePageSize = Math.min(120, Math.max(1, Math.trunc(pageSize)));
+  if (!safeName) return { rows: [] as IntegratedActressWorkRow[], totalCount: 0 };
+  const rows = await getCachedIntegratedActressWorksPage(safeName, (safePage - 1) * safePageSize, safePageSize);
+  return { rows, totalCount: Number(rows[0]?.total_count ?? 0) };
 }
 
 export async function getIntegratedActressNames(performerNames: string[]) {
-  const pilotNames = new Set<string>(INTEGRATED_ACTRESS_PILOT_NAMES);
-  const names = [...new Set(performerNames.map((name) => name.trim()).filter((name) => pilotNames.has(name)))];
+  const names = [...new Set(performerNames.map((name) => name.trim()).filter(Boolean))];
   if (!names.length) return [];
 
   const { data, error } = await supabaseAdmin
@@ -72,4 +114,46 @@ export async function getIntegratedActressNames(performerNames: string[]) {
     .in("performer_name", names);
   if (error) throw new Error(`統合女優リンクを読み込めませんでした: ${error.message}`);
   return [...new Set((data ?? []).map((row) => row.standard_actress_name).filter((name): name is string => Boolean(name)))];
+}
+
+const getCachedActressProfileHrefMap = unstable_cache(
+  async (performerNames: string[]) => {
+    if (!performerNames.length) return {} as Record<string, string>;
+    const { data, error } = await supabaseAdmin
+      .from("fanza_amateur_performer_matches")
+      .select("performer_name,standard_actress_name")
+      .eq("verification_status", "confirmed")
+      .not("standard_actress_name", "is", null)
+      .in("performer_name", performerNames);
+    if (error) throw new Error(`統合女優リンクを読み込めませんでした: ${error.message}`);
+    const standardNamesByPerformer = new Map<string, Set<string>>();
+    for (const row of data ?? []) {
+      if (row.performer_name && row.standard_actress_name) {
+        const standardNames = standardNamesByPerformer.get(row.performer_name) ?? new Set<string>();
+        standardNames.add(row.standard_actress_name);
+        standardNamesByPerformer.set(row.performer_name, standardNames);
+      }
+    }
+    const hrefs: Record<string, string> = {};
+    for (const [performerName, standardNames] of standardNamesByPerformer) {
+      if (standardNames.size === 1) hrefs[performerName] = `/actress/${encodeURIComponent([...standardNames][0])}`;
+    }
+    return hrefs;
+  },
+  ["integrated-actress-hrefs-v1"],
+  { revalidate: 3_600, tags: ["integrated-actress"] },
+);
+
+export async function getAmateurActressProfileHrefs(performerNames: string[]) {
+  const names = [...new Set(performerNames.map((name) => name.trim()).filter(Boolean))].sort();
+  if (!names.length) return {} as Record<string, string>;
+  const linked = await getCachedActressProfileHrefMap(names);
+  return Object.fromEntries(names.map((name) => [name, linked[name] ?? `/actress/amateur/${encodeURIComponent(name)}`]));
+}
+
+export async function getAmateurActressProfileHref(performerName: string) {
+  const name = performerName.trim().slice(0, 100);
+  if (!name) return "/actress/amateur";
+  const [href] = Object.values(await getAmateurActressProfileHrefs([name]));
+  return href ?? `/actress/amateur/${encodeURIComponent(name)}`;
 }
