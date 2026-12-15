@@ -7,7 +7,6 @@ import { HomeCatalogFilterProvider, HomeWorkTabs } from "@/components/home/HomeC
 import PriceInsightSections from "@/components/home/PriceInsightSections";
 import ManufacturerSaleCycleSection from "@/components/home/ManufacturerSaleCycleSection";
 import TabConditionalSection from "@/components/home/TabConditionalSection";
-import HomeActressSaleSection from "@/components/home/HomeActressSaleSection";
 import { supabase } from "@/lib/supabase";
 import type { Work } from "@/types/work";
 import { buildInsightsForWorks, type HomePriceInsightWork } from "@/lib/getHomePriceInsights";
@@ -31,31 +30,41 @@ export const revalidate = 1800;
 // so a deployment build never depends on Supabase connectivity.
 export const dynamic = "force-dynamic";
 
-const HOME_DATA_TIMEOUT_MS = 10_000;
+// Keep all optional TOP data within one request budget. The actress sale
+// section is omitted until its all-actress summary fan-out is pre-aggregated.
+const HOME_DATA_TIMEOUT_MS = 8_000;
 
 async function recoverHomeData<T>(
   label: string,
   request: Promise<T>,
   fallback: T,
+  deadlineAt: number,
 ): Promise<T> {
+  const remainingMs = Math.max(0, deadlineAt - performance.now());
+  let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       request,
-      new Promise<T>((_, reject) => setTimeout(() => reject(new Error("request timed out")), HOME_DATA_TIMEOUT_MS)),
+      new Promise<T>((_, reject) => {
+        timeout = setTimeout(() => reject(new Error("request timed out")), remainingMs);
+      }),
     ]);
   } catch (error) {
     const message = error instanceof Error ? error.message : "unknown error";
     console.warn(`[home] ${label} is temporarily unavailable: ${message}`);
     return fallback;
+  } finally {
+    if (timeout) clearTimeout(timeout);
   }
 }
 
 export default async function Home() {
+  const dataDeadlineAt = performance.now() + HOME_DATA_TIMEOUT_MS;
   const now = new Date();
   const activeCampaign = getActiveSaleValueCampaign(now);
   const [rankingResult, saleResult, amateurCampaignResult, newResult, vrRankingResult] =
     await Promise.all([
-      recoverHomeData("ranking", getHomeRanking(), []),
+      recoverHomeData("ranking", getHomeRanking(), [], dataDeadlineAt),
       recoverHomeData("sale", (async () => supabase
         .from("works")
         .select("id,product_id,title,image_url,actress,genre,maker,series,price,sale_price,list_price,discount_rate,review_average,review_count,sale_end_at,affiliate_url")
@@ -64,8 +73,8 @@ export default async function Home() {
         .not("title", "ilike", "%VR%")
         .order("realtime_rank", { ascending: true, nullsFirst: false })
         .order("review_count", { ascending: false, nullsFirst: false })
-        .limit(20))(), { success: true, data: [], error: null, count: 0, status: 200, statusText: "OK" }),
-      recoverHomeData("amateur sections", getFanzaAmateurHomeSections(), { popular: [], campaign: [], latest: [], totalCount: 0 }),
+        .limit(20))(), { success: true, data: [], error: null, count: 0, status: 200, statusText: "OK" }, dataDeadlineAt),
+      recoverHomeData("amateur sections", getFanzaAmateurHomeSections(), { popular: [], campaign: [], latest: [], totalCount: 0 }, dataDeadlineAt),
       recoverHomeData("new", (async () => supabase
         .from("works")
         .select("id,product_id,title,image_url,actress,genre,maker,score,price,sale_price,list_price,discount_rate,review_average,review_count,release_date,sale_end_at,affiliate_url")
@@ -73,12 +82,12 @@ export default async function Home() {
         .or(NON_VR_GENRE_OR_FILTER)
         .not("title", "ilike", "%VR%")
         .order("release_date", { ascending: false, nullsFirst: false })
-        .limit(12))(), { success: true, data: [], error: null, count: 0, status: 200, statusText: "OK" }),
+        .limit(12))(), { success: true, data: [], error: null, count: 0, status: 200, statusText: "OK" }, dataDeadlineAt),
       recoverHomeData("vr ranking", (async () => supabase
         .from("works")
         .select("id,product_id,title,image_url,actress,genre,maker,series,price,sale_price,list_price,discount_rate,review_average,review_count,ranking,realtime_rank,previous_realtime_rank,sale_end_at,affiliate_url")
         .or("genre.ilike.%VR%,title.ilike.%VR%,genre.ilike.%ＶＲ%,title.ilike.%ＶＲ%")
-        .limit(2000))(), { success: true, data: [], error: null, count: 0, status: 200, statusText: "OK" }),
+        .limit(2000))(), { success: true, data: [], error: null, count: 0, status: 200, statusText: "OK" }, dataDeadlineAt),
     ]);
 
   const rankingWorks = rankingResult as Work[];
@@ -97,10 +106,11 @@ export default async function Home() {
       { requireBuyTimingSignal: false },
     ),
     [],
+    dataDeadlineAt,
   );
   const topCardPriceInsightsById = new Map(topCardPriceInsights.map((work) => [work.id, work]));
   const [lowestUpdatesCount, homeStats] = await Promise.all([
-    recoverHomeData("today record-low count", getHomeHeroDailyRecordLowCount(), null),
+    recoverHomeData("today record-low count", getHomeHeroDailyRecordLowCount(), null, dataDeadlineAt),
     recoverHomeData("site statistics", (async () => {
       const { data, error } = await supabase
         .from("site_statistics")
@@ -110,7 +120,7 @@ export default async function Home() {
         .maybeSingle();
       if (error) throw error;
       return data;
-    })(), null),
+    })(), null, dataDeadlineAt),
   ]);
   // Reserve visible works from the highest-priority row first so the three
   // price-intelligence sections do not repeat the same titles on mobile.
@@ -133,7 +143,7 @@ export default async function Home() {
     ? homeStats.total_works + amateurCampaignResult.totalCount
     : null;
   const makerCount = homeStats?.total_makers != null
-    ? await recoverHomeData("maker union", getHomeHeroMakerCount(homeStats.total_makers), null)
+    ? await recoverHomeData("maker union", getHomeHeroMakerCount(homeStats.total_makers), null, dataDeadlineAt)
     : null;
   const featuredWork = topCardPriceInsights
     .filter((work) => !reservedWorkIds.has(work.id))
@@ -156,7 +166,6 @@ export default async function Home() {
         <div className="mx-auto max-w-[1200px] px-4 py-3 sm:px-6 lg:px-8"><HomeWorkTabs /></div>
         <PriceInsightSections activeCampaign={activeCampaign} regularCandidates={topCardPriceInsights} regularRows={{ lowestUpdates, priceDrops, buyTiming }} amateurCards={[...amateurCampaignResult.popular, ...amateurCampaignResult.campaign, ...amateurCampaignResult.latest]} />
         <TabConditionalSection hideOnAmateur><ManufacturerSaleCycleSection works={saleCycleWorks} /></TabConditionalSection>
-        <HomeActressSaleSection />
         <FanzaTvTrialAffiliateCta />
         <HomeWorkCatalog
           saleWorks={saleWorks}

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import SaleCountdown from "@/components/home/SaleCountdown";
 import { workDetailHref } from "@/lib/affiliateTracking";
+import { withHakkutsuSiteAffiliateId } from "@/lib/dmm/siteAffiliateUrl";
 import type { SaleSampleFeedPage, SaleSampleFeedWork } from "@/lib/saleSampleFeed";
 import styles from "./feed.module.css";
 
@@ -21,14 +22,14 @@ function recordedLowest(work: SaleSampleFeedWork) {
 
 function sampleDestination(affiliateUrl: string) {
   try {
-    const lurl = new URL(affiliateUrl).searchParams.get("lurl");
+    const lurl = new URL(withHakkutsuSiteAffiliateId(affiliateUrl)).searchParams.get("lurl");
     if (!lurl) return null;
     const destination = new URL(lurl);
     const isOfficial = destination.hostname === "dmm.co.jp" ||
       destination.hostname.endsWith(".dmm.co.jp") ||
       destination.hostname === "fanza.co.jp" ||
       destination.hostname.endsWith(".fanza.co.jp");
-    return isOfficial ? destination.href : null;
+    return isOfficial ? withHakkutsuSiteAffiliateId(destination.href) : null;
   } catch {
     return null;
   }
