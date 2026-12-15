@@ -49,11 +49,12 @@ export function isSuccessfulTaskResponse(responseOk, result) {
 
 export async function runWithSingleRetry(
   operation,
-  { delayMs = 60_000, onRetry = () => {}, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } = {},
+  { delayMs = 60_000, onRetry = () => {}, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), retry = true } = {},
 ) {
   try {
     return await operation(1);
   } catch (firstError) {
+    if (!retry) throw firstError;
     await onRetry(firstError, 1, delayMs);
     await wait(delayMs);
     return operation(2);
@@ -191,6 +192,7 @@ export async function runTaskSequence(taskNames, executeTask, isInterrupted, opt
             ? options.retryDelayMs(name)
             : options.retryDelayMs ?? 60_000,
           wait: options.wait,
+          retry: options.shouldRetry?.(name) ?? true,
           onRetry: (error, attempt, delayMs) => options.onRetry?.(name, error, attempt, delayMs),
         },
       );

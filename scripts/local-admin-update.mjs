@@ -49,7 +49,6 @@ const TASKS = {
 
 TASKS["amateur-mp4-completion"] = {
   label: "素人作品MP4補完",
-  path: "/api/admin/fanza-amateur-mp4-completion",
 };
 
 const ALL_TASKS = [
@@ -660,37 +659,22 @@ async function run(taskName) {
   }
 
   async function executeAmateurMp4Completion(task) {
-    const username = process.env.ADMIN_USERNAME?.trim();
-    const password = process.env.ADMIN_PASSWORD?.trim();
-    if (!username || !password) throw new Error("素人MP4定期実行にはADMIN_USERNAMEとADMIN_PASSWORDが必要です。");
-    const headers = {
-      authorization: `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`,
-    };
-    const send = async (body) => {
-      const response = await postWithoutTimeout(`http://127.0.0.1:${port}${task.path}`, {
-        headers,
-        body: JSON.stringify(body),
-      });
-      let result;
-      try { result = JSON.parse(response.text); }
-      catch { result = { message: response.text }; }
-      if (!response.ok || result.error) throw new Error(result.error || `${task.label} failed (HTTP ${response.status})`);
-      if (!result.run?.id || !result.run?.status) throw new Error(`${task.label}から有効なrun状態が返りませんでした。`);
-      return result.run;
-    };
-
     console.log(`\n[開始] ${task.label}`);
-    let run = await send({ action: "start", runType: "daily_incremental" });
-    let pageCount = 0;
-    while (run.status === "running" && !interrupted) {
-      if (pageCount >= 1_000) throw new Error(`${task.label}が1,000バッチを超えたため停止しました。run ${run.id} は再開できます。`);
-      run = await send({ action: "continue", runId: run.id });
-      pageCount += 1;
-      console.log(`[進捗] ${task.label} ${run.processed_count}/${run.target_count}件 · MP4取得 ${run.found_count}件`);
-    }
-    if (interrupted && run.status === "running") throw new Error(`${task.label}は中断されました。run ${run.id} は管理画面から再開できます。`);
-    if (run.status !== "completed") throw new Error(`${task.label}が完了状態ではありません (${run.status})`);
-    console.log(`[完了] ${task.label}: 対象 ${run.target_count}件 / 処理 ${run.processed_count}件 / 取得 ${run.found_count}件 / 動画なし確定 ${run.no_video_count}件 / 失敗試行 ${run.failed_attempt_count}件`);
+    const startedAt = Date.now();
+    await new Promise((resolvePromise, rejectPromise) => {
+      const child = spawn(process.execPath, [
+        "--conditions=react-server",
+        "--import", "tsx",
+        "--import", "./scripts/register-next-server-only.mjs",
+        "scripts/run-amateur-mp4-completion.ts",
+      ], { cwd: process.cwd(), env: process.env, stdio: "inherit", windowsHide: true });
+      child.once("error", rejectPromise);
+      child.once("exit", (code, signal) => {
+        if (code === 0 && !signal) resolvePromise();
+        else rejectPromise(new Error(`${task.label}の直接実行が失敗しました (exit=${code ?? "null"}, signal=${signal ?? "none"})`));
+      });
+    });
+    console.log(`[完了] ${task.label}: 所要 ${((Date.now() - startedAt) / 1000).toFixed(1)}秒`);
   }
 
   async function executeTask(name) {
@@ -774,6 +758,7 @@ async function run(taskName) {
       () => interrupted,
       {
         retryDelayMs: (name) => name === "amateur-api-catalog" ? 11 * 60_000 : 60_000,
+        shouldRetry: (name) => name !== "amateur-mp4-completion",
         onRetry: (name, error, _attempt, delayMs) => console.error(
           `[再試行] ${TASKS[name].label} が失敗: ${error instanceof Error ? error.message : String(error)}。${Math.round(delayMs / 60_000)}分後に1回だけ再実行します。`,
         ),

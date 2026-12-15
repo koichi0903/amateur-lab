@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory = $true)]
     [ValidateSet("daily-0030", "daily-1030", "tue-fri-1800", "sunday-1800")]
     [string]$Group,
-    [ValidateSet("amateur-api-catalog")]
+    [ValidateSet("amateur-api-catalog", "amateur-mp4-completion")]
     [string]$Task,
     [ValidatePattern("^[0-9a-fA-F-]{36}$")]
     [string]$RetryOfRunId
