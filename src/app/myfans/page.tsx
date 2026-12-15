@@ -8,6 +8,7 @@ import {
   latestCaptureRun,
   latestCreatorSnapshot,
   latestCreatorWorks,
+  myfansVideoPoster,
   myfansHandle,
   myfansAffiliateProfileUrl,
   myfansWorkUrl,
@@ -50,7 +51,7 @@ function CreatorCard({ creator, data, pickup = false }: { creator: MyfansPublicC
     <article className={`${styles.creatorCard} ${pickup ? styles.pickupCard : ""}`}>
       {assets[0] && <div className={styles.media}>
         {assets[0].media_type === "video"
-          ? <video controls playsInline preload="metadata" src={assets[0].public_url} aria-label={assets[0].alt_text} />
+          ? <video controls playsInline preload="metadata" src={assets[0].public_url} poster={myfansVideoPoster(assets[0], data.assets)} aria-label={assets[0].alt_text} />
           : <Image unoptimized src={assets[0].public_url} alt={assets[0].alt_text} width={1280} height={720} loading="lazy" />}
       </div>}
       <div className={styles.cardBody}>

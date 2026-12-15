@@ -56,6 +56,10 @@ export type MyfansPublicAsset = {
   created_at: string | null;
 };
 
+const MYFANS_VIDEO_POSTER_BY_FILENAME: Readonly<Record<string, string>> = {
+  "x-2085688754220777564.mp4": "maichan-hero-poster.jpg",
+};
+
 export type MyfansWorkAffiliateLink = {
   post_id: string;
   creator_id: number;
@@ -300,7 +304,18 @@ export function latestCreatorWorks(data: MyfansPublicData, creatorId: number) {
 export function latestAssets(data: MyfansPublicData, creatorId: number) {
   const handle = MYFANS_PUBLIC_MEDIA_CREATOR_HANDLES.get(creatorId);
   return handle ? data.assets.filter((asset) => asset.asset_key.startsWith(`${handle}/`)
-    && !(creatorId === 198 && asset.asset_key.endsWith("/post4-cut.mp4"))) : [];
+    && !(creatorId === 198 && asset.asset_key.endsWith("/post4-cut.mp4"))
+    && !(creatorId === 194 && asset.asset_key.endsWith("/x-2128435549103100025-web.mp4"))
+    && !asset.asset_key.endsWith("/maichan-hero-poster.jpg")) : [];
+}
+
+export function myfansVideoPoster(asset: MyfansPublicAsset, allAssets: MyfansPublicAsset[]) {
+  const videoFilename = asset.asset_key.split("/").at(-1) ?? "";
+  const posterFilename = MYFANS_VIDEO_POSTER_BY_FILENAME[videoFilename];
+  if (!posterFilename) return undefined;
+  const creatorPrefix = asset.asset_key.slice(0, asset.asset_key.lastIndexOf("/"));
+  return allAssets.find((candidate) => candidate.asset_key.startsWith(`${creatorPrefix.split("/")[0]}/`)
+    && candidate.asset_key.endsWith(`/${posterFilename}`))?.public_url;
 }
 
 export function priceAndSaleSignals(data: MyfansPublicData) {

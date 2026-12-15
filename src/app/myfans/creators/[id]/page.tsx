@@ -9,6 +9,7 @@ import {
   latestCaptureRun,
   latestCreatorSnapshot,
   latestCreatorWorkSections,
+  myfansVideoPoster,
   myfansHandle,
   myfansAffiliateProfileUrl,
   myfansRecentWorkUrl,
@@ -233,7 +234,7 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
       <CreatorHeader creator={creator} snapshot={snapshot} date={capture?.snapshot_date ?? null} />
       {assets.length > 0 && <section className={styles.profileMedia} aria-label={`${creator.display_name}の画像と動画`}>
         {assets.map((asset) => <div className={styles.media} key={asset.id}>{asset.media_type === "video"
-          ? <video controls playsInline preload="metadata" src={asset.public_url} aria-label={asset.alt_text} />
+          ? <video controls playsInline preload="metadata" src={asset.public_url} poster={myfansVideoPoster(asset, data.assets)} aria-label={asset.alt_text} />
           : <Image unoptimized src={asset.public_url} alt={asset.alt_text} width={1280} height={720} loading="lazy" />}</div>)}
       </section>}
 
