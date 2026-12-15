@@ -22,14 +22,15 @@ function recordedLowest(work: SaleSampleFeedWork) {
 
 function sampleDestination(affiliateUrl: string) {
   try {
-    const lurl = new URL(withHakkutsuSiteAffiliateId(affiliateUrl)).searchParams.get("lurl");
+    const affiliate = withHakkutsuSiteAffiliateId(affiliateUrl);
+    const lurl = new URL(affiliate).searchParams.get("lurl");
     if (!lurl) return null;
     const destination = new URL(lurl);
     const isOfficial = destination.hostname === "dmm.co.jp" ||
       destination.hostname.endsWith(".dmm.co.jp") ||
       destination.hostname === "fanza.co.jp" ||
       destination.hostname.endsWith(".fanza.co.jp");
-    return isOfficial ? withHakkutsuSiteAffiliateId(destination.href) : null;
+    return isOfficial ? affiliate : null;
   } catch {
     return null;
   }
@@ -59,9 +60,13 @@ export default function SwipeFeed({ initialPage }: { initialPage: FeedPage }) {
       const response = await fetch(`/api/feed?offset=${nextOffset}`, { cache: "no-store" });
       if (!response.ok) throw new Error("feed request failed");
       const page = await response.json() as FeedPage;
+      const renderedItems = page.items.map((work) => ({
+        ...work,
+        affiliate_url: withHakkutsuSiteAffiliateId(work.affiliate_url),
+      }));
       setWorks((current) => {
         const existing = new Set(current.map((work) => work.id));
-        return [...current, ...page.items.filter((work) => !existing.has(work.id))];
+        return [...current, ...renderedItems.filter((work) => !existing.has(work.id))];
       });
       setNextOffset(page.nextOffset);
       setHasMore(page.hasMore);
