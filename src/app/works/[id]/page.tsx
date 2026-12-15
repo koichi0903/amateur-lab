@@ -398,13 +398,14 @@ export default async function WorkDetailPage(
   const mainGenre = genres[0] ?? "";
   const mainMaker = makers[0] ?? "";
   const mainSeries = series[0] ?? "";
-  const relatedWorks = await getRelatedWorks(
+  const relatedWorksRaw = await getRelatedWorks(
     work.id,
     mainActress,
     mainSeries,
     mainGenre,
     mainMaker,
   );
+  const relatedWorks = normalizeAffiliateUrlsForSite(relatedWorksRaw ?? []);
 
   const purchaseAlternatives = (relatedWorks ?? []).filter((candidate) => {
     const saleEnd = parseDatabaseDate(candidate.sale_end_at)?.getTime();
@@ -494,7 +495,7 @@ export default async function WorkDetailPage(
 
       {work.affiliate_url && <WorkDetailPurchaseCta workId={work.id} href={work.affiliate_url} />}
 
-      <RelatedWorks works={(relatedWorks ?? []).filter((candidate) => !purchaseAlternativeIds.has(candidate.id))} />
+      <RelatedWorks works={relatedWorks.filter((candidate) => !purchaseAlternativeIds.has(candidate.id))} />
       </WorkDetailPurchaseProvider>
 
     </div>

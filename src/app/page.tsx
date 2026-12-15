@@ -34,7 +34,7 @@ export const dynamic = "force-dynamic";
 
 // Keep optional TOP data within one request budget. Each data path is bounded
 // so a deadline does not leave a long-running catalog scan behind the render.
-const HOME_DATA_TIMEOUT_MS = 2_000;
+const HOME_DATA_TIMEOUT_MS = 500;
 const HOME_WORK_FETCH_LIMIT = 500;
 
 async function recoverHomeData<T>(
