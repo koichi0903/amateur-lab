@@ -6,6 +6,7 @@ import Header from "@/components/layout/Header";
 import { getSaleValueComparisons } from "@/lib/getSaleValueComparisons";
 import { compareSaleValue, compareSaleValueRank, type SaleValueComparison } from "@/lib/saleValuePriceSeries";
 import { getSaleValueCampaign, saleValueCampaigns } from "@/lib/saleValueCampaigns";
+import { normalizeAffiliateUrlsForSite } from "@/lib/dmm/siteAffiliateUrl";
 import { pageMetadata } from "@/lib/seo";
 import { parseDatabaseDate } from "@/lib/dateTime";
 import { supabase } from "@/lib/supabase";
@@ -140,7 +141,7 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
     : campaign.endsAt
       ? getSaleValueTiming(campaign.startsAt, campaign.endsAt, now).status
       : "active";
-  const allWorks = await fetchCampaignWorks(campaign, status === "ended", now);
+  const allWorks = normalizeAffiliateUrlsForSite(await fetchCampaignWorks(campaign, status === "ended", now));
   let comparisons = new Map<number, SaleValueComparison>();
   try {
     // Compute from the whole campaign before ranking or paginating.

@@ -13,6 +13,8 @@ const HOME_PRICE_HISTORY_LIMIT = 2000;
 const HOME_PRICE_WORK_PAGE_SIZE = 250;
 const HOME_PRICE_HISTORY_BATCH_SIZE = 25;
 const HOME_PRICE_HISTORY_PAGE_SIZE = 1000;
+const HOME_PRICE_HISTORY_MAX_ROWS = 5_000;
+const HOME_RECORD_LOW_SCAN_MAX_ROWS = 5_000;
 const HOME_BUY_TIMING_LIMIT = 60;
 const HOME_PRICE_DROP_CANDIDATE_LIMIT = 25;
 const HOME_LOWEST_UPDATE_LIMIT = 5;
@@ -370,7 +372,7 @@ export async function fetchPriceHistory(productIds: string[], since: string) {
 
   for (let start = 0; start < productIds.length; start += HOME_PRICE_HISTORY_BATCH_SIZE) {
     const ids = productIds.slice(start, start + HOME_PRICE_HISTORY_BATCH_SIZE);
-    for (let offset = 0; ; offset += HOME_PRICE_HISTORY_PAGE_SIZE) {
+    for (let offset = 0; offset < HOME_PRICE_HISTORY_MAX_ROWS; offset += HOME_PRICE_HISTORY_PAGE_SIZE) {
       const { data, error } = await supabase
         .from("price_history")
         .select("product_id,changed_at,display_name,period,price_kind,normal_price,sale_price")
@@ -381,7 +383,7 @@ export async function fetchPriceHistory(productIds: string[], since: string) {
         .order("period", { ascending: true, nullsFirst: true })
         .order("changed_at", { ascending: false })
         .order("id", { ascending: true })
-        .range(offset, offset + HOME_PRICE_HISTORY_PAGE_SIZE - 1);
+        .range(offset, Math.min(offset + HOME_PRICE_HISTORY_PAGE_SIZE, HOME_PRICE_HISTORY_MAX_ROWS) - 1);
       if (error) throw error;
       history.push(...((data ?? []) as PriceHistoryRow[]));
       if (!data?.length || data.length < HOME_PRICE_HISTORY_PAGE_SIZE) break;
@@ -577,7 +579,7 @@ function jstTodayDbRange() {
 
 async function countRecordLowWorks(start: string, end: string): Promise<number> {
   const productIds: string[] = [];
-  for (let offset = 0; ; offset += 1000) {
+  for (let offset = 0; offset < HOME_RECORD_LOW_SCAN_MAX_ROWS; offset += 1000) {
     const { data, error } = await supabaseAdmin
       .from("work_latest_price_history")
       .select("product_id")
@@ -589,6 +591,7 @@ async function countRecordLowWorks(start: string, end: string): Promise<number> 
     const batch = (data ?? []).map((row) => row.product_id).filter(Boolean);
     productIds.push(...batch);
     if (batch.length < 1000) break;
+    if (offset + 1000 >= HOME_RECORD_LOW_SCAN_MAX_ROWS) throw new Error("Homepage record-low scan reached its row cap");
   }
 
   const matchingWorks = new Set<string>();

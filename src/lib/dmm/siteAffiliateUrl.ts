@@ -23,3 +23,17 @@ export function withHakkutsuSiteAffiliateId(value: string): string {
     return value;
   }
 }
+
+/** Normalize embedded page data at the rendering boundary without changing API storage. */
+export function normalizeAffiliateUrlsForSite<T>(value: T): T {
+  if (Array.isArray(value)) return value.map((item) => normalizeAffiliateUrlsForSite(item)) as T;
+  if (!value || typeof value !== "object") return value;
+
+  const normalized: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value)) {
+    normalized[key] = (key === "affiliate_url" || key === "affiliateURL") && typeof item === "string"
+      ? withHakkutsuSiteAffiliateId(item)
+      : normalizeAffiliateUrlsForSite(item);
+  }
+  return normalized as T;
+}

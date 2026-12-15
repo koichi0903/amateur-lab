@@ -7,6 +7,7 @@ import { HomeCatalogFilterProvider, HomeWorkTabs } from "@/components/home/HomeC
 import PriceInsightSections from "@/components/home/PriceInsightSections";
 import ManufacturerSaleCycleSection from "@/components/home/ManufacturerSaleCycleSection";
 import TabConditionalSection from "@/components/home/TabConditionalSection";
+import HomeActressSaleSection from "@/components/home/HomeActressSaleSection";
 import { supabase } from "@/lib/supabase";
 import type { Work } from "@/types/work";
 import { buildInsightsForWorks, type HomePriceInsightWork } from "@/lib/getHomePriceInsights";
@@ -18,6 +19,7 @@ import { getActiveSaleValueCampaign } from "@/lib/saleValueCampaigns";
 import { getFanzaAmateurHomeSections } from "@/lib/dmm/fanzaAmateurCatalog";
 import FanzaTvTrialAffiliateCta from "@/app/components/FanzaTvTrialAffiliateCta";
 import { getHomeHeroDailyRecordLowCount, getHomeHeroMakerCount } from "@/lib/getHomeHeroStats";
+import { normalizeAffiliateUrlsForSite } from "@/lib/dmm/siteAffiliateUrl";
 
 export const metadata: Metadata = pageMetadata({
   title: "FANZA作品の買い時・過去最安値・価格比較 | 発掘LAB",
@@ -30,9 +32,10 @@ export const revalidate = 1800;
 // so a deployment build never depends on Supabase connectivity.
 export const dynamic = "force-dynamic";
 
-// Keep all optional TOP data within one request budget. The actress sale
-// section is omitted until its all-actress summary fan-out is pre-aggregated.
-const HOME_DATA_TIMEOUT_MS = 6_000;
+// Keep optional TOP data within one request budget. Each data path is bounded
+// so a deadline does not leave a long-running catalog scan behind the render.
+const HOME_DATA_TIMEOUT_MS = 2_000;
+const HOME_WORK_FETCH_LIMIT = 500;
 
 async function recoverHomeData<T>(
   label: string,
@@ -59,6 +62,7 @@ async function recoverHomeData<T>(
 }
 
 export default async function Home() {
+  // eslint-disable-next-line react-hooks/purity -- request-local deadline for optional server data.
   const dataDeadlineAt = performance.now() + HOME_DATA_TIMEOUT_MS;
   const now = new Date();
   const activeCampaign = getActiveSaleValueCampaign(now);
@@ -87,16 +91,18 @@ export default async function Home() {
         .from("works")
         .select("id,product_id,title,image_url,actress,genre,maker,series,price,sale_price,list_price,discount_rate,review_average,review_count,ranking,realtime_rank,previous_realtime_rank,sale_end_at,affiliate_url")
         .or("genre.ilike.%VR%,title.ilike.%VR%,genre.ilike.%ＶＲ%,title.ilike.%ＶＲ%")
-        .limit(2000))(), { success: true, data: [], error: null, count: 0, status: 200, statusText: "OK" }, dataDeadlineAt),
+        .limit(HOME_WORK_FETCH_LIMIT))(), { success: true, data: [], error: null, count: 0, status: 200, statusText: "OK" }, dataDeadlineAt),
     ]);
 
-  const rankingWorks = rankingResult as Work[];
-  const saleWorks = ((saleResult.data ?? []) as Work[]).filter(isNonVrWork).slice(0, 20);
-  const amateurCampaignCards = amateurCampaignResult.campaign.slice(0, 12);
-  const amateurPopularCards = amateurCampaignResult.popular.slice(0, 12);
-  const newWorks = ((newResult.data ?? []) as Work[]).filter(isNonVrWork).slice(0, 12);
-  const vrWorks = sortTrendingWorks(((vrRankingResult.data ?? []) as Work[]).filter(isVrWork)).slice(0, 12);
-  const topCardPriceInsights = await recoverHomeData(
+  const normalizeWork = (work: Work): Work => normalizeAffiliateUrlsForSite(work);
+  const normalizeAmateurCard = <T extends { item: { affiliateURL: string } }>(card: T): T => normalizeAffiliateUrlsForSite(card);
+  const rankingWorks = (rankingResult as Work[]).map(normalizeWork);
+  const saleWorks = ((saleResult.data ?? []) as Work[]).filter(isNonVrWork).slice(0, 20).map(normalizeWork);
+  const amateurCampaignCards = amateurCampaignResult.campaign.slice(0, 12).map(normalizeAmateurCard);
+  const amateurPopularCards = amateurCampaignResult.popular.slice(0, 12).map(normalizeAmateurCard);
+  const newWorks = ((newResult.data ?? []) as Work[]).filter(isNonVrWork).slice(0, 12).map(normalizeWork);
+  const vrWorks = sortTrendingWorks(((vrRankingResult.data ?? []) as Work[]).filter(isVrWork)).slice(0, 12).map(normalizeWork);
+  const topCardPriceInsightsRaw = await recoverHomeData(
     "catalog price histories",
     buildInsightsForWorks(
       [...new Map(
@@ -108,7 +114,7 @@ export default async function Home() {
     [],
     dataDeadlineAt,
   );
-  const topCardPriceInsightsById = new Map(topCardPriceInsights.map((work) => [work.id, work]));
+  const topCardPriceInsights = normalizeAffiliateUrlsForSite(topCardPriceInsightsRaw);
   const [lowestUpdatesCount, homeStats] = await Promise.all([
     recoverHomeData("today record-low count", getHomeHeroDailyRecordLowCount(), null, dataDeadlineAt),
     recoverHomeData("site statistics", (async () => {
@@ -164,14 +170,15 @@ export default async function Home() {
           newUserEntry={<div className="mt-4 flex flex-wrap gap-2"><Link href="/guide/first-purchase" className="inline-flex min-h-10 items-center rounded-full border border-slate-200 bg-white px-4 text-sm font-black text-slate-900 transition hover:border-pink-300 hover:text-pink-700">初めての方へ：買い方ガイド</Link><Link href="#fanza-tv-trial" className="inline-flex min-h-10 items-center rounded-full bg-pink-600 px-4 text-sm font-black text-white transition hover:bg-pink-700">FANZA TV無料お試し</Link></div>}
         />
         <div className="mx-auto max-w-[1200px] px-4 py-3 sm:px-6 lg:px-8"><HomeWorkTabs /></div>
-        <PriceInsightSections activeCampaign={activeCampaign} regularCandidates={topCardPriceInsights} regularRows={{ lowestUpdates, priceDrops, buyTiming }} amateurCards={[...amateurCampaignResult.popular, ...amateurCampaignResult.campaign, ...amateurCampaignResult.latest]} />
+        <PriceInsightSections activeCampaign={activeCampaign} regularCandidates={topCardPriceInsights} regularRows={{ lowestUpdates, priceDrops, buyTiming }} amateurCards={[...amateurCampaignResult.popular, ...amateurCampaignResult.campaign, ...amateurCampaignResult.latest].map(normalizeAmateurCard)} />
         <TabConditionalSection hideOnAmateur><ManufacturerSaleCycleSection works={saleCycleWorks} /></TabConditionalSection>
+        <HomeActressSaleSection works={saleWorks} />
         <FanzaTvTrialAffiliateCta />
         <HomeWorkCatalog
           saleWorks={saleWorks}
           amateurCampaignCards={amateurCampaignCards}
           newWorks={newWorks}
-          amateurLatestCards={amateurCampaignResult.latest.slice(0, 12)}
+          amateurLatestCards={amateurCampaignResult.latest.slice(0, 12).map(normalizeAmateurCard)}
           rankingWorks={rankingWorks}
           amateurPopularCards={amateurPopularCards}
           vrWorks={vrWorks}

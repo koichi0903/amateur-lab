@@ -11,10 +11,11 @@ async function main() {
   const resumeRunId = process.argv[2];
   let run: FanzaAmateurMp4Run;
   if (resumeRunId) {
-    run = await getActiveFanzaAmateurMp4Run();
-    if (!run || run.id !== resumeRunId) {
+    const activeRun = await getActiveFanzaAmateurMp4Run();
+    if (!activeRun || activeRun.id !== resumeRunId) {
       throw new Error(`指定runは再開可能なrunning状態ではありません (run ${resumeRunId})。`);
     }
+    run = activeRun;
     console.log(`[再開] MP4補完 run=${run.id} 進捗=${run.processed_count}/${run.target_count}件`);
   } else {
     const activeRun = await getActiveFanzaAmateurMp4Run();

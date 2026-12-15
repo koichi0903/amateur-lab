@@ -11,7 +11,7 @@ import WorkPageViewTracker from "@/app/components/WorkPageViewTracker";
 import IntegratedActressLinks from "@/components/catalog/IntegratedActressLinks";
 import { pageMetadata, SITE_URL } from "@/lib/seo";
 import { isOfficialSampleMovieUrl } from "@/lib/officialSampleMovie";
-import { HAKKUTSU_SITE_DMM_AFFILIATE_ID } from "@/lib/dmm/siteAffiliateUrl";
+import { HAKKUTSU_SITE_DMM_AFFILIATE_ID, normalizeAffiliateUrlsForSite } from "@/lib/dmm/siteAffiliateUrl";
 import {
   getSeoPilotDefaultPriceSeries,
   isWorkIndexable,
@@ -275,7 +275,8 @@ export async function generateMetadata(
     });
   }
 
-  const work = await getWork(id);
+  const cachedWork = await getWork(id);
+  const work = cachedWork ? normalizeAffiliateUrlsForSite(cachedWork) : null;
 
   if (!work) {
     return pageMetadata({

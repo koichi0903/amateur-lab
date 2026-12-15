@@ -9,6 +9,7 @@ import { pageMetadata } from "@/lib/seo";
 import { buildInsightsForWorks, type HomePriceInsightWork } from "@/lib/getHomePriceInsights";
 import SaleValueCampaignBanner from "@/components/sale/SaleValueCampaignBanner";
 import { getActiveSaleValueCampaign } from "@/lib/saleValueCampaigns";
+import { normalizeAffiliateUrlsForSite } from "@/lib/dmm/siteAffiliateUrl";
 
 const PAGE_SIZE = 24;
 export const revalidate = 86400;
@@ -88,7 +89,7 @@ export default async function SalePage({ searchParams }: { searchParams: Promise
   const { data, count, error } = await query.range(offset, offset + PAGE_SIZE - 1);
   if (error) throw new Error("Failed to load sale works.");
 
-  const works = (data ?? []) as unknown as Work[];
+  const works = normalizeAffiliateUrlsForSite((data ?? []) as unknown as Work[]);
   let saleInsights: HomePriceInsightWork[] = [];
   if (works.length) {
     try {
