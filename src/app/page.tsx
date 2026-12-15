@@ -32,7 +32,7 @@ export const dynamic = "force-dynamic";
 
 // Keep all optional TOP data within one request budget. The actress sale
 // section is omitted until its all-actress summary fan-out is pre-aggregated.
-const HOME_DATA_TIMEOUT_MS = 8_000;
+const HOME_DATA_TIMEOUT_MS = 6_000;
 
 async function recoverHomeData<T>(
   label: string,
