@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import SwipeFeed from "./SwipeFeed";
 import { getLatestSalePriceBatchFinishedAt, getSaleSampleFeedPage } from "@/lib/saleSampleFeed";
+import { withHakkutsuSiteAffiliateId } from "@/lib/dmm/siteAffiliateUrl";
 import { pageMetadata } from "@/lib/seo";
 import styles from "./feed.module.css";
 
@@ -35,6 +36,13 @@ export default async function SaleSampleFeedPage() {
     getSaleSampleFeedPage(0),
     getLatestSalePriceBatchFinishedAt(),
   ]);
+  const pageForRendering = {
+    ...page,
+    items: page.items.map((work) => ({
+      ...work,
+      affiliate_url: withHakkutsuSiteAffiliateId(work.affiliate_url),
+    })),
+  };
 
   return (
     <main className={styles.page}>
@@ -45,7 +53,7 @@ export default async function SaleSampleFeedPage() {
           <p>{captureDateLabel(batchFinishedAt)} ・ {page.total.toLocaleString("ja-JP")}作品 ・ 最安値タイ・更新を先に表示</p>
         </div>
       </div>
-      <SwipeFeed initialPage={page} />
+      <SwipeFeed initialPage={pageForRendering} />
     </main>
   );
 }
