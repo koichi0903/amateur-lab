@@ -345,7 +345,8 @@ export default async function WorkDetailPage(
 
   if (!isValidWorkId(id)) notFound();
 
-  const work = await getWork(id);
+  const cachedWork = await getWork(id);
+  const work = cachedWork ? normalizeAffiliateUrlsForSite(cachedWork) : null;
 
   if (!work) notFound();
 

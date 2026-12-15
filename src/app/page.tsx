@@ -28,13 +28,12 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export const revalidate = 1800;
-// Home aggregates live catalog, ranking, and price data. Render it at runtime
-// so a deployment build never depends on Supabase connectivity.
-export const dynamic = "force-dynamic";
+// Serve a cached homepage and refresh it in the background. Optional data
+// paths below fail soft when build-time or revalidation-time sources are slow.
 
 // Keep optional TOP data within one request budget. Each data path is bounded
 // so a deadline does not leave a long-running catalog scan behind the render.
-const HOME_DATA_TIMEOUT_MS = 500;
+const HOME_DATA_TIMEOUT_MS = 2_000;
 const HOME_WORK_FETCH_LIMIT = 500;
 
 async function recoverHomeData<T>(
