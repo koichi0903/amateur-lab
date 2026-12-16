@@ -121,7 +121,7 @@ export async function updateActressProfiles(offset = 1, requestedPageSize = DEFA
     totalCount,
     offset: safeOffset,
     nextOffset,
-    completed: nextOffset === null,
+    completed: nextOffset === null && !coverageLimited,
     coverageLimited,
   };
 }
