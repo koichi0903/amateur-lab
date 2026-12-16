@@ -17,7 +17,7 @@ ActressSearch の全件数は **60,890件** で、2026-12-21 12:00 JST に予定
 ## 実装
 
 - DMM リクエストに使う offset を 1〜5,000 にクランプ。既存の ?offset=<number> POST URL 形式を維持し、古い/不正な大きい再開 offset も 5,000 に丸める。
-- 続きの offset は上限内かつ全体件数内の場合だけ返す。API上限に達して走査が止まった場合は coverageLimited=true を返し、route 応答と管理画面の完了 alert で部分取得と残件を明示する。
+- 続きの offset は上限内かつ全体件数内の場合だけ返す。API上限に達して走査が止まった場合は coverageLimited=true を返し、route 応答と管理画面の完了 alert で部分取得と残件を明示する。上限で止まった場合は completed=false とし、全件完了の意味で返さない。
 - 全件を埋める別データ源は、このAPIの offset ページングだけではない、権利・利用条件を満たす DMM/FANZA の完全な女優ディレクトリ取得元または変更前に保存した完全スナップショットが必要。作品の ItemList に含まれる女優IDや actress_id 単体検索は、その作品に登場するIDのプロフィール補完には使えるが、全女優の発見元にはならない。
 - resume token / URL 形式の移行なし。DB migration なし。全件取得は保証されず、後続約55,890件は未取得になり得る（offset 5,000 でのページ境界・返却内容により正確な欠損数は変わり得る）。
 
@@ -38,10 +38,10 @@ ActressSearch の全件数は **60,890件** で、2026-12-21 12:00 JST に予定
 
 ## Commit / deployment
 
-- Code commit: 4c3308173a4baded880b21e58a17fb2e341e6c96
-- Deployment ID: dpl_91uUXHQh8TWLXmobYMd2cHE837Wf (READY)
+- Code commits: 4c3308173a4baded880b21e58a17fb2e341e6c96, 57a0e5c542f9f253537dd02132acda97e1267579
+- Deployment ID: dpl_7sHsdGKAAAUi3aPMVqzJQhCeGXBD (READY, final code commit 57a0e5c)
 - Production alias: hakkutsu-lab.com が上記 deployment を指すことを確認 (2026-12-16)
-- GitHub Production build run 49731846667: success。Vercel main pipeline: READY、production alias 更新を確認。
+- GitHub Production build run 49732766793: success。Vercel main pipeline: READY、production alias 更新を確認。
 
 ## 注意点
 
