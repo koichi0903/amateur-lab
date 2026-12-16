@@ -9,7 +9,7 @@ import type { FanzaAmateurMp4Run } from "@/lib/dmm/fanzaAmateurMp4Completion";
 
 async function main() {
   const resumeRunId = process.argv[2];
-  let run: FanzaAmateurMp4Run;
+  let run: FanzaAmateurMp4Run | null;
   if (resumeRunId) {
     run = await getActiveFanzaAmateurMp4Run();
     if (!run || run.id !== resumeRunId) {
