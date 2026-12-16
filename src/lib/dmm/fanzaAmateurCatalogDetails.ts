@@ -71,7 +71,7 @@ async function loadFanzaAmateurCatalogWork(contentId: string) {
   const historyCutoffDate = new Date();
   historyCutoffDate.setUTCFullYear(historyCutoffDate.getUTCFullYear() - 1);
   const historyCutoff = historyCutoffDate.toISOString();
-  const [history, weeklySnapshots] = await Promise.all([
+  const [historyResult, weeklySnapshotsResult] = await Promise.allSettled([
     loadAmateurDetailPriceHistory(contentId, historyCutoff),
     supabaseAdmin
       .from("fanza_amateur_price_weekly_snapshots")
@@ -81,8 +81,18 @@ async function loadFanzaAmateurCatalogWork(contentId: string) {
       .order("observed_at", { ascending: false })
       .limit(60),
   ]);
-  if (weeklySnapshots.error) throw new Error(`素人作品の週次価格履歴を読み込めませんでした: ${weeklySnapshots.error.message}`);
-  const snapshots = (weeklySnapshots.data ?? []) as FanzaAmateurPriceSnapshotRow[];
+  const history = historyResult.status === "fulfilled" ? historyResult.value : [];
+  if (historyResult.status === "rejected") {
+    console.warn("[fanza-amateur] price history unavailable", { contentId, message: historyResult.reason instanceof Error ? historyResult.reason.message : "unknown" });
+  }
+  const weeklySnapshots = weeklySnapshotsResult.status === "fulfilled" ? weeklySnapshotsResult.value : null;
+  if (weeklySnapshotsResult.status === "rejected") {
+    console.warn("[fanza-amateur] weekly price snapshots unavailable", { contentId, message: weeklySnapshotsResult.reason instanceof Error ? weeklySnapshotsResult.reason.message : "unknown" });
+  }
+  if (weeklySnapshots?.error) {
+    console.warn("[fanza-amateur] weekly price snapshots unavailable", { contentId, message: weeklySnapshots.error.message });
+  }
+  const snapshots = (weeklySnapshots?.data ?? []) as FanzaAmateurPriceSnapshotRow[];
   const priceHistory = mergeCatalogDetailPriceHistory(history, snapshots, expandFanzaAmateurPriceSnapshotRows);
 
   return {
@@ -168,5 +178,13 @@ const getCachedFanzaAmateurRelatedWorks = unstable_cache(
 );
 
 export async function getFanzaAmateurRelatedWorks(item: FanzaAmateurCatalogItem, limit = 12) {
-  return getCachedFanzaAmateurRelatedWorks(item, limit);
+  try {
+    return await getCachedFanzaAmateurRelatedWorks(item, limit);
+  } catch (error) {
+    console.warn("[fanza-amateur] related works unavailable", {
+      contentId: item.content_id,
+      message: error instanceof Error ? error.message : "unknown",
+    });
+    return [];
+  }
 }

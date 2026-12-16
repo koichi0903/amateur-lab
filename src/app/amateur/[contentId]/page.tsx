@@ -10,6 +10,7 @@ import AmateurWorkPageViewTracker from "@/app/components/AmateurWorkPageViewTrac
 import IntegratedActressLinks from "@/components/catalog/IntegratedActressLinks";
 import { addConfirmedPerformersToAmateurItems, getFanzaAmateurCatalogWork, getFanzaAmateurRelatedWorks, getFanzaAmateurSamplePlayerUrl, type FanzaAmateurCatalogItem, type FanzaAmateurHomeCard } from "@/lib/dmm/fanzaAmateurCatalog";
 import { pageMetadata } from "@/lib/seo";
+import { normalizeAffiliateUrlsForSite } from "@/lib/dmm/siteAffiliateUrl";
 
 export const revalidate = 3600;
 
@@ -85,10 +86,13 @@ export default async function FanzaAmateurWorkPage({ params }: { params: Promise
   }
   if (!result) notFound();
 
-  const { item, fetchedAt, priceHistory, mp4Url } = result;
+  const { fetchedAt, priceHistory, mp4Url } = result;
+  const item = normalizeAffiliateUrlsForSite(result.item);
   const relatedItemsWithoutPerformers = await getFanzaAmateurRelatedWorks(item);
   const itemsWithPerformers = await addConfirmedPerformersToAmateurItems([item, ...relatedItemsWithoutPerformers]);
-  const [itemWithPerformers, ...relatedItems] = itemsWithPerformers;
+  const [itemWithPerformersRaw, ...relatedItemsRaw] = itemsWithPerformers;
+  const itemWithPerformers = normalizeAffiliateUrlsForSite(itemWithPerformersRaw);
+  const relatedItems = normalizeAffiliateUrlsForSite(relatedItemsRaw);
   const rawItem = item as unknown as Record<string, unknown>;
   const samples = sampleImages(item);
   const relatedWorks: FanzaAmateurHomeCard[] = relatedItems.map((related) => ({

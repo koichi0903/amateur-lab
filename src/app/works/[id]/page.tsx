@@ -11,7 +11,7 @@ import WorkPageViewTracker from "@/app/components/WorkPageViewTracker";
 import IntegratedActressLinks from "@/components/catalog/IntegratedActressLinks";
 import { pageMetadata, SITE_URL } from "@/lib/seo";
 import { isOfficialSampleMovieUrl } from "@/lib/officialSampleMovie";
-import { HAKKUTSU_SITE_DMM_AFFILIATE_ID } from "@/lib/dmm/siteAffiliateUrl";
+import { HAKKUTSU_SITE_DMM_AFFILIATE_ID, normalizeAffiliateUrlsForSite } from "@/lib/dmm/siteAffiliateUrl";
 import {
   getSeoPilotDefaultPriceSeries,
   isWorkIndexable,
@@ -275,7 +275,8 @@ export async function generateMetadata(
     });
   }
 
-  const work = await getWork(id);
+  const cachedWork = await getWork(id);
+  const work = cachedWork ? normalizeAffiliateUrlsForSite(cachedWork) : null;
 
   if (!work) {
     return pageMetadata({
@@ -344,7 +345,8 @@ export default async function WorkDetailPage(
 
   if (!isValidWorkId(id)) notFound();
 
-  const work = await getWork(id);
+  const cachedWork = await getWork(id);
+  const work = cachedWork ? normalizeAffiliateUrlsForSite(cachedWork) : null;
 
   if (!work) notFound();
 
@@ -397,13 +399,14 @@ export default async function WorkDetailPage(
   const mainGenre = genres[0] ?? "";
   const mainMaker = makers[0] ?? "";
   const mainSeries = series[0] ?? "";
-  const relatedWorks = await getRelatedWorks(
+  const relatedWorksRaw = await getRelatedWorks(
     work.id,
     mainActress,
     mainSeries,
     mainGenre,
     mainMaker,
   );
+  const relatedWorks = normalizeAffiliateUrlsForSite(relatedWorksRaw ?? []);
 
   const purchaseAlternatives = (relatedWorks ?? []).filter((candidate) => {
     const saleEnd = parseDatabaseDate(candidate.sale_end_at)?.getTime();
@@ -493,7 +496,7 @@ export default async function WorkDetailPage(
 
       {work.affiliate_url && <WorkDetailPurchaseCta workId={work.id} href={work.affiliate_url} />}
 
-      <RelatedWorks works={(relatedWorks ?? []).filter((candidate) => !purchaseAlternativeIds.has(candidate.id))} />
+      <RelatedWorks works={relatedWorks.filter((candidate) => !purchaseAlternativeIds.has(candidate.id))} />
       </WorkDetailPurchaseProvider>
 
     </div>

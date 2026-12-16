@@ -19,6 +19,7 @@ import { ENTITY_PAGE_SIZE, getActressContext, getActressWorksPage } from "@/lib/
 import { getActressProfiles } from "@/lib/catalog/actressProfiles";
 import { buildInsightsForWorksMeasured, type HomePriceInsightWork } from "@/lib/getHomePriceInsights";
 import MiniPriceHistoryChart from "@/components/home/MiniPriceHistoryChart";
+import { normalizeAffiliateUrlsForSite } from "@/lib/dmm/siteAffiliateUrl";
 
 export const revalidate = 43200;
 
@@ -80,14 +81,15 @@ export async function ActressDetailPage({ actressName, currentPage }: { actressN
       return { rows: [], totalCount: Number(integratedSummary.regular_work_count) + Number(integratedSummary.amateur_work_count), error: true };
     })
     : null;
-  const works = [...pageResult.works as Work[]].sort(
+  const normalizedIntegratedPage = integratedPage ? normalizeAffiliateUrlsForSite(integratedPage) : null;
+  const works = normalizeAffiliateUrlsForSite([...pageResult.works as Work[]].sort(
     (a, b) => releaseDate(b.release_date ?? b.product_release_date) - releaseDate(a.release_date ?? a.product_release_date) || b.id - a.id,
-  );
-  if (!pageResult.error && works.length === 0 && (!integratedPage || integratedPage.rows.length === 0)) notFound();
+  ));
+  if (!pageResult.error && works.length === 0 && (!normalizedIntegratedPage || normalizedIntegratedPage.rows.length === 0)) notFound();
   const profile = profiles.find((item) => item.name === actressName) ?? profiles[0];
-  const contextWorks = contextResult.works as Work[];
-  const totalCount = integratedPage
-    ? integratedPage.totalCount
+  const contextWorks = normalizeAffiliateUrlsForSite(contextResult.works as Work[]);
+  const totalCount = normalizedIntegratedPage
+    ? normalizedIntegratedPage.totalCount
     : summary?.count ?? ((currentPage - 1) * ENTITY_PAGE_SIZE + works.length);
   const totalPages = Math.max(1, Math.ceil(totalCount / ENTITY_PAGE_SIZE));
   const topWork = works[0] ?? contextWorks[0];
@@ -175,7 +177,7 @@ export async function ActressDetailPage({ actressName, currentPage }: { actressN
     </details>}
     {highCostWorks.length > 0 && <section className="mt-8"><SectionTitle title="高コスパ作品" count={highCostWorks.length} color="amber" /><div className={topWorkGridClass}>{highCostWorks.map((work) => <FanzaStyleWorkCard key={`cost-${work.id}`} work={work} sourcePage="actress" insight={priceInsightsByWorkId.get(work.id)} />)}</div></section>}
     {newestWorks.length > 0 && <section className="mt-10"><SectionTitle title="最新作" count={newestWorks.length} color="pink" /><div className={latestWorkGridClass}>{newestWorks.map((work) => <FanzaStyleWorkCard key={`new-${work.id}`} work={work} sourcePage="actress" showChart={false} />)}</div></section>}
-    {integratedPage?.error ? <div className="mt-10 rounded-lg border border-amber-200 bg-amber-50 p-8 text-center text-sm font-bold text-amber-900">統合した作品一覧を読み込めませんでした。</div> : integratedPage ? <IntegratedActressWorksSection actressName={actressName} currentPage={currentPage} rows={integratedPage.rows} totalCount={integratedPage.totalCount} /> : pageResult.error ? <div className="mt-10 rounded-lg border border-red-200 bg-white p-10 text-center font-black">作品を読み込めませんでした</div> : works.length > 0 && <section className="mt-10"><SectionTitle title="出演作品一覧" count={totalCount} color="pink" /><div className={topWorkGridClass}>{works.map((work) => <div key={work.id} className="min-w-0"><span className="mb-1 inline-flex rounded bg-sky-100 px-2 py-1 text-[10px] font-black text-sky-800">FANZA通常</span><FanzaStyleWorkCard work={work} sourcePage="actress" insight={priceInsightsByWorkId.get(work.id)} /></div>)}</div>{totalPages > 1 && <nav aria-label={`${actressName}の出演作品一覧のページ送り`} className="mt-8 flex items-center justify-center gap-3"><span className="text-xs font-bold text-slate-400">{currentPage} / {totalPages}</span>{currentPage < totalPages && <Link href={pageHref(currentPage + 1)} className="rounded bg-slate-950 px-5 py-3 text-sm font-black text-white hover:bg-pink-600">次のページ →</Link>}</nav>}</section>}
+    {normalizedIntegratedPage?.error ? <div className="mt-10 rounded-lg border border-amber-200 bg-amber-50 p-8 text-center text-sm font-bold text-amber-900">統合した作品一覧を読み込めませんでした。</div> : normalizedIntegratedPage ? <IntegratedActressWorksSection actressName={actressName} currentPage={currentPage} rows={normalizedIntegratedPage.rows} totalCount={normalizedIntegratedPage.totalCount} /> : pageResult.error ? <div className="mt-10 rounded-lg border border-red-200 bg-white p-10 text-center font-black">作品を読み込めませんでした</div> : works.length > 0 && <section className="mt-10"><SectionTitle title="出演作品一覧" count={totalCount} color="pink" /><div className={topWorkGridClass}>{works.map((work) => <div key={work.id} className="min-w-0"><span className="mb-1 inline-flex rounded bg-sky-100 px-2 py-1 text-[10px] font-black text-sky-800">FANZA通常</span><FanzaStyleWorkCard work={work} sourcePage="actress" insight={priceInsightsByWorkId.get(work.id)} /></div>)}</div>{totalPages > 1 && <nav aria-label={`${actressName}の出演作品一覧のページ送り`} className="mt-8 flex items-center justify-center gap-3"><span className="text-xs font-bold text-slate-400">{currentPage} / {totalPages}</span>{currentPage < totalPages && <Link href={pageHref(currentPage + 1)} className="rounded bg-slate-950 px-5 py-3 text-sm font-black text-white hover:bg-pink-600">次のページ →</Link>}</nav>}</section>}
   </div></main></>;
 }
 

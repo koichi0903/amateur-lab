@@ -6,6 +6,7 @@ import Header from "@/components/layout/Header";
 import { getSaleValueComparisons } from "@/lib/getSaleValueComparisons";
 import { compareSaleValue, compareSaleValueRank, type SaleValueComparison } from "@/lib/saleValuePriceSeries";
 import { getSaleValueCampaign, saleValueCampaigns } from "@/lib/saleValueCampaigns";
+import { normalizeAffiliateUrlsForSite } from "@/lib/dmm/siteAffiliateUrl";
 import { pageMetadata } from "@/lib/seo";
 import { parseDatabaseDate } from "@/lib/dateTime";
 import { supabase } from "@/lib/supabase";
@@ -140,7 +141,7 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
     : campaign.endsAt
       ? getSaleValueTiming(campaign.startsAt, campaign.endsAt, now).status
       : "active";
-  const allWorks = await fetchCampaignWorks(campaign, status === "ended", now);
+  const allWorks = normalizeAffiliateUrlsForSite(await fetchCampaignWorks(campaign, status === "ended", now));
   let comparisons = new Map<number, SaleValueComparison>();
   try {
     // Compute from the whole campaign before ranking or paginating.
@@ -173,7 +174,7 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
             <p className="mt-5 hidden text-xs font-black tracking-widest text-pink-600 sm:block">RECORDED LOW PRICE CHECK</p>
             <h1 className="mt-1.5 text-2xl font-black sm:mt-2 sm:text-5xl">{campaign.name}</h1>
             {campaign.selectionMode === "discount-rate-wave" && (
-              <p className="mt-2 text-sm font-black text-rose-700">第2弾終了：{campaign.endsAtLabel}</p>
+              <p className="mt-2 text-sm font-black text-rose-700">第3弾終了：{campaign.endsAtLabel}</p>
             )}
             {campaign.selectionMode === "current-active-sales" ? (
               <p className="mt-2 text-xs font-bold text-slate-600">開催中のセール作品を掲載しています</p>

@@ -7,6 +7,7 @@ import { getHomeDailyRecordLowCount } from "@/lib/getHomePriceInsights";
 
 const PAGE_SIZE = 1000;
 const MAKER_BATCH_SIZE = 80;
+const HOME_HERO_SCAN_MAX_ROWS = 5000;
 
 const getCachedAmateurMakerNames = unstable_cache(
   async () => {
@@ -21,7 +22,7 @@ async function findRegularMakerOverlaps(amateurMakerNames: string[]) {
   const matches = new Set<string>();
   for (let start = 0; start < amateurMakerNames.length; start += MAKER_BATCH_SIZE) {
     const batch = amateurMakerNames.slice(start, start + MAKER_BATCH_SIZE);
-    for (let offset = 0; ; offset += PAGE_SIZE) {
+    for (let offset = 0; offset < HOME_HERO_SCAN_MAX_ROWS; offset += PAGE_SIZE) {
       const { data, error } = await supabaseAdmin
         .from("works")
         .select("maker")
@@ -33,6 +34,7 @@ async function findRegularMakerOverlaps(amateurMakerNames: string[]) {
         if (row.maker) matches.add(row.maker);
       }
       if (!data || data.length < PAGE_SIZE || matches.size === amateurMakerNames.length) break;
+      if (offset + PAGE_SIZE >= HOME_HERO_SCAN_MAX_ROWS) throw new Error("Homepage maker overlap scan reached its row cap");
     }
   }
   return matches.size;
@@ -63,7 +65,7 @@ function positiveYen(value: unknown) {
 
 async function countAmateurTodayRecordLowWorks(day: string) {
   const changedContentIds = new Set<string>();
-  for (let offset = 0; ; offset += PAGE_SIZE) {
+  for (let offset = 0; offset < HOME_HERO_SCAN_MAX_ROWS; offset += PAGE_SIZE) {
     const { data, error } = await supabaseAdmin
       .from("fanza_amateur_price_history")
       .select("content_id")
@@ -74,6 +76,7 @@ async function countAmateurTodayRecordLowWorks(day: string) {
     if (error) throw error;
     for (const row of data ?? []) changedContentIds.add(row.content_id);
     if (!data || data.length < PAGE_SIZE) break;
+    if (offset + PAGE_SIZE >= HOME_HERO_SCAN_MAX_ROWS) throw new Error("Homepage amateur record-low scan reached its row cap");
   }
 
   const ids = [...changedContentIds];
@@ -98,7 +101,7 @@ async function countAmateurTodayRecordLowWorks(day: string) {
   const lowestPriceById = new Map<string, number>();
   for (let offset = 0; offset < currentIds.length; offset += 100) {
     const batch = currentIds.slice(offset, offset + 100);
-    for (let pageOffset = 0; ; pageOffset += PAGE_SIZE) {
+    for (let pageOffset = 0; pageOffset < HOME_HERO_SCAN_MAX_ROWS; pageOffset += PAGE_SIZE) {
       const { data, error } = await supabaseAdmin
         .from("fanza_amateur_price_history")
         .select("content_id,price")
@@ -113,6 +116,7 @@ async function countAmateurTodayRecordLowWorks(day: string) {
         }
       }
       if (!data || data.length < PAGE_SIZE) break;
+      if (pageOffset + PAGE_SIZE >= HOME_HERO_SCAN_MAX_ROWS) throw new Error("Homepage price history scan reached its row cap");
     }
   }
 
