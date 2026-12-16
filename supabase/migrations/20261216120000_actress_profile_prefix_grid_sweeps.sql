@@ -44,7 +44,7 @@ create table if not exists public.actress_profile_sweep_ids (
   run_id uuid not null references public.actress_profile_sweep_runs(id) on delete cascade,
   actress_id text not null,
   cell_key text not null,
-  offset integer not null,
+  page_offset integer not null,
   created_at timestamptz not null default now(),
   primary key (run_id, actress_id)
 );

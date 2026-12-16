@@ -294,7 +294,7 @@ export async function updateActressProfiles(options: { actressId?: string | null
     if (error) throw error;
   }
   if (rawIds.length) {
-    const idRows = rawIds.map((actress_id) => ({ run_id: run.id, actress_id, cell_key: cell.cell_key, offset }));
+    const idRows = rawIds.map((actress_id) => ({ run_id: run.id, actress_id, cell_key: cell.cell_key, page_offset: offset }));
     const { error } = await supabaseAdmin.from("actress_profile_sweep_ids").upsert(idRows, { onConflict: "run_id,actress_id", ignoreDuplicates: true });
     if (error) throw error;
   }
