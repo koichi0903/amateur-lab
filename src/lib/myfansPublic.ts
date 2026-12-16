@@ -10,6 +10,9 @@ export type MyfansPublicCreator = {
   roster_role: string | null;
 };
 
+// Public-only exclusions. Records and collection history remain available for a later re-listing.
+const MYFANS_PUBLIC_EXCLUDED_HANDLES = new Set(["maskdehame"]);
+
 export type MyfansCreatorSnapshot = {
   snapshot_date: string;
   creator_id: number;
@@ -158,7 +161,9 @@ export async function getMyfansPublicData(options: { creatorHandle?: string } = 
   const publicCreators = [...new Map(
     [...(rosterResult.data ?? []), ...(extraCreatorResult.data ?? [])]
       .map((creator) => [creator.id, creator as MyfansPublicCreator]),
-  ).values()].sort((a, b) => a.id - b.id);
+  ).values()]
+    .filter((creator) => !MYFANS_PUBLIC_EXCLUDED_HANDLES.has(myfansHandle(creator).toLowerCase()))
+    .sort((a, b) => a.id - b.id);
   const handleFilter = options.creatorHandle?.toLowerCase();
   const creators = handleFilter
     ? publicCreators.filter((creator) => myfansHandle(creator).toLowerCase() === handleFilter)
