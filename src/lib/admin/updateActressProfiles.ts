@@ -12,29 +12,29 @@ const SWEEP_KEY = "actress-search-prefix-grid-v1";
 type GridCell = { key: string; initial: string; count: number };
 
 // Positive-count leaves measured in actress-search-grid-design-final-2026-12-16.md.
-// Keep the katakana cells and the 55 positive two-character children of ぁE
+// Keep the katakana cells and the 55 positive two-character children of あ.
 const GRID_CELLS: GridCell[] = [
-  ["ア", 1], ["あ�E", 12], ["あい", 1109], ["あう", 12], ["あえ", 1], ["あお", 690],
+  ["ア", 1], ["あー", 12], ["あい", 1109], ["あう", 12], ["あえ", 1], ["あお", 690],
   ["あか", 206], ["あが", 16], ["あき", 394], ["あぎ", 3], ["あく", 15], ["あぐ", 2],
   ["あけ", 9], ["あげ", 4], ["あこ", 1], ["あさ", 900], ["あざ", 13], ["あし", 107],
   ["あじ", 2], ["あす", 63], ["あず", 79], ["あせ", 1], ["あそ", 130], ["あた", 1],
   ["あだ", 89], ["あっ", 5], ["あつ", 8], ["あづ", 11], ["あて", 4], ["あで", 6],
-  ["あと", 5], ["あど", 10], ["あな", 23], ["あに", 27], ["あぬ", 1], ["あ�E", 9],
-  ["あ�E", 5], ["あ�E", 1], ["あ�E", 6], ["あ�E", 2], ["あべ", 79], ["あぽ", 1],
-  ["あま", 396], ["あみ", 20], ["あ�E", 9], ["あめ", 33], ["あも", 2], ["あや", 355],
+  ["あと", 5], ["あど", 10], ["あな", 23], ["あに", 27], ["あぬ", 1], ["あね", 9],
+  ["あの", 5], ["あひ", 1], ["あび", 6], ["あぶ", 2], ["あべ", 79], ["あぽ", 1],
+  ["あま", 396], ["あみ", 20], ["あむ", 9], ["あめ", 33], ["あも", 2], ["あや", 355],
   ["あゆ", 102], ["あら", 190], ["あり", 328], ["ある", 7], ["あれ", 68], ["あろ", 1],
   ["あわ", 8], ["あん", 418],
-  ["ぁE, 2961], ["ぁE, 1091], ["ぁE, 625], ["ぁE, 2648], ["ぁE, 3733], ["ぁE, 22],
-  ["ぁE, 2084], ["ぁE, 13], ["ぁE, 1514], ["ぁE, 18], ["ぁE, 133], ["ぁE, 4],
-  ["ぁE, 1787], ["ぁE, 137], ["ぁE, 3740], ["ぁE, 12], ["ぁE, 2445], ["ぁE, 432],
-  ["ぁE, 1242], ["ぁE, 2], ["ぁE, 592], ["ぁE, 3], ["ぁE, 239], ["ぁE, 20],
-  ["ぁE, 2822], ["だ", 104], ["ち", 273], ["つ", 751], ["て", 247], ["で", 70],
+  ["い", 2961], ["う", 1091], ["え", 625], ["お", 2648], ["か", 3733], ["が", 22],
+  ["き", 2084], ["ぎ", 13], ["く", 1514], ["ぐ", 18], ["け", 133], ["げ", 4],
+  ["こ", 1787], ["ご", 137], ["さ", 3740], ["ざ", 12], ["し", 2445], ["じ", 432],
+  ["す", 1242], ["ず", 2], ["せ", 592], ["ぜ", 3], ["そ", 239], ["ぞ", 20],
+  ["た", 2822], ["だ", 104], ["ち", 273], ["つ", 751], ["て", 247], ["で", 70],
   ["と", 744], ["ど", 50], ["な", 2811], ["に", 967], ["ぬ", 14], ["ね", 84],
   ["の", 466], ["は", 2424], ["ば", 57], ["ぱ", 44], ["ひ", 1377], ["び", 33],
   ["ぴ", 8], ["ふ", 1699], ["ぶ", 108], ["ぷ", 16], ["へ", 53], ["べ", 59],
-  ["ぺ", 29], ["チE, 1], ["ほ", 1245], ["ぼ", 16], ["ぽ", 9], ["ま", 2282],
-  ["み", 3760], ["む", 332], ["めE, 126], ["めE, 1442], ["めE, 1475], ["めE, 995],
-  ["めE, 1028], ["めE, 102], ["めE, 339], ["めE, 93], ["めE, 188], ["めE, 100], ["めE, 549],
+  ["ぺ", 29], ["ペ", 1], ["ほ", 1245], ["ぼ", 16], ["ぽ", 9], ["ま", 2282],
+  ["み", 3760], ["む", 332], ["め", 126], ["も", 1442], ["や", 1475], ["ゆ", 995],
+  ["よ", 1028], ["ら", 102], ["り", 339], ["る", 93], ["れ", 188], ["ろ", 100], ["わ", 549],
 ].map(([key, count]) => ({ key: String(key), initial: String(key), count: Number(count) }));
 
 const DESIGN_TOTAL = GRID_CELLS.reduce((sum, cell) => sum + cell.count, 0);
@@ -86,7 +86,7 @@ type ActressSearchResult = {
 async function fetchActressSearch(params: Record<string, string>) {
   const apiId = process.env.DMM_API_ID?.trim();
   const affiliateId = process.env.DMM_AFFILIATE_ID?.trim();
-  if (!apiId || !affiliateId) throw new Error("DMM APIの設定がありません、E);
+  if (!apiId || !affiliateId) throw new Error("DMM APIの設定がありません。");
 
   const query = new URLSearchParams({ api_id: apiId, affiliate_id: affiliateId, output: "json", ...params });
   const controller = new AbortController();
@@ -100,7 +100,7 @@ async function fetchActressSearch(params: Record<string, string>) {
 
   const body = await response.text();
   if (!response.ok) {
-    const message = `DMM女優APIがHTTP ${response.status}を返しました、E{body.slice(0, 400)}`;
+    const message = `DMM女優APIがHTTP ${response.status}を返しました。${body.slice(0, 400)}`;
     const error = new Error(message) as Error & { status?: number; apiIdInvalid?: boolean };
     error.status = response.status;
     error.apiIdInvalid = response.status === 400 && body.includes("Invalid Request Error");
@@ -111,12 +111,12 @@ async function fetchActressSearch(params: Record<string, string>) {
   try {
     payload = JSON.parse(body) as ActressSearchResult;
   } catch {
-    throw new Error("DMM女優APIのJSON応答を解析できません、E);
+    throw new Error("DMM女優APIのJSON応答を解析できません。");
   }
   const result = payload.result;
-  if (!result || String(result.status ?? "200") !== "200") throw new Error("DMM女優APIの応答が不正です、E);
+  if (!result || String(result.status ?? "200") !== "200") throw new Error("DMM女優APIの応答が不正です。");
   const totalCount = Number(result.total_count);
-  if (!Number.isSafeInteger(totalCount) || totalCount < 0) throw new Error("DMM女優APIのtotal_countが不正です、E);
+  if (!Number.isSafeInteger(totalCount) || totalCount < 0) throw new Error("DMM女優APIのtotal_countが不正です。");
   return { profiles: result.actress ?? [], totalCount };
 }
 
@@ -210,8 +210,8 @@ async function finishSweep(runId: string, baselineCount: number) {
     unaccountedCount: Math.max(0, signedDelta),
     unaccountedActressIds: [] as string[],
     unaccountedDisposition: signedDelta > 0
-      ? "未解決。無条件total_countがID一覧を返さなぁE��め、不足IDは特定できません、E
-      : signedDelta < 0 ? "無条件countを上回るIDを観測。重褁E��件また�EcountスナップショチE��差として未解決です、E : "残差なし、E,
+      ? "未解決。無条件total_countがID一覧を返さないため、不足IDは特定できません。"
+      : signedDelta < 0 ? "無条件countを上回るIDを観測。重複条件またはcountスナップショット差として未解決です。" : "残差なし。",
     designLeafCount: GRID_CELLS.length,
     designLeafTotal: DESIGN_TOTAL,
     discrepancyCells,
@@ -225,7 +225,7 @@ async function finishSweep(runId: string, baselineCount: number) {
 export async function updateActressProfiles(options: { actressId?: string | null } = {}) {
   if (options.actressId) {
     const safeId = asId(options.actressId);
-    if (!safeId) throw new Error("actress_idが不正です、E);
+    if (!safeId) throw new Error("actress_idが不正です。");
     const { profiles, totalCount } = await fetchActressSearch({ actress_id: safeId, hits: "1", sort: "id" });
     const normalizedProfiles = profiles.map(normalizeProfile).filter((profile): profile is NonNullable<ReturnType<typeof normalizeProfile>> => Boolean(profile));
     if (normalizedProfiles.length) {
