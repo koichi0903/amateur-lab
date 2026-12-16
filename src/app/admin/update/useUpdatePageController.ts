@@ -11,6 +11,9 @@ type UpdateResponse = {
   processedCount?: number;
   totalCount?: number;
   nextOffset?: number | null;
+  coverageLimited?: boolean;
+  dedupedUnionCount?: number;
+  residualCount?: number | null;
 };
 
 const SAMPLE_MOVIE_NO_PROGRESS_TIMEOUT_MS = 15 * 60 * 1000;
@@ -554,19 +557,21 @@ export default function useUpdatePageController() {
 
   async function handleUpdateActressProfiles() {
     try {
-      let offset = 1;
       let processed = 0;
       let total = 0;
+      let finalResult: UpdateResponse = {};
       while (true) {
-        const response = await fetch(`/api/actress-profile-update?offset=${offset}`, { method: "POST" });
+        const response = await fetch("/api/actress-profile-update", { method: "POST" });
         const data = (await response.json()) as UpdateResponse;
         if (!response.ok || data.success === false) throw new Error(data.message ?? "女優プロフィール補完に失敗しました。");
         processed += data.processedCount ?? 0;
         total = data.totalCount ?? total;
+        finalResult = data;
         if (data.completed !== false || !data.nextOffset) break;
-        offset = data.nextOffset;
       }
-      alert(`女優プロフィール補完が完了しました。${processed}件を確認しました（全${total}件）。`);
+      alert(finalResult.coverageLimited
+        ? `グリッド走査終了。重複排除後${finalResult.dedupedUnionCount ?? "不明"}/${total}件、残差${finalResult.residualCount ?? "不明"}件。coverageLimited=true。`
+        : `女優プロフィール補完が完了しました。${processed}件取得、重複排除後${finalResult.dedupedUnionCount ?? processed}/${total}件。`);
       await loadJobs();
     } catch (error) {
       console.error(error);
