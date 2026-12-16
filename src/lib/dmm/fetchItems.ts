@@ -25,14 +25,6 @@ async function fetchPage(
 
   const json = await res.json();
 
-  console.log(
-  JSON.stringify(
-    json.result.items[0],
-    null,
-    2
-  )
-);
-
   return json.result.items ?? [];
 }
 
@@ -58,16 +50,8 @@ export async function fetchItems() {
       break;
     }
 
-    console.log(
-      `通常作品取得 offset=${offset} 件数=${page.length}`
-    );
-
     items.push(...page);
   }
-
-  console.log(
-    `通常作品 ${items.length}件取得`
-  );
 
   return items;
 }

@@ -50,9 +50,5 @@ export async function fetchReserveItems() {
     items.push(...page);
   }
 
-  console.log(
-    `予約作品 ${items.length}件取得`
-  );
-
   return items;
 }
