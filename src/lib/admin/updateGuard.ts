@@ -1,5 +1,7 @@
-export function blockVercelAdminUpdate() {
-  if (process.env.VERCEL && process.env.ENABLE_VERCEL_ADMIN_UPDATES !== "true") {
+export function blockVercelAdminUpdate(options: { allowActressProfileGrid?: boolean } = {}) {
+  const explicitlyEnabled = process.env.ENABLE_VERCEL_ADMIN_UPDATES === "true"
+    || (options.allowActressProfileGrid === true && process.env.ENABLE_VERCEL_ACTRESS_PROFILE_GRID === "true");
+  if (process.env.VERCEL && !explicitlyEnabled) {
     return Response.json(
       {
         success: false,
