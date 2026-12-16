@@ -19,7 +19,7 @@ Date: 2026-12-16 (JST)
 
 ## Commit, deployment, and production sweep
 
-- Commit on local `main`: `5b520f9` (`feat: sweep actress profiles with prefix grid`).
+- Implementation commit on local `main`: `6c294a9d` (`feat: sweep actress profiles with prefix grid`).
 - Deployment ID and production alias verification: not run.
 - Production ActressSearch sweep: not run. Start count remains the design's 60,891 observation; end count, per-run totals, deduped union, residual, elapsed time, and API errors are therefore unobserved. The design residual of 2 remains unresolved.
 
