@@ -78,7 +78,6 @@ function CreatorCard({ creator, data, pickup = false }: { creator: MyfansPublicC
 
 export default async function MyfansPage() {
   const data = await getMyfansPublicData();
-  const recordedWorkCount = new Set(data.workSnapshots.map((work) => work.external_work_key).filter(Boolean)).size;
   const latestSnapshotDate = data.workSnapshots[0]?.snapshot_date ?? data.creatorSnapshots[0]?.snapshot_date ?? null;
   const pickups = ["alain", "hentaicouplejp", "msr_466"]
     .map((handle) => data.creators.find((creator) => myfansHandle(creator).toLowerCase() === handle))
@@ -115,7 +114,6 @@ export default async function MyfansPage() {
           <p className={styles.lead}>記録したプラン価格や投稿状況を見ながら、気になるクリエイターを探せます。加入条件と最新の価格は、myfansの公式ページで確認してください。</p>
           <div className={styles.stats}>
             <div><strong>{data.creators.length}</strong><span>掲載クリエイター</span></div>
-            <div><strong>{recordedWorkCount.toLocaleString("ja-JP")}</strong><span>記録中の作品</span></div>
             <div><strong>{dateLabel(latestSnapshotDate)}</strong><span>最終記録日</span></div>
           </div>
         </div>

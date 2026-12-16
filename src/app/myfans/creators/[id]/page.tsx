@@ -85,17 +85,28 @@ function TrendChart({ values, label }: { values: Array<{ date: string; likes: nu
   </div>;
 }
 
-function CreatorHeader({ creator, snapshot, date }: { creator: MyfansPublicCreator; snapshot: Awaited<ReturnType<typeof getMyfansPublicData>>["creatorSnapshots"][number] | undefined; date: string | null }) {
+function CreatorHeader({ creator, snapshot }: {
+  creator: MyfansPublicCreator;
+  snapshot: Awaited<ReturnType<typeof getMyfansPublicData>>["creatorSnapshots"][number] | undefined;
+}) {
+  const plan = planData(snapshot);
+  const hasPlanCount = plan.includedWorks !== null;
+  const composition = snapshot?.plan_composition && typeof snapshot.plan_composition === "object" && !Array.isArray(snapshot.plan_composition)
+    ? snapshot.plan_composition as Record<string, unknown>
+    : {};
+  const singleCount = typeof composition.single_item_count === "number" && Number.isFinite(composition.single_item_count)
+    ? composition.single_item_count
+    : null;
+  const hasSingleCount = singleCount !== null;
   return <header className={styles.profileHero}>
     <p className={styles.pr}>#PR</p>
     <p className={styles.eyebrow}>MYFANS CREATOR PROFILE</p>
     <h1>{creator.display_name}</h1>
     <p>プラン選びの前に、料金と投稿の記録を確認できます。</p>
-    <dl className={styles.stats}>
-      <div><dt>フォロワー</dt><dd>{snapshot?.follower_count?.toLocaleString("ja-JP") ?? "公式ページで確認"}</dd></div>
-      <div><dt>公開投稿数</dt><dd>{snapshot?.post_count?.toLocaleString("ja-JP") ?? "公式ページで確認"}</dd></div>
-      <div><dt>記録日</dt><dd>{dateLabel(date ?? snapshot?.snapshot_date)}</dd></div>
-    </dl>
+    {(hasPlanCount || hasSingleCount) && <dl className={styles.stats}>
+      {hasPlanCount && <div><dt>プランで見られる本数</dt><dd>{plan.includedWorks!.toLocaleString("ja-JP")}本</dd></div>}
+      {hasSingleCount && <div><dt>単品販売の件数</dt><dd>{singleCount!.toLocaleString("ja-JP")}件</dd></div>}
+    </dl>}
   </header>;
 }
 
@@ -118,21 +129,25 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
       ? snapshot.plan_composition as Record<string, unknown>
       : {};
     const isFreshSnapshot = snapshot?.snapshot_date != null && snapshot.snapshot_date >= "2026-12-14";
-    const dynamicNumber = (key: string, fallback: number) => {
+    const dynamicNumber = (key: string) => {
       const value = composition[key];
-      return isFreshSnapshot && typeof value === "number" && Number.isFinite(value) ? value : fallback;
+      return isFreshSnapshot && typeof value === "number" && Number.isFinite(value) ? value : null;
     };
     const priceFromPlan = typeof composition.monthly_price === "number"
       ? composition.monthly_price
       : typeof composition.price === "number"
         ? composition.price
         : Number(String(composition.plan_price_band ?? "").replace(/[^\d]/g, "")) || null;
-    const monthlyPrice = isFreshSnapshot && priceFromPlan ? priceFromPlan : 4980;
-    const includedCount = isFreshSnapshot && plan.includedWorks ? plan.includedWorks : dynamicNumber("included_work_count", 681);
-    const singleCount = dynamicNumber("single_item_count", 620);
+    const monthlyPrice = isFreshSnapshot && priceFromPlan ? priceFromPlan : null;
+    const includedCount = plan.includedWorks ?? dynamicNumber("included_work_count");
+    const singleCount = dynamicNumber("single_item_count");
     const singlePriceMin = isFreshSnapshot && snapshot?.single_price_min ? snapshot.single_price_min : 3980;
     const singlePriceMax = isFreshSnapshot && snapshot?.single_price_max ? snapshot.single_price_max : 4980;
-    const confirmationDate = snapshot?.snapshot_date && isFreshSnapshot ? snapshot.snapshot_date : "2026-12-14";
+    const confirmationDate = snapshot?.snapshot_date && isFreshSnapshot ? snapshot.snapshot_date : null;
+    const monthlyPriceLabel = monthlyPrice?.toLocaleString("ja-JP") ?? null;
+    const feeIncludedMonthlyPrice = monthlyPrice === null ? null : Math.round(monthlyPrice * 1.1).toLocaleString("ja-JP");
+    const includedCountLabel = includedCount?.toLocaleString("ja-JP") ?? null;
+    const singleCountLabel = singleCount?.toLocaleString("ja-JP") ?? null;
     const featuredVideo = assets.find((asset) => asset.media_type === "video" && asset.asset_key.endsWith("/07-asa-fella.mp4"))
       ?? assets.find((asset) => asset.media_type === "video");
     // Assign only a work-specific asset here; the creator hero video is not a work fallback.
@@ -140,7 +155,7 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
       { title: "#07 ひな 〜朝〜", copy: "起こしに来た彼女が、そのまま離れない朝。", video: assets.find((asset) => asset.asset_key.endsWith("/asa-neback-1-1.mp4")) },
       { title: "#07 ひな 〜朝〜（照れる顔）", copy: "僕のTシャツで起きてきて、照れて顔を隠す。", video: assets.find((asset) => asset.asset_key.endsWith("/asa-chakui.mp4")) },
     ];
-    const priceYearly = Math.round(monthlyPrice * 12 * 0.6 * 1.1);
+    const priceYearly = monthlyPrice === null ? null : Math.round(monthlyPrice * 12 * 0.6 * 1.1);
 
     return <main className={`${styles.page} ${styles.alanPage}`}>
       <header className={styles.siteHeader}>
@@ -155,10 +170,10 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
             <h1 id="alan-title">家に来る女の子との時間を、夜と朝の2本セットで追うチャンネル。</h1>
             <p className={styles.alanConcept}>仕事終わりの会話から、僕のTシャツで起きてくる朝まで、その子の変化が見られる。</p>
             <div className={styles.alanPriceLine}>
-              <strong>月額 ¥{monthlyPrice.toLocaleString("ja-JP")}</strong>
+              <strong>{monthlyPriceLabel ? `月額 ¥${monthlyPriceLabel}` : "公式ページで確認"}</strong>
               <span>月あたり ¥2,988〜</span>
             </div>
-            <p className={styles.alanPriceNote}>12ヶ月まとめ払いの月あたり価格（40%OFF）。動画{includedCount.toLocaleString("ja-JP")}本を加入直後から見られます。</p>
+            {includedCountLabel && <p className={styles.alanPriceNote}>12ヶ月まとめ払いの月あたり価格（40%OFF）。動画{includedCountLabel}本を加入直後から見られます。</p>}
             {profileUrl && <a href={profileUrl} className={styles.alanCta} target="_blank" rel="nofollow sponsored noopener noreferrer">myfansで見る <span aria-hidden="true">↗</span></a>}
             <p className={styles.alanPr}>#PR ・ 外部サイトへ移動します</p>
           </div>
@@ -166,7 +181,7 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
 
         <section className={styles.alanUrgency} aria-label="値上げのお知らせ">
           <h2>2027年1月、月額が ¥6,980 に上がります</h2>
-          <p>今入れば、値上げ後も加入時の ¥{monthlyPrice.toLocaleString("ja-JP")} のまま更新されます（価格が変わっても既存の加入者は加入時の価格、というのがmyfansの決まり）。差は月 ¥2,000、1年で ¥24,000。解約して入り直すと新価格になるので、続けるつもりなら今の価格で入るほうが得です。</p>
+          <p>{monthlyPriceLabel ? `今入れば、値上げ後も加入時の ¥${monthlyPriceLabel} のまま更新されます（価格が変わっても既存の加入者は加入時の価格、というのがmyfansの決まり）。差は月 ¥2,000、1年で ¥24,000。解約して入り直すと新価格になるので、続けるつもりなら今の価格で入るほうが得です。` : "最新の月額料金と値上げ条件は公式ページで確認してください。"}</p>
         </section>
 
         <section className={styles.alanSection}>
@@ -174,12 +189,12 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
           <div className={styles.alanTableScroll}>
             <table className={styles.alanTable}><tbody>
               <tr><th scope="row">プラン</th><td>「いつもの家」1つだけ。過去の作品もすべてこのプランで見られます</td></tr>
-              <tr><th scope="row">見られる範囲</th><td>動画 <b>{includedCount.toLocaleString("ja-JP")}本</b>（加入直後から全部）</td></tr>
+              {includedCountLabel && <tr><th scope="row">プランで見られる本数</th><td>動画 <b>{includedCountLabel}本</b>（加入直後から全部）</td></tr>}
               <tr><th scope="row">1本あたり</th><td><span className={styles.alanBig}>約 ¥7</span>（¥4,980 ÷ 動画681本）</td></tr>
-              <tr><th scope="row">単品販売</th><td>{singleCount.toLocaleString("ja-JP")}件（1本 ¥{singlePriceMin.toLocaleString("ja-JP")}〜¥{singlePriceMax.toLocaleString("ja-JP")}）</td></tr>
-              <tr><th scope="row">単品と比べると</th><td>プランなら<span className={styles.alanBig}>単品1本分ほどの月額で、プラン対象の動画{includedCount.toLocaleString("ja-JP")}本ぜんぶ</span>見られる</td></tr>
+              {singleCountLabel && <tr><th scope="row">単品販売の件数</th><td>{singleCountLabel}件（1本 ¥{singlePriceMin.toLocaleString("ja-JP")}〜¥{singlePriceMax.toLocaleString("ja-JP")}）</td></tr>}
+              {includedCountLabel && monthlyPriceLabel && <tr><th scope="row">単品と比べると</th><td>プランなら<span className={styles.alanBig}>単品1本分ほどの月額で、プラン対象の動画{includedCountLabel}本ぜんぶ</span>見られる</td></tr>}
               <tr><th scope="row">まとめ払い</th><td>3ヶ月 ¥3,984/月（20%OFF）・6ヶ月 ¥3,486/月（30%OFF）・12ヶ月 <b>¥2,988/月（40%OFF）</b></td></tr>
-              <tr><th scope="row">実際の支払い</th><td>表示価格に購入手数料10%が加わります（月額プランなら ¥{monthlyPrice.toLocaleString("ja-JP")} → 実質 ¥{Math.round(monthlyPrice * 1.1).toLocaleString("ja-JP")}/月、12ヶ月まとめ払いの支払総額は ¥{priceYearly.toLocaleString("ja-JP")}）</td></tr>
+              {monthlyPriceLabel && feeIncludedMonthlyPrice && priceYearly !== null && <tr><th scope="row">実際の支払い</th><td>表示価格に購入手数料10%が加わります（月額プランなら ¥{monthlyPriceLabel} → 実質 ¥{feeIncludedMonthlyPrice}/月、12ヶ月まとめ払いの支払総額は ¥{priceYearly.toLocaleString("ja-JP")}）</td></tr>}
               <tr><th scope="row">新作</th><td>毎週、夜編＋朝編の2本セットで更新</td></tr>
               <tr><th scope="row">続ける人の割合</th><td>会員継続率 87%（2026年11月・運営公表）</td></tr>
             </tbody></table>
@@ -189,8 +204,8 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
         <section className={styles.alanSection}>
           <h2>入る前に、ここだけ確認</h2>
           <div className={styles.alanQaList}>
-            <article><h3>2か月目はいくら？</h3><p>月額プランは毎月 ¥{monthlyPrice.toLocaleString("ja-JP")}（＋手数料10%で実質 ¥{Math.round(monthlyPrice * 1.1).toLocaleString("ja-JP")}）です。初月だけ安くて2か月目に跳ね上がる設定ではありません。上がるのは2027年1月の価格改定からで、今入った人は ¥{monthlyPrice.toLocaleString("ja-JP")} のままです。</p></article>
-            <article><h3>加入直後、どこまで見られる？</h3><p>過去の動画{includedCount.toLocaleString("ja-JP")}本、最初から全部見られます（本人のプラン説明にも「過去の作品もこちらのプランですべて見れます」と明記）。続けないと開かない、という仕組みはこのプランにはありません。</p></article>
+            <article><h3>2か月目はいくら？</h3><p>{monthlyPriceLabel && feeIncludedMonthlyPrice ? `月額プランは毎月 ¥${monthlyPriceLabel}（＋手数料10%で実質 ¥${feeIncludedMonthlyPrice}）です。初月だけ安くて2か月目に跳ね上がる設定ではありません。上がるのは2027年1月の価格改定からで、今入った人は ¥${monthlyPriceLabel} のままです。` : "最新の月額料金と手数料は公式ページで確認してください。"}</p></article>
+            {includedCountLabel && <article><h3>加入直後、どこまで見られる？</h3><p>過去の動画{includedCountLabel}本、最初から全部見られます（本人のプラン説明にも「過去の作品もこちらのプランですべて見れます」と明記）。続けないと開かない、という仕組みはこのプランにはありません。</p></article>}
             <article><h3>解約したらどうなる？</h3><p>月額プランは解約した時点で見られなくなります。日割りの返金もありません。やめると決めたら、次回更新日の前日に解約するのがいちばん損をしません（入り直すと、その日から新たに1か月分がかかります）。まとめ払いのプランは、解約しても期間が終わるまで見られます。</p></article>
             <article><h3>加入画面で気をつけることは？</h3><p>「myfansプレミアム会員の無料体験」に最初からチェックが入っています。付けたままだと2週間後に年額 ¥19,800 が自動で課金されます。不要なら購入ボタンを押す前にチェックを外してください。</p></article>
           </div>
@@ -201,7 +216,7 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
           <h2>いま見られる回から</h2>
           <div className={styles.alanWorks}>
             {workStories.map((work) => <article className={styles.alanWork} key={work.title}>
-              {work.video && <video controls playsInline preload="none" src={work.video.public_url} aria-label={`${work.title}の素材`} />}
+              {work.video && <video controls playsInline preload="metadata" src={work.video.public_url} poster={myfansVideoPoster(work.video, data.assets)} aria-label={`${work.title}の素材`} />}
               <h3>{work.title}</h3><p>{work.copy}</p>
               {profileUrl && <a href={profileUrl} target="_blank" rel="nofollow sponsored noopener noreferrer">このチャンネルで見る ↗</a>}
             </article>)}
@@ -231,7 +246,7 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
     </header>
     <div className={styles.wrap}>
       <div className={styles.breadcrumb}><Link href="/myfans">myfans</Link><span aria-hidden="true">/</span><span>{creator.display_name}</span></div>
-      <CreatorHeader creator={creator} snapshot={snapshot} date={capture?.snapshot_date ?? null} />
+      <CreatorHeader creator={creator} snapshot={snapshot} />
       {assets.length > 0 && <section className={styles.profileMedia} aria-label={`${creator.display_name}の画像と動画`}>
         {assets.map((asset) => <div className={styles.media} key={asset.id}>{asset.media_type === "video"
           ? <video controls playsInline preload="metadata" src={asset.public_url} poster={myfansVideoPoster(asset, data.assets)} aria-label={asset.alt_text} />

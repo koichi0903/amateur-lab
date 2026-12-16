@@ -58,6 +58,8 @@ export type MyfansPublicAsset = {
 
 const MYFANS_VIDEO_POSTER_BY_FILENAME: Readonly<Record<string, string>> = {
   "x-2085688754220777564.mp4": "maichan-hero-poster.jpg",
+  "asa-neback-1-1.mp4": "asa-neback-1-1-poster.jpg",
+  "asa-chakui.mp4": "asa-chakui-poster.jpg",
 };
 
 export type MyfansWorkAffiliateLink = {
@@ -240,8 +242,11 @@ export function myfansRecentWorkUrl(
   links: MyfansWorkAffiliateLink[],
 ) {
   if (myfansHandle(creator).toLowerCase() === "runa_06") return work.work_url;
-  const postId = myfansPostId(work);
-  const workLink = postId ? links.find((link) => link.post_id === postId && link.creator_id === creator.id)?.affiliate_url : null;
+  const candidatePostIds = new Set([work.external_work_key.trim().toLowerCase()]);
+  const urlPostId = myfansPostId(work);
+  if (urlPostId) candidatePostIds.add(urlPostId.toLowerCase());
+  const workLink = links.find((link) => link.creator_id === creator.id
+    && candidatePostIds.has(link.post_id.trim().toLowerCase()))?.affiliate_url;
   return workLink || myfansWorkUrl(creator, work.work_url);
 }
 
@@ -306,6 +311,7 @@ export function latestAssets(data: MyfansPublicData, creatorId: number) {
   return handle ? data.assets.filter((asset) => asset.asset_key.startsWith(`${handle}/`)
     && !(creatorId === 198 && asset.asset_key.endsWith("/post4-cut.mp4"))
     && !(creatorId === 194 && asset.asset_key.endsWith("/x-2128435549103100025-web.mp4"))
+    && !(creatorId === 27 && /\/(?:asa-neback-1-1|asa-chakui)-poster\.jpg$/i.test(asset.asset_key))
     && !asset.asset_key.endsWith("/maichan-hero-poster.jpg")) : [];
 }
 

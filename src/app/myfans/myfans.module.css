@@ -94,7 +94,7 @@
 .profileHero .pr { margin-top: -14px; }
 .profileHero h1 { margin: 0; font-size: clamp(30px, 4vw, 42px); line-height: 1.2; }
 .profileHero > p:not(.pr):not(.eyebrow) { margin: 9px 0 18px; color: var(--mf-muted); font-size: 14px; }
-.profileHero .stats { max-width: 800px; }
+.profileHero .stats { max-width: 800px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
 .profileHero .stats > div { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .profileHero .stats dt { font-size: 11px; }
 .profileHero .stats dd { margin: 0; }
