@@ -14,7 +14,11 @@ if (!supabaseUrl || !serviceRoleKey) {
 const db = createClient(supabaseUrl, serviceRoleKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
-const snapshotDate = new Intl.DateTimeFormat("en-CA", {
+const configuredSnapshotDate = process.env.MYFANS_SNAPSHOT_DATE?.trim();
+if (configuredSnapshotDate && !/^\d{4}-\d{2}-\d{2}$/.test(configuredSnapshotDate)) {
+  throw new Error("MYFANS_SNAPSHOT_DATE must use YYYY-MM-DD format.");
+}
+const snapshotDate = configuredSnapshotDate || new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Tokyo",
   year: "numeric",
   month: "2-digit",
@@ -54,18 +58,108 @@ function readExplicitMetric(records, keywords) {
   return null;
 }
 
-function extractFields(item) {
-  const notes = {};
-  const text = item.displayText ?? "";
-  const priceMatch = text.match(/(?:¥|￥)\s*([\d,]+)/);
-  const price = priceMatch ? Number(priceMatch[1].replaceAll(",", "")) : null;
-  if (price === null) notes.price = "作品カード／詳細に作品単位の円価格が明示されていない";
+function readableError(error) {
+  if (error instanceof Error && error.message) return error.message;
+  if (error && typeof error === "object") {
+    const parts = [error.message, error.details, error.hint, error.code]
+      .filter((value) => typeof value === "string" && value.trim());
+    if (parts.length) return parts.join(" | ");
+    try { return JSON.stringify(error); } catch { /* fall through */ }
+  }
+  return String(error ?? "Unknown error");
+}
 
-  const saleText = `${text} ${item.accessibleText ?? ""}`;
+function extractPricesInContext(text, contextPattern, radius = 160) {
+  const source = String(text ?? "");
+  return [...source.matchAll(/(?:¥|￥)\s*([\d,]+)/g)]
+    .filter((match) => !contextPattern.test(source.slice(Math.max(0, match.index - radius), match.index + match[0].length + radius)))
+    .map((match) => Number(match[1].replaceAll(",", "")));
+}
+
+function extractPlanPrices(text) {
+  return extractPricesInContext(text, /プラン|加入|月額|\/\s*月|毎月|monthly|subscribe/i);
+}
+
+function extractDetailSingleSalePrices(text) {
+  const source = String(text ?? "");
+  const planContext = /プラン|加入|月額|\/\s*月|毎月|monthly|subscribe/i;
+  const purchaseContext = /単品|購入|買い切り|作品価格|販売価格|purchase|buy\s*now/i;
+  return [...source.matchAll(/(?:¥|￥)\s*([\d,]+)/g)]
+    .filter((match) => {
+      const context = source.slice(Math.max(0, match.index - 180), match.index + match[0].length + 180);
+      return !planContext.test(context) && purchaseContext.test(context);
+    })
+    .map((match) => Number(match[1].replaceAll(",", "")));
+}
+
+function extractCardSingleSalePrices(text) {
+  return extractPricesInContext(text, /プラン|加入|月額|\/\s*月|毎月|monthly|subscribe/i, 80);
+}
+
+function extractPriceAfterLabel(text, label, beforeNextLabel = null) {
+  const start = text.indexOf(label);
+  if (start < 0) return null;
+  const end = beforeNextLabel ? text.indexOf(beforeNextLabel, start + label.length) : -1;
+  const segment = text.slice(start, end < 0 ? start + 500 : end);
+  const match = segment.match(/(?:¥|￥)\s*([\d,]+)/);
+  return match ? Number(match[1].replaceAll(",", "")) : null;
+}
+
+function parseDetailPrices(detailText) {
+  const normalized = String(detailText ?? "").replace(/\s+/g, " ").trim();
+  const singlePrice = extractPriceAfterLabel(normalized, "単品販売", "プラン加入で");
+  const planMemberPrice = extractPriceAfterLabel(normalized, "プラン加入で");
+  if (singlePrice !== null) return { kind: "video", singlePrice, planMemberPrice, reason: null };
+
+  const photoLabel = "ボカシなしの写真はこちらから";
+  const photoPrice = extractPriceAfterLabel(normalized, photoLabel);
+  if (photoPrice !== null) return { kind: "photo", singlePrice: photoPrice, planMemberPrice: null, reason: null };
+
+  const hasPlanOnlyContext = /この投稿を含むプラン|プラン限定|加入者限定/.test(normalized);
+  if (hasPlanOnlyContext && !normalized.includes("単品販売")) {
+    return { kind: "plan_only", singlePrice: null, planMemberPrice: null, reason: "single_sale_tab_absent" };
+  }
+  return { kind: "unknown", singlePrice: null, planMemberPrice: null, reason: "display_missing" };
+}
+
+function extractFields(item, detailText = "", planPrices = []) {
+  const notes = {};
+  const cardText = item.displayText ?? "";
+  const text = `${cardText} ${detailText}`.replace(/\s+/g, " ").trim();
+  const cardPrices = extractCardSingleSalePrices(cardText);
+  const detailPrices = extractDetailSingleSalePrices(detailText);
+  const explicitFree = /無料|free\s*(?:post|content)?/i.test(text);
+  const explicitPlanOnly = /プラン(?:限定|加入者のみ)|加入者限定|plan\s*(?:only|exclusive)/i.test(text);
+  const explicitlyUnavailable = /販売終了|販売停止|購入できません/.test(text);
+  const productStatus = explicitFree ? "free" : explicitPlanOnly ? "plan_only" : explicitlyUnavailable ? "not_for_sale" : "single_sale";
+  const labeledRegular = `${cardText}\n${detailText}`.match(/(?:通常価格|定価|割引前|セール前)\s*(?:[:：]?\s*)(?:¥|￥)\s*([\d,]+)/);
+  const regularPrice = labeledRegular ? Number(labeledRegular[1].replaceAll(",", "")) : null;
+  const candidates = cardPrices.length ? cardPrices : detailPrices;
+  const nonRegularPrices = candidates.filter((value) => value !== regularPrice);
+  const planPriceOnly = nonRegularPrices.length > 0 && nonRegularPrices.every((value) => planPrices.includes(value));
+  const price = planPriceOnly ? null : nonRegularPrices[0] ?? null;
+  let priceReason = null;
+  if (item.priceCaptureReason) priceReason = item.priceCaptureReason;
+  else if (explicitlyUnavailable) priceReason = "single_sale_unavailable";
+  else if (productStatus !== "single_sale") priceReason = productStatus;
+  else if (planPriceOnly) priceReason = "plan_price_only";
+  else if (price === null) priceReason = item.detailFetchFailed ? "fetch_failed" : "display_missing";
+  if (productStatus === "single_sale" && price === null && item.priceCaptureReason !== "daily_price_scope_excluded") notes.price = "単品販売一覧にあるが作品価格を取得できない";
+
+  const saleText = text;
   let isOnSale = null;
   if (/セール中|sale\s*開催中|sale\s*price/i.test(saleText)) isOnSale = true;
   else if (/セール対象外|セールではありません|通常価格/i.test(saleText)) isOnSale = false;
-  else notes.is_on_sale = "公開表示にセール状態を明示する文言が見当たらない";
+  else if (productStatus === "single_sale") notes.is_on_sale = "公開表示にセール状態を明示する文言が見当たらない";
+  const discountMatch = text.match(/(?:[（(]\s*)?([0-9]{1,2})\s*%\s*(?:OFF|割引)?/i);
+  const discountPercent = discountMatch
+    ? Number(discountMatch[1])
+    : regularPrice !== null && price !== null && regularPrice > 0 && price < regularPrice
+      ? Math.round((1 - price / regularPrice) * 100)
+      : null;
+  const endMatch = text.match(/(?:終了|まで|end(?:s)?|until)\s*[:：]?\s*(20\d{2})[年\-/.]\s*(\d{1,2})[月\-/.]\s*(\d{1,2})日?/i);
+  const saleEndDate = endMatch ? `${endMatch[1]}-${endMatch[2].padStart(2, "0")}-${endMatch[3].padStart(2, "0")}` : null;
+  if (productStatus !== "single_sale") delete notes.is_on_sale;
 
   const views = readExplicitMetric(item.metricNodes ?? [], [/閲覧|再生|views?/i]);
   const likes = readExplicitMetric(item.metricNodes ?? [], [/いいね|likes?|heart/i]);
@@ -79,6 +173,11 @@ function extractFields(item) {
 
   return {
     price,
+    regular_price: regularPrice,
+    discount_percent: discountPercent,
+    sale_end_date: saleEndDate,
+    product_status: productStatus,
+    price_capture_reason: priceReason,
     is_on_sale: isOnSale,
     view_count: views?.value ?? null,
     likes_count: likes?.value ?? null,
@@ -88,16 +187,16 @@ function extractFields(item) {
   };
 }
 
-async function passAgeGate(page) {
+async function passAgeGate(page, { primaryTimeout = 10_000, secondaryTimeout = 8_000 } = {}) {
   const yesButton = page.getByRole("button", { name: "はい", exact: true });
-  await yesButton.waitFor({ state: "visible", timeout: 10_000 }).catch(() => {});
+  await yesButton.waitFor({ state: "visible", timeout: primaryTimeout }).catch(() => {});
   if (await yesButton.isVisible().catch(() => false)) {
     await yesButton.click({ timeout: 10_000 });
   }
 
   // MyFans may show a second content-category dialog after age confirmation.
   const adultCategory = page.getByText("一般アダルト", { exact: true }).first();
-  await adultCategory.waitFor({ state: "visible", timeout: 8_000 }).catch(() => {});
+  await adultCategory.waitFor({ state: "visible", timeout: secondaryTimeout }).catch(() => {});
   if (await adultCategory.isVisible().catch(() => false)) {
     await adultCategory.click({ timeout: 10_000 });
     const applyButton = page.getByRole("button", { name: "反映する", exact: true });
@@ -115,6 +214,9 @@ async function collectCreator(browser, creator) {
     await page.goto(sourceUrl, { waitUntil: "domcontentloaded", timeout: 60_000 });
     await passAgeGate(page);
     await page.waitForLoadState("domcontentloaded", { timeout: 15_000 }).catch(() => {});
+    const profileText = await page.locator("body").innerText().catch(() => "");
+    const planPrices = extractPlanPrices(profileText);
+    const gachaRows = await collectGacha(browser, page, creator, sourceUrl);
 
     const singleSaleTab = page.getByText("単品販売", { exact: true }).first();
     await singleSaleTab.waitFor({ state: "visible", timeout: 15_000 }).catch(() => {});
@@ -143,7 +245,16 @@ async function collectCreator(browser, creator) {
         const href = anchor.getAttribute("href");
         if (!href || seen.has(href)) continue;
         seen.add(href);
-        const container = anchor.closest("article") ?? anchor;
+        let container = anchor.closest("article");
+        if (!container) {
+          let candidate = anchor.parentElement;
+          for (let depth = 0; candidate && depth < 5; depth += 1, candidate = candidate.parentElement) {
+            const candidateText = candidate.innerText ?? "";
+            if (candidateText.length > 3_000) break;
+            if (/(?:¥|￥)\s*[\d,]+|無料/.test(candidateText)) { container = candidate; break; }
+          }
+        }
+        container ??= anchor;
         const displayText = (container.innerText ?? anchor.innerText ?? "")
           .replace(/\s+/g, " ").trim();
         const metricNodes = [...container.querySelectorAll("button,[aria-label],[title],[data-testid],svg")]
@@ -171,11 +282,13 @@ async function collectCreator(browser, creator) {
       return result;
     });
 
-    const rows = items.map((item) => {
+    const rows = [];
+    const itemByKey = new Map();
+    for (const item of items) {
       const workUrl = new URL(item.href, "https://myfans.jp").toString();
       const externalWorkKey = workUrl.match(/\/posts\/([^/?#]+)/)?.[1];
-      if (!externalWorkKey) return null;
-      return {
+      if (!externalWorkKey) continue;
+      const row = {
         snapshot_date: snapshotDate,
         creator_id: creator.id,
         external_work_key: externalWorkKey,
@@ -183,14 +296,151 @@ async function collectCreator(browser, creator) {
         work_url: workUrl,
         source_url: sourceUrl,
         observed_at: observedAt,
-        ...extractFields(item),
+        ...extractFields({ ...item, priceCaptureReason: "daily_price_scope_excluded" }),
       };
-    }).filter(Boolean);
+      rows.push(row);
+      itemByKey.set(externalWorkKey, item);
+    }
 
-    return { sourceUrl, rows };
+    const newestKeys = new Set(rows.slice(0, 5).map((row) => row.external_work_key));
+    const popularRows = rows
+      .filter((row) => !newestKeys.has(row.external_work_key))
+      .sort((a, b) => (b.likes_count ?? -1) - (a.likes_count ?? -1) || a.title.localeCompare(b.title, "ja"))
+      .slice(0, 25);
+    const priceTargetKeys = new Set([
+      ...rows.slice(0, 5).map((row) => row.external_work_key),
+      ...popularRows.map((row) => row.external_work_key),
+    ]);
+    const priceTargetCount = priceTargetKeys.size;
+    let priceCaptureAttempts = 0;
+    let priceCapturedWorks = 0;
+    const priceReasonCounts = {};
+    for (const row of rows) {
+      if (!priceTargetKeys.has(row.external_work_key)) continue;
+      const item = itemByKey.get(row.external_work_key);
+      if (!item || /無料/.test(item.displayText ?? "")) {
+        row.product_status = "free";
+        row.price_capture_reason = "free";
+        continue;
+      }
+      priceCaptureAttempts += 1;
+      const detailPage = await browser.newPage();
+      try {
+        await detailPage.goto(row.work_url, { waitUntil: "domcontentloaded", timeout: 30_000 });
+        await passAgeGate(detailPage, { primaryTimeout: 4_000, secondaryTimeout: 2_000 });
+        await detailPage.waitForLoadState("domcontentloaded", { timeout: 8_000 }).catch(() => {});
+        const singleSaleTab = detailPage.getByText("単品販売", { exact: true }).first();
+        const hasSingleSaleTab = await singleSaleTab.isVisible().catch(() => false);
+        if (hasSingleSaleTab) {
+          await singleSaleTab.click({ timeout: 10_000 });
+          await detailPage.waitForTimeout(400);
+        }
+        const detailText = (await detailPage.locator("body").innerText().catch(() => "")).slice(0, 12_000);
+        const parsed = parseDetailPrices(detailText);
+        row.price = parsed.singlePrice;
+        row.price_capture_reason = parsed.reason;
+        row.product_status = parsed.kind === "plan_only" ? "plan_only" : parsed.kind === "unknown" ? "unknown" : "single_sale";
+        row.field_notes = { ...(row.field_notes ?? {}) };
+        delete row.field_notes.price;
+        if (parsed.singlePrice === null) {
+          row.price_capture_reason = parsed.reason ?? "display_missing";
+          if (parsed.kind === "plan_only") row.price_capture_reason = "single_sale_tab_absent";
+          row.field_notes.price = row.price_capture_reason === "single_sale_tab_absent"
+            ? "作品ページに単品販売タブがなく、価格なしとして記録"
+            : "単品販売タブまたは写真価格欄から価格を特定できない";
+        }
+        if (parsed.planMemberPrice !== null) row.field_notes.plan_member_price = parsed.planMemberPrice;
+        else delete row.field_notes.plan_member_price;
+        if (parsed.singlePrice !== null) priceCapturedWorks += 1;
+      } catch (error) {
+        const failure = readableError(error);
+        row.price = null;
+        row.price_capture_reason = "fetch_failed";
+        row.field_notes = { ...(row.field_notes ?? {}), price: failure };
+      } finally {
+        await detailPage.close().catch(() => {});
+      }
+      const reason = row.price_capture_reason ?? "captured";
+      priceReasonCounts[reason] = (priceReasonCounts[reason] ?? 0) + 1;
+    }
+
+    return { sourceUrl, rows, gachaRows, planPrices, priceTargetCount, priceCaptureAttempts, priceCapturedWorks, priceReasonCounts };
   } finally {
     await page.close().catch(() => {});
   }
+}
+
+async function collectGacha(browser, profilePage, creator, sourceUrl) {
+  const profileLinks = await profilePage.locator("a").evaluateAll((nodes) => nodes.map((node) => ({
+    href: node.getAttribute("href"), text: (node.innerText ?? node.getAttribute("aria-label") ?? "").trim(),
+  })).filter((link) => link.href && /ガチャ|gacha|lottery/i.test(`${link.href} ${link.text}`)));
+  const links = [...new Map(profileLinks.map((link) => [link.href, link])).values()];
+  const profileText = await profilePage.locator("body").innerText().catch(() => "");
+  if (!links.length && !/ガチャ/.test(profileText)) return [{
+    snapshot_date: snapshotDate, creator_id: creator.id, gacha_id: "__profile__", presence: "absent",
+    source_url: sourceUrl, observed_at: observedAt,
+    field_notes: { presence: "プロフィールの公開ページにガチャ一覧への導線がない" },
+  }];
+  if (!links.length) return [{
+    snapshot_date: snapshotDate, creator_id: creator.id, gacha_id: "__profile__", presence: "unknown",
+    source_url: sourceUrl, observed_at: observedAt,
+    field_notes: { presence: "プロフィール本文にガチャの記載があるが、一覧への公開リンクを特定できない" },
+  }];
+
+  const rows = [];
+  for (const link of links) {
+    const gachaUrl = new URL(link.href, sourceUrl).toString();
+    const page = await browser.newPage();
+    try {
+      await page.goto(gachaUrl, { waitUntil: "domcontentloaded", timeout: 30_000 });
+      await passAgeGate(page);
+      const body = await page.locator("body").innerText().catch(() => "");
+      const anchors = await page.locator("a").evaluateAll((nodes) => nodes.map((node) => {
+        const card = node.closest("article") ?? node.parentElement;
+        return { href: node.getAttribute("href"), text: (card?.innerText ?? node.innerText ?? "").replace(/\s+/g, " ").trim() };
+      }));
+      const cards = [...new Map(anchors
+        .filter((card) => card.href && /ガチャ|gacha|lottery/i.test(`${card.href} ${card.text}`))
+        .map((card) => [card.href, card])).values()];
+      const isGachaIndex = /\/gachas\/?$/.test(new URL(gachaUrl).pathname);
+      const candidates = cards.length ? cards : isGachaIndex ? [] : [{ href: gachaUrl, text: body }];
+      if (isGachaIndex && !cards.length) rows.push({
+        snapshot_date: snapshotDate, creator_id: creator.id, gacha_id: "__profile__", presence: "unknown",
+        source_url: gachaUrl, observed_at: observedAt,
+        field_notes: { presence: "公開ガチャ一覧の入口は確認できたが、個別ガチャIDを特定できない" },
+      });
+      for (const [index, card] of candidates.entries()) {
+        const prices = [...card.text.matchAll(/(?:1回|1連|1回分|¥|￥)\s*[:：]?\s*(?:¥|￥)?\s*([\d,]+)/g)].map((match) => Number(match[1].replaceAll(",", "")));
+        const workCount = card.text.match(/(?:全|収録|対象)\s*([\d,]+)\s*(?:作品|種類|本)/);
+        const dates = [...card.text.matchAll(/(20\d{2})[年\-/.]\s*(\d{1,2})[月\-/.]\s*(\d{1,2})日?/g)];
+        const key = new URL(card.href, gachaUrl).pathname.split("/").filter(Boolean).at(-1) || `gacha-${index + 1}`;
+        const fieldNotes = {};
+        if (!prices.length) fieldNotes.price = "価格表示が確認できない";
+        if (!workCount) fieldNotes.included_work_count = "収録作品数の表示が確認できない";
+        if (dates.length < 2) fieldNotes.period = "開催期間の開始・終了日の表示がそろっていない";
+        rows.push({
+          snapshot_date: snapshotDate, creator_id: creator.id, gacha_id: key, presence: "present",
+          price: prices[0] ?? null, included_work_count: workCount ? Number(workCount[1].replaceAll(",", "")) : null,
+          starts_on: dates[0] ? `${dates[0][1]}-${dates[0][2].padStart(2, "0")}-${dates[0][3].padStart(2, "0")}` : null,
+          ends_on: dates[1] ? `${dates[1][1]}-${dates[1][2].padStart(2, "0")}-${dates[1][3].padStart(2, "0")}` : null,
+          field_notes: fieldNotes, source_url: gachaUrl, observed_at: observedAt,
+        });
+      }
+    } catch (error) {
+      rows.push({
+        snapshot_date: snapshotDate, creator_id: creator.id, gacha_id: new URL(gachaUrl).pathname,
+        presence: "unknown", source_url: gachaUrl, observed_at: observedAt,
+        field_notes: { error: readableError(error) },
+      });
+    } finally {
+      await page.close().catch(() => {});
+    }
+  }
+  return rows.length ? rows : [{
+    snapshot_date: snapshotDate, creator_id: creator.id, gacha_id: "__profile__", presence: "unknown",
+    source_url: sourceUrl, observed_at: observedAt,
+    field_notes: { presence: "ガチャ導線はあるが商品一覧を取得できなかった" },
+  }];
 }
 
 const { data: creators, error: creatorsError } = await db
@@ -202,13 +452,34 @@ if (creatorsError) throw creatorsError;
 if (!creators || creators.length !== 18) {
   throw new Error(`Primary roster must contain 18 creators; found ${creators?.length ?? 0}`);
 }
+const { data: additionalCreator, error: additionalCreatorError } = await db
+  .from("myfans_creators")
+  .select("id,display_name,myfans_url,roster_role")
+  .eq("id", 434)
+  .single();
+if (additionalCreatorError) throw new Error(`Additional creator 434 could not be loaded: ${readableError(additionalCreatorError)}`);
+if (handleFromCreatorUrl(additionalCreator.myfans_url).toLowerCase() !== "mitoakane") {
+  throw new Error(`Creator 434 handle mismatch; expected mitoakane, got ${handleFromCreatorUrl(additionalCreator.myfans_url)}`);
+}
+const dailyCreators = [...new Map([...creators, additionalCreator].map((creator) => [creator.id, creator])).values()];
+if (dailyCreators.length !== 19) throw new Error(`Daily target must contain 19 creators; found ${dailyCreators.length}`);
+const requestedCreatorIds = process.env.MYFANS_CREATOR_IDS?.split(",").map((value) => Number(value.trim())).filter(Number.isInteger);
+if (process.env.MYFANS_CREATOR_IDS && (!requestedCreatorIds.length || requestedCreatorIds.some((id) => !dailyCreators.some((creator) => creator.id === id)))) {
+  throw new Error("MYFANS_CREATOR_IDS must be a comma-separated list of IDs in the 19-creator daily target.");
+}
+const selectedCreators = requestedCreatorIds
+  ? dailyCreators.filter((creator) => requestedCreatorIds.includes(creator.id))
+  : dailyCreators;
 
 const browser = await chromium.launch({ headless: true });
 let succeededCreators = 0;
 let failedCreators = 0;
 let recordedWorks = 0;
+let targetedWorkPrices = 0;
+let attemptedWorkPrices = 0;
+let acquiredWorkPrices = 0;
 try {
-  for (const creator of creators) {
+  for (const creator of selectedCreators) {
     const startedAt = new Date().toISOString();
     let lastError = "";
     let finalResult = null;
@@ -225,12 +496,68 @@ try {
         lastError = "";
         break;
       } catch (error) {
-        lastError = error instanceof Error ? error.message : String(error);
+        lastError = readableError(error);
         console.error(`[myfans-public] creator ${creator.id} attempt ${attempts} failed: ${lastError}`);
       }
     }
 
     const discoveredWorks = finalResult?.rows.length ?? 0;
+    if (finalResult) {
+      targetedWorkPrices += finalResult.priceTargetCount;
+      attemptedWorkPrices += finalResult.priceCaptureAttempts;
+      acquiredWorkPrices += finalResult.priceCapturedWorks;
+    }
+    let gachaErrorMessage = null;
+    if (finalResult && !lastError) {
+      if (creator.id === 434) {
+        const creatorSnapshot = {
+          snapshot_date: snapshotDate,
+          creator_id: creator.id,
+          follower_count: null,
+          post_count: null,
+          plan_composition: {},
+          single_price_min: null,
+          single_price_max: null,
+          capture_status: "partial",
+          source_url: finalResult.sourceUrl,
+        };
+        const { error: creatorSnapshotError } = await db.from("myfans_creator_daily_snapshots")
+          .upsert(creatorSnapshot, { onConflict: "snapshot_date,creator_id", ignoreDuplicates: true });
+        if (creatorSnapshotError) console.error(`[myfans-public] creator snapshot ${creator.id} failed: ${readableError(creatorSnapshotError)}`);
+      }
+
+      const uniqueRows = [...new Map(finalResult.gachaRows.map((row) => [
+        `${row.snapshot_date}|${row.creator_id}|${row.gacha_id}`, row,
+      ])).values()];
+      if (uniqueRows.length !== finalResult.gachaRows.length) {
+        console.warn(`[myfans-public] creator ${creator.id}: removed ${finalResult.gachaRows.length - uniqueRows.length} duplicate gacha conflict keys before upsert.`);
+      }
+      const { error: batchError } = await db.from("myfans_public_gacha_daily_snapshots")
+        .upsert(uniqueRows, { onConflict: "snapshot_date,creator_id,gacha_id" });
+      if (batchError) {
+        const savedKeys = new Set();
+        const rowErrors = [];
+        for (const row of uniqueRows) {
+          const { error } = await db.from("myfans_public_gacha_daily_snapshots")
+            .upsert(row, { onConflict: "snapshot_date,creator_id,gacha_id" });
+          if (error) rowErrors.push(`${row.gacha_id}: ${readableError(error)}`);
+          else savedKeys.add(row.gacha_id);
+        }
+        if (rowErrors.length) {
+          gachaErrorMessage = `Batch upsert failed (${readableError(batchError)}); row errors: ${rowErrors.join("; ")}`;
+          const fallback = {
+            snapshot_date: snapshotDate, creator_id: creator.id, gacha_id: "__profile__",
+            presence: "unknown", source_url: finalResult.sourceUrl, observed_at: observedAt,
+            field_notes: { error: gachaErrorMessage },
+          };
+          const { error: fallbackError } = await db.from("myfans_public_gacha_daily_snapshots")
+            .upsert(fallback, { onConflict: "snapshot_date,creator_id,gacha_id" });
+          if (fallbackError) console.error(`[myfans-public] gacha fallback ${creator.id} failed: ${readableError(fallbackError)}`);
+        } else {
+          console.warn(`[myfans-public] gacha batch recovered row-by-row for creator ${creator.id}; ${uniqueRows.length} rows saved.`);
+        }
+      }
+    }
     const partialWorks = finalResult?.rows.filter((row) => row.capture_status === "partial").length ?? 0;
     const runStatus = lastError
       ? "failed"
@@ -261,10 +588,14 @@ try {
     }
     recordedWorks += discoveredWorks;
     console.log(`[myfans-public] ${creator.id} ${creator.display_name}: ${discoveredWorks} works, status=${runStatus}, attempts=${runRecord.attempts}`);
+    if (finalResult) {
+      console.log(`[myfans-public] ${creator.id} price capture: target=${finalResult.priceTargetCount}, pageAttempts=${finalResult.priceCaptureAttempts}, acquired=${finalResult.priceCapturedWorks}, reasons=${JSON.stringify(finalResult.priceReasonCounts)}`);
+    }
+    if (gachaErrorMessage) console.error(`[myfans-public] gacha capture ${creator.id} had errors: ${gachaErrorMessage}`);
   }
 } finally {
   await browser.close();
 }
 
-console.log(JSON.stringify({ snapshotDate, rosterCount: creators.length, succeededCreators, failedCreators, recordedWorks }));
+console.log(JSON.stringify({ snapshotDate, primary16Count: creators.length, dailyTargetCount: dailyCreators.length, selectedCreatorCount: selectedCreators.length, succeededCreators, failedCreators, recordedWorks, targetedWorkPrices, attemptedWorkPrices, acquiredWorkPrices, workPriceCaptureRate: targetedWorkPrices ? acquiredWorkPrices / targetedWorkPrices : null }));
 if (failedCreators > 0) process.exitCode = 1;
