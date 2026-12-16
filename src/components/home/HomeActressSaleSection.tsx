@@ -1,11 +1,11 @@
 import Link from "next/link";
 import WorkImage from "@/components/home/WorkImage";
 import HomeSectionHeader from "@/components/home/HomeSectionHeader";
-import type { Work } from "@/types/work";
+import type { HomeActressSaleWork } from "@/lib/getHomeActressSaleWorks";
 
 const MAX_ACTRESSES = 5;
 
-function rankActresses(works: Work[]) {
+function rankActresses(works: HomeActressSaleWork[]) {
   const byName = new Map<string, { name: string; count: number; imageUrl: string | null }>();
   for (const work of works.slice(0, 20)) {
     const names = [...new Set((work.actress ?? "").split(" / ").map((name) => name.trim()).filter(Boolean))];
@@ -20,16 +20,17 @@ function rankActresses(works: Work[]) {
     .slice(0, MAX_ACTRESSES);
 }
 
-export default function HomeActressSaleSection({ works }: { works: Work[] }) {
+export default function HomeActressSaleSection({ works }: { works: HomeActressSaleWork[] }) {
   const ranked = rankActresses(works);
-  if (!ranked.length) return null;
 
   return (
     <section className="bg-slate-50 py-16">
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
         <HomeSectionHeader eyebrow="ACTRESS × PRICE HISTORY" title="今、セール作品が多い女優" href="/actress" />
-        <p className="mb-6 text-base leading-7 text-slate-700">TOPで取得したセール上位20作品から女優別に集計しています。</p>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
+        <p className="mb-6 text-base leading-7 text-slate-700">セール中の作品から女優別に集計しています。</p>
+        {ranked.length === 0 ? (
+          <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">セール作品の女優情報を現在集計できません。時間をおいて再度ご確認ください。</p>
+        ) : <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
           {ranked.map(({ name, count, imageUrl }, index) => (
             <Link key={name} href={`/actress/${encodeURIComponent(name)}`} className={`grid min-w-0 grid-cols-[38%_minmax(0,1fr)] gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-pink-300 hover:shadow-md ${ranked.length % 2 === 1 && index === ranked.length - 1 ? "md:col-span-2 xl:col-span-1" : ""}`}>
               <div className="relative min-h-32 overflow-hidden rounded-lg bg-slate-100">
@@ -43,7 +44,7 @@ export default function HomeActressSaleSection({ works }: { works: Work[] }) {
               </div>
             </Link>
           ))}
-        </div>
+        </div>}
       </div>
     </section>
   );

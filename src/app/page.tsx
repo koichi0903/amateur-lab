@@ -20,6 +20,7 @@ import { getFanzaAmateurHomeSections } from "@/lib/dmm/fanzaAmateurCatalog";
 import FanzaTvTrialAffiliateCta from "@/app/components/FanzaTvTrialAffiliateCta";
 import { getHomeHeroDailyRecordLowCount, getHomeHeroMakerCount } from "@/lib/getHomeHeroStats";
 import { normalizeAffiliateUrlsForSite } from "@/lib/dmm/siteAffiliateUrl";
+import { getHomeActressSaleWorks } from "@/lib/getHomeActressSaleWorks";
 
 export const metadata: Metadata = pageMetadata({
   title: "FANZA作品の買い時・過去最安値・価格比較 | 発掘LAB",
@@ -63,9 +64,10 @@ async function recoverHomeData<T>(
 export default async function Home() {
   // eslint-disable-next-line react-hooks/purity -- request-local deadline for optional server data.
   const dataDeadlineAt = performance.now() + HOME_DATA_TIMEOUT_MS;
+  const actressSaleDeadlineAt = performance.now() + 2_600;
   const now = new Date();
   const activeCampaign = getActiveSaleValueCampaign(now);
-  const [rankingResult, saleResult, amateurCampaignResult, newResult, vrRankingResult] =
+  const [rankingResult, saleResult, actressSaleWorks, amateurCampaignResult, newResult, vrRankingResult] =
     await Promise.all([
       recoverHomeData("ranking", getHomeRanking(), [], dataDeadlineAt),
       recoverHomeData("sale", (async () => supabase
@@ -77,6 +79,7 @@ export default async function Home() {
         .order("realtime_rank", { ascending: true, nullsFirst: false })
         .order("review_count", { ascending: false, nullsFirst: false })
         .limit(20))(), { success: true, data: [], error: null, count: 0, status: 200, statusText: "OK" }, dataDeadlineAt),
+      recoverHomeData("actress sale", getHomeActressSaleWorks(), [], actressSaleDeadlineAt),
       recoverHomeData("amateur sections", getFanzaAmateurHomeSections(), { popular: [], campaign: [], latest: [], totalCount: 0 }, dataDeadlineAt),
       recoverHomeData("new", (async () => supabase
         .from("works")
@@ -171,7 +174,7 @@ export default async function Home() {
         <div className="mx-auto max-w-[1200px] px-4 py-3 sm:px-6 lg:px-8"><HomeWorkTabs /></div>
         <PriceInsightSections activeCampaign={activeCampaign} regularCandidates={topCardPriceInsights} regularRows={{ lowestUpdates, priceDrops, buyTiming }} amateurCards={[...amateurCampaignResult.popular, ...amateurCampaignResult.campaign, ...amateurCampaignResult.latest].map(normalizeAmateurCard)} />
         <TabConditionalSection hideOnAmateur><ManufacturerSaleCycleSection works={saleCycleWorks} /></TabConditionalSection>
-        <HomeActressSaleSection works={saleWorks} />
+        <HomeActressSaleSection works={actressSaleWorks} />
         <FanzaTvTrialAffiliateCta />
         <HomeWorkCatalog
           saleWorks={saleWorks}
