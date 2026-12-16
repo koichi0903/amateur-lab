@@ -9,7 +9,12 @@ export async function POST(request: NextRequest) {
   const offset = Math.max(1, Number.parseInt(request.nextUrl.searchParams.get("offset") ?? "1", 10) || 1);
   try {
     const result = await updateActressProfiles(offset);
-    return NextResponse.json({ success: true, ...result, message: result.completed ? "女優プロフィール補完が完了しました。" : `女優プロフィールを${result.offset}件目から補完しました。` });
+    const message = result.coverageLimited
+      ? `DMM ActressSearchのoffset上限に達したため部分取得で停止しました（${result.processedCount}/${result.totalCount}件）。`
+      : result.completed
+        ? "女優プロフィール補完が完了しました。"
+        : `女優プロフィールを${result.offset}件目から補完しました。`;
+    return NextResponse.json({ success: true, ...result, message });
   } catch (error) {
     console.error("[actress-profile-update]", error);
     const message = error instanceof Error

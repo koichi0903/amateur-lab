@@ -27,6 +27,7 @@ type Job = {
 type UpdateResponse = {
   success?: boolean;
   completed?: boolean;
+  coverageLimited?: boolean;
   message?: string;
   processedCount?: number;
   totalCount?: number;
@@ -512,16 +513,20 @@ async function handleUpdateActressProfiles() {
     let offset = 1;
     let processed = 0;
     let total = 0;
+    let coverageLimited = false;
     while (true) {
       const response = await fetch(`/api/actress-profile-update?offset=${offset}`, { method: "POST" });
       const data = (await response.json()) as UpdateResponse;
       if (!response.ok || data.success === false) throw new Error(data.message ?? "女優プロフィール補完に失敗しました。");
       processed += data.processedCount ?? 0;
       total = data.totalCount ?? total;
+      coverageLimited ||= data.coverageLimited === true;
       if (data.completed !== false || !data.nextOffset) break;
       offset = data.nextOffset;
     }
-    alert(`女優プロフィール補完が完了しました。${processed}件を確認しました（全${total}件）。`);
+    alert(coverageLimited
+      ? `女優プロフィールはAPIのoffset上限で部分取得になりました。${processed}件を処理し、全${total}件中の残りは未取得です。`
+      : `女優プロフィール補完が完了しました。${processed}件を確認しました（全${total}件）。`);
     await loadJobs();
   } catch (error) {
     console.error(error);

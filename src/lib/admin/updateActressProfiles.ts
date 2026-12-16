@@ -3,6 +3,7 @@ import type { DmmActressProfile } from "@/types/dmm";
 
 const DMM_ENDPOINT = "https://api.dmm.com/affiliate/v3/ActressSearch";
 const DEFAULT_PAGE_SIZE = 100;
+const DMM_OFFSET_CAP = 5_000;
 const DMM_REQUEST_TIMEOUT_MS = 30_000;
 const DMM_MAX_ATTEMPTS = 3;
 
@@ -52,12 +53,20 @@ export async function updateActressProfiles(offset = 1, requestedPageSize = DEFA
   if (!apiId || !affiliateId) throw new Error("DMM APIの設定がありません。");
 
   const pageSize = Math.min(Math.max(requestedPageSize, 1), DEFAULT_PAGE_SIZE);
+  // The API's upcoming offset cap is 5,000. ActressSearch supports `initial`,
+  // but the largest observed initial bucket is already 5,999 and its filters
+  // cannot be combined with `keyword` to subdivide it. Keyword-only searches
+  // do not form an exhaustive, disjoint partition. Clamp legacy resume URLs so
+  // this path never sends an offset above the cap; records after the reachable
+  // range need an authoritative pre-cap export or a complete official actress
+  // directory source to fill. Do not report this partial range as full coverage.
+  const safeOffset = Math.min(DMM_OFFSET_CAP, Math.max(1, Math.floor(offset) || 1));
   const params = new URLSearchParams({
     api_id: apiId,
     affiliate_id: affiliateId,
     output: "json",
     hits: String(pageSize),
-    offset: String(Math.max(1, offset)),
+    offset: String(safeOffset),
     sort: "id",
   });
   let response: Response | null = null;
@@ -101,6 +110,18 @@ export async function updateActressProfiles(offset = 1, requestedPageSize = DEFA
   }
 
   const totalCount = Number(result.total_count ?? 0);
-  const nextOffset = profiles.length > 0 && offset + pageSize <= totalCount ? offset + pageSize : null;
-  return { processedCount: profiles.length, totalCount, offset, nextOffset, completed: nextOffset === null };
+  const nextOffset = profiles.length > 0
+    && safeOffset + pageSize <= totalCount
+    && safeOffset + pageSize <= DMM_OFFSET_CAP
+    ? safeOffset + pageSize
+    : null;
+  const coverageLimited = totalCount > DMM_OFFSET_CAP && nextOffset === null;
+  return {
+    processedCount: profiles.length,
+    totalCount,
+    offset: safeOffset,
+    nextOffset,
+    completed: nextOffset === null,
+    coverageLimited,
+  };
 }
