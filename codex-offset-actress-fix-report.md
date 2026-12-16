@@ -38,10 +38,10 @@ ActressSearch の全件数は **60,890件** で、2026-12-21 12:00 JST に予定
 
 ## Commit / deployment
 
-- Commit: (commit後に追記)
-- Deployment ID: (本番 alias 確認後に追記)
-- Production alias: (本番 alias 確認後に追記)
-- GitHub main build workflow / Vercel main pipeline の結果: (push後に追記)
+- Code commit: 4c3308173a4baded880b21e58a17fb2e341e6c96
+- Deployment ID: dpl_91uUXHQh8TWLXmobYMd2cHE837Wf (READY)
+- Production alias: hakkutsu-lab.com が上記 deployment を指すことを確認 (2026-12-16)
+- GitHub Production build run 49731846667: success。Vercel main pipeline: READY、production alias 更新を確認。
 
 ## 注意点
 
