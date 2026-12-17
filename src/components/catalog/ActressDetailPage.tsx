@@ -7,6 +7,7 @@ import WorkImage from "@/components/home/WorkImage";
 import FanzaStyleWorkCard from "@/components/catalog/FanzaStyleWorkCard";
 import IntegratedActressSection from "@/components/catalog/IntegratedActressSection";
 import IntegratedActressWorksSection from "@/components/catalog/IntegratedActressWorksSection";
+import ActressMakerHubLinks from "@/components/catalog/ActressMakerHubLinks";
 import { getIntegratedActressSummary, getIntegratedActressWorksPage, type IntegratedActressWorkRow } from "@/lib/catalog/integratedActresses";
 import type { Work } from "@/types/work";
 import TrackedWorkLink from "@/app/components/TrackedWorkLink";
@@ -171,6 +172,7 @@ export async function ActressDetailPage({ actressName, currentPage }: { actressN
       {worksWithMultiDayPriceHistory > 0 && <p className="mt-3 hidden rounded-lg bg-pink-50 px-4 py-3 text-sm leading-6 text-slate-700 sm:block">高コスパ作品とこのページの作品一覧（最大{insightCandidates.length}作品）のうち、各作品の初期表示の販売形式・配信期間で90日以内に異なる2日以上の価格記録を比べられる作品は<strong className="text-pink-700"> {worksWithMultiDayPriceHistory}作品</strong>です。記録のない期間の価格は分かりません。</p>}
     </section>
     {integratedSummary && <IntegratedActressSection actressName={actressName} />}
+    {currentPage === 1 && <ActressMakerHubLinks actressName={actressName} />}
     {isPriceHistoryPilot && <section aria-labelledby="actress-price-history" className="mt-6 rounded-xl border border-amber-200 bg-white p-4 shadow-sm sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div><p className="text-xs font-black tracking-wide text-amber-700">PRICE HISTORY · 90 DAYS</p><h2 id="actress-price-history" className="mt-1 text-lg font-black sm:text-xl">価格履歴から見る買い時</h2></div>
