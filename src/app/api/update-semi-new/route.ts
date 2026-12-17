@@ -14,6 +14,7 @@ export async function POST() {
 
     return NextResponse.json({
       success: true,
+      productIds: result?.workIds ?? [],
       message: "準新作更新が完了しました",
     });
   } catch (error) {

@@ -12,6 +12,7 @@ export async function POST() {
 
     return Response.json({
       success: true,
+      productIds: result.workIds,
       ...result,
       message: "価格補完完了",
     });

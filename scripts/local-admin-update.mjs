@@ -5,14 +5,12 @@ import { readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
 import { resolve } from "node:path";
 import {
-  buildRevalidationHeaders,
   continueAmateurApiCatalogRun,
   describeReadinessFailure,
   findAvailablePort,
   getAmateurApiCatalogCompletionError,
   getAmateurApiCatalogRunAction,
   getCurrentRunJobOutcome,
-  getProductionRevalidationEndpoint,
   getRevalidationSiteUrls,
   getScheduledTaskCompletionMessages,
   getScheduledTaskNames,
@@ -74,101 +72,66 @@ const TASK_GROUPS = {
   "sunday-1800": ["reserve-full", "missing-prices", "sample-movie-retry"],
 };
 
+const REVALIDATION_PATHS_BY_TASK = {
+  "reserve-full": ["/", "/new", "/ranking", "/features", "/actress", "/genre", "/maker", "/sitemap.xml"],
+  reserve: ["/", "/new", "/ranking", "/features", "/actress", "/genre", "/maker", "/sitemap.xml"],
+  new: ["/", "/new", "/ranking", "/features", "/actress", "/genre", "/maker", "/sitemap.xml"],
+  "semi-new": ["/", "/new", "/ranking", "/features", "/actress", "/genre", "/maker", "/sitemap.xml"],
+  old: ["/", "/new", "/ranking", "/features", "/actress", "/genre", "/maker", "/sitemap.xml"],
+  sale: ["/", "/sale", "/deals", "/ranking", "/feed", "/sitemap.xml"],
+  "ended-sale": ["/", "/sale", "/deals", "/ranking", "/feed", "/sitemap.xml"],
+  "missing-prices": ["/", "/sale", "/deals", "/ranking", "/feed", "/sitemap.xml"],
+  review: ["/", "/ranking", "/features", "/actress", "/genre", "/maker"],
+  ranking: ["/", "/ranking", "/features", "/actress", "/genre", "/maker"],
+  score: ["/", "/ranking", "/features", "/actress", "/genre", "/maker"],
+};
+const changedProductIds = new Set();
+const changedCachePaths = new Set();
+
 const LOCAL_UPDATE_DIST_DIR = ".next-local-update-production-scheduled";
 const LOCAL_UPDATE_BUILD_SUCCESS_MARKER = ".local-update-build-success";
 
-async function revalidateProduction(tasks) {
-  if (tasks.length === 0) return;
-
+async function revalidateProduction() {
+  if (changedCachePaths.size === 0 && changedProductIds.size === 0) return;
+  const token = process.env.REVALIDATE_SECRET?.trim();
+  if (!token) {
+    console.warn("[revalidate] REVALIDATE_SECRET is not configured; batch completed without remote revalidation");
+    return;
+  }
   const siteUrls = getRevalidationSiteUrls(process.env.NEXT_PUBLIC_SITE_URL);
-  const cronSecret = process.env.CRON_SECRET?.trim();
-  const signingSecret = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!cronSecret && !signingSecret) {
-    throw new Error(
-      "[再検証] CRON_SECRET と SUPABASE_SERVICE_ROLE_KEY の両方が未設定です。",
-    );
-  }
-
-  const body = JSON.stringify({ tasks });
-  const timestamp = Date.now().toString();
-  const headers = buildRevalidationHeaders({ cronSecret, signingSecret, timestamp, body });
-
-  const failures = [];
-  for (const siteUrl of siteUrls) {
-    const endpointResult = getProductionRevalidationEndpoint(siteUrl);
-    if (endpointResult.error) {
-      failures.push(endpointResult.error);
-      continue;
-    }
-
-    try {
-      const response = await fetch(endpointResult.endpoint, {
-        method: "POST",
-        headers,
-        body,
-        signal: AbortSignal.timeout(30_000),
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-      console.log(`[再検証] 本番キャッシュを更新しました: ${tasks.join(", ")}`);
-      return siteUrl;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      failures.push(`${siteUrl}: ${message}`);
-    }
-  }
-
-  throw new Error(`[再検証] 本番キャッシュの更新に失敗しました: ${failures.join(" / ")}`);
-}
-
-async function warmProductionSitemaps(siteUrl) {
-  const indexUrl = new URL("/sitemap.xml", siteUrl);
-  const indexResponse = await fetch(indexUrl, {
-    headers: { accept: "application/xml" },
-    signal: AbortSignal.timeout(120_000),
-  });
-  if (!indexResponse.ok) {
-    throw new Error(`[サイトマップ温め] sitemap.xml が HTTP ${indexResponse.status} です。`);
-  }
-
-  const indexXml = await indexResponse.text();
-  const sitemapUrls = [...indexXml.matchAll(/<loc>([^<]+)<\/loc>/g)]
-    .map((match) => match[1].replaceAll("&amp;", "&").trim())
-    .filter(Boolean)
-    .map((value) => new URL(value, siteUrl))
-    .filter((url) => url.origin === new URL(siteUrl).origin);
-  if (sitemapUrls.length === 0) {
-    throw new Error("[サイトマップ温め] sitemap.xml から子サイトマップURLを取得できませんでした。");
-  }
-
-  const pending = [...new Set(sitemapUrls.map((url) => url.toString()))];
-  const failures = [];
-  let succeeded = 0;
-  const worker = async () => {
-    while (pending.length > 0) {
-      const target = pending.shift();
-      if (!target) return;
+  const paths = [...changedCachePaths];
+  const productIds = [...changedProductIds];
+  const chunks = productIds.length > 0
+    ? Array.from({ length: Math.ceil(productIds.length / 1000) }, (_, index) => productIds.slice(index * 1000, (index + 1) * 1000))
+    : [[]];
+  let pathsSent = false;
+  for (const [chunkIndex, productIdChunk] of chunks.entries()) {
+    const failures = [];
+    let sent = false;
+    for (const siteUrl of siteUrls) {
       try {
-        const response = await fetch(target, {
-          headers: { accept: "application/xml" },
-          signal: AbortSignal.timeout(120_000),
+        const endpoint = new URL("/api/revalidate", siteUrl);
+        if (["localhost", "127.0.0.1"].includes(endpoint.hostname)) throw new Error("production URL required");
+        const response = await fetch(endpoint, {
+          method: "POST",
+          headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+          body: JSON.stringify({ productIds: productIdChunk, paths: pathsSent ? [] : paths }),
+          signal: AbortSignal.timeout(30_000),
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        await response.arrayBuffer();
-        succeeded += 1;
+        sent = true;
+        pathsSent = true;
+        break;
       } catch (error) {
-        failures.push(`${target}: ${error instanceof Error ? error.message : String(error)}`);
+        failures.push(`${siteUrl}: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
-  };
-
-  await Promise.all(Array.from({ length: Math.min(6, pending.length) }, worker));
-  console.log(`[サイトマップ温め] ${succeeded}/${sitemapUrls.length} 成功`);
-  if (failures.length > 0) {
-    throw new Error(`[サイトマップ温め] ${failures.length}件失敗: ${failures.join(" / ")}`);
+    if (!sent) {
+      console.warn(`[revalidate] chunk ${chunkIndex + 1}/${chunks.length} failed; update batch remains successful: ${failures.join(" / ")}`);
+    }
   }
+  console.log(`[revalidate] completed with ${productIds.length} products in ${chunks.length} sequential request(s); ${paths.length} affected paths`);
 }
-
 function usage() {
   console.log("使い方: npm run update:local -- <task>");
   console.log(`task: all | ${Object.keys(TASK_GROUPS).join(" | ")} | ${Object.keys(TASKS).join(" | ")}`);
@@ -181,34 +144,14 @@ if (!requestedTask || (requestedTask !== "all" && !TASK_GROUPS[requestedTask] &&
   process.exitCode = 1;
 } else {
   try {
-    await run(requestedTask);
+    const completed = await run(requestedTask);
+    if (completed) await revalidateProduction();
+    else console.warn("[revalidate] skipped because the update batch did not complete successfully");
   } catch (error) {
-    console.error("\n[失敗]", error instanceof Error ? error.message : error);
+    console.error("\n[scheduled update failed]", error instanceof Error ? error.message : error);
     process.exitCode = 1;
-  } finally {
-    // The two daily groups are the only scheduled runs that invalidate the
-    // production cache. Do this once after the update attempt, even when a
-    // stage or local-server startup failed, and before the scheduler records
-    // the final status. Manual daily-1030 launches use this same path.
-    if (requestedTask === "daily-0030" || requestedTask === "daily-1030") {
-      const cacheTasks = TASK_GROUPS[requestedTask].filter(
-        (name) => TASKS[name].revalidate !== false,
-      );
-      try {
-        console.log(`[再検証] ${requestedTask} の更新処理後に本番キャッシュを更新します。`);
-        const siteUrl = await revalidateProduction(cacheTasks);
-        await warmProductionSitemaps(siteUrl);
-      } catch (error) {
-        console.error(
-          "[再検証失敗]",
-          error instanceof Error ? error.message : error,
-        );
-        process.exitCode = 1;
-      }
-    }
   }
 }
-
 function postWithoutTimeout(url, options = {}) {
   return new Promise((resolveResponse, reject) => {
     const headers = {
@@ -734,6 +677,12 @@ async function run(taskName) {
       });
       if (outcome.kind === "recovered") break;
       const result = outcome.result;
+      for (const productId of Array.isArray(result.productIds) ? result.productIds : []) {
+        if (typeof productId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(productId)) {
+          changedProductIds.add(productId);
+        }
+      }
+      for (const path of REVALIDATION_PATHS_BY_TASK[name] ?? []) changedCachePaths.add(path);
       const elapsedSeconds = ((Date.now() - startedAt) / 1000).toFixed(1);
       for (const message of getScheduledTaskCompletionMessages({
         name,
@@ -745,6 +694,7 @@ async function run(taskName) {
     } while (!interrupted);
   }
 
+  let batchRunSucceeded = false;
   try {
     console.log(`[local-update] localhost:${port} を使用します。`);
     await reportProgress("更新用サーバーの応答を確認中");
@@ -772,10 +722,12 @@ async function run(taskName) {
       taskLabels: TASKS,
       interrupted,
     }) ?? process.exitCode;
+    batchRunSucceeded = failedTasks.length === 0 && !stoppedAfterFailure && !interrupted;
   } catch (error) {
     process.exitCode = reportScheduledTaskError(error, interrupted) ?? process.exitCode;
   } finally {
     await stopServer();
     await writeFileWithRetry(tsconfigPath, originalTsconfig);
   }
+  return batchRunSucceeded;
 }

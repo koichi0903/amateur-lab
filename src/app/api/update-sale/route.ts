@@ -25,6 +25,7 @@ export async function POST() {
 
     return NextResponse.json({
       success: true,
+      productIds: result?.workIds ?? [],
       message: warning ? `セール更新が完了しました。${warning}` : "セール更新が完了しました",
       ...(warning ? { warning } : {}),
     });

@@ -12,6 +12,7 @@ const PUBLIC_API_PATHS = new Set([
   "/api/amateur",
   "/api/guide-affiliate-click",
   "/api/push/subscribe",
+  "/api/revalidate",
   "/api/work-page-view",
 ]);
 const LOCAL_UPDATE_API_PATHS = new Set([

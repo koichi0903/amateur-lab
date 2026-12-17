@@ -14,6 +14,7 @@ export async function POST() {
 
     return NextResponse.json({
       success: true,
+      productIds: result?.workIds ?? [],
       message: result.warning
         ? `旧作更新が完了しました。${result.warning}`
         : "旧作更新が完了しました。",

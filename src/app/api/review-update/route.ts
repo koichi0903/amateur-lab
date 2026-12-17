@@ -25,6 +25,7 @@ export async function POST() {
 
     return NextResponse.json({
       success: true,
+      productIds: result.workIds,
       ...reviewResult,
       successCount,
       message: result.completed

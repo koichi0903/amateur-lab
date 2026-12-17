@@ -1,10 +1,24 @@
 import { timingSafeEqual } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 export const dynamic = "force-dynamic";
 
 const MAX_ITEMS = 5000;
+const ALLOWED_PATHS = new Set([
+  "/",
+  "/new",
+  "/ranking",
+  "/features",
+  "/actress",
+  "/genre",
+  "/maker",
+  "/sale",
+  "/deals",
+  "/feed",
+  "/sitemap.xml",
+]);
 
 function isAuthorized(request: NextRequest, expectedToken: string): boolean {
   const authorization = request.headers.get("authorization") ?? "";
@@ -42,32 +56,63 @@ export async function POST(request: NextRequest) {
   if (!payload || typeof payload !== "object") {
     return NextResponse.json({ success: false, message: "Invalid JSON body" }, { status: 400 });
   }
-  const input = payload as { workIds?: unknown; actressNames?: unknown };
+  const input = payload as { workIds?: unknown; productIds?: unknown; actressNames?: unknown; paths?: unknown };
   const workIds = input.workIds ?? [];
+  const productIds = input.productIds ?? [];
   const actressNames = input.actressNames ?? [];
-  if (!Array.isArray(workIds) || !Array.isArray(actressNames) ||
-      workIds.length + actressNames.length > MAX_ITEMS ||
-      !workIds.every(isWorkId) || !actressNames.every(isActressName)) {
+  const paths = input.paths ?? [];
+  if (!Array.isArray(workIds) || !Array.isArray(productIds) ||
+      !Array.isArray(actressNames) || !Array.isArray(paths) ||
+      workIds.length + productIds.length + actressNames.length + paths.length > MAX_ITEMS ||
+      !workIds.every(isWorkId) || !productIds.every(isWorkId) ||
+      !actressNames.every(isActressName) ||
+      !paths.every((path) => typeof path === "string" && ALLOWED_PATHS.has(path))) {
     return NextResponse.json(
-      { success: false, message: "Expected valid workIds and actressNames arrays (maximum 5000 items)" },
+      { success: false, message: "Expected valid workIds, productIds, actressNames, and allowed paths arrays (maximum 5000 items)" },
       { status: 400 },
     );
   }
 
-  const uniqueWorkIds = [...new Set(workIds.map(String))];
+  const uniqueProductIds = [...new Set(productIds.map(String))];
+  const resolvedWorkIds = new Set(workIds.map(String));
   const uniqueActressNames = [...new Set(actressNames.map((name) => name.trim()))];
-  for (const workId of uniqueWorkIds) revalidatePath(`/works/${encodeURIComponent(workId)}`);
-  if (uniqueActressNames.length > 0) {
+  for (let index = 0; index < uniqueProductIds.length; index += 200) {
+    const batch = uniqueProductIds.slice(index, index + 200);
+    const { data, error } = await supabaseAdmin
+      .from("works")
+      .select("id, actress")
+      .in("product_id", batch);
+    if (error) {
+      return NextResponse.json({ success: false, message: "Could not resolve updated products" }, { status: 500 });
+    }
+    for (const row of data ?? []) {
+      resolvedWorkIds.add(String(row.id));
+      if (typeof row.actress === "string") {
+        for (const name of row.actress.split(/[,，、]/).map((value) => value.trim())) {
+          if (isActressName(name)) uniqueActressNames.push(name);
+        }
+      }
+    }
+  }
+
+  const uniqueResolvedWorkIds = [...resolvedWorkIds];
+  const uniqueResolvedActressNames = [...new Set(uniqueActressNames)];
+  for (const workId of uniqueResolvedWorkIds) {
+    revalidatePath(`/works/${encodeURIComponent(workId)}`);
+  }
+  if (uniqueResolvedActressNames.length > 0) {
     revalidatePath("/actress/[name]/page/[page]", "page");
   }
-  for (const name of uniqueActressNames) {
+  for (const name of uniqueResolvedActressNames) {
     const path = `/actress/${encodeURIComponent(name)}`;
     revalidatePath(path);
   }
+  for (const path of new Set(paths as string[])) revalidatePath(path);
 
   return NextResponse.json({
     success: true,
-    workCount: uniqueWorkIds.length,
-    actressCount: uniqueActressNames.length,
+    workCount: uniqueResolvedWorkIds.length,
+    actressCount: uniqueResolvedActressNames.length,
+    pathCount: new Set(paths as string[]).size,
   });
 }

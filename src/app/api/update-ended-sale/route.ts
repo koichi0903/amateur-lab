@@ -12,6 +12,7 @@ export async function POST() {
 
 return Response.json({
   success: true,
+  productIds: result?.workIds ?? [],
   completed: true,
   processedCount: result?.processedCount ?? 0,
   totalCount: result?.totalCount ?? 0,

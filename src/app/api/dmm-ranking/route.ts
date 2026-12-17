@@ -25,6 +25,7 @@ export async function POST() {
 
     return Response.json({
       ...ranking,
+      productIds: ranking.workIds,
       message: "ランキング更新が完了しました。",
     });
   } catch (error) {

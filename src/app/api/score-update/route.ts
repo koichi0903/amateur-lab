@@ -28,6 +28,7 @@ export async function POST() {
 
     return Response.json({
       ...result,
+      productIds: result.workIds,
       success: true,
       message: "スコア更新が完了しました。",
     });

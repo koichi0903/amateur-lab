@@ -11,6 +11,7 @@ export async function POST(request: Request) {
   await revalidatePublicCacheForTasks(["reserve"], { workIds: result?.workIds });
 
   return Response.json({
+    productIds: result?.workIds ?? [],
     message: "予約作品更新完了",
   });
 }
