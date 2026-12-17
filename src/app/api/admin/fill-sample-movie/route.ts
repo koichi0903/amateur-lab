@@ -12,13 +12,48 @@ const requestState = globalThis as typeof globalThis & {
   __sampleMovieFillRequestActive?: boolean;
 };
 
+async function revalidateProductionWorkBatch(productIds: string[]) {
+  const token = process.env.REVALIDATE_SECRET?.trim();
+  if (productIds.length === 0) return;
+  if (!token) {
+    console.warn("[fill-sample-movie] REVALIDATE_SECRET is not configured; remote revalidation skipped");
+    return;
+  }
+
+  const configuredUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "");
+  const siteUrls = configuredUrl
+    ? [configuredUrl]
+    : ["https://hakkutsu-lab.com", "https://amateur-lab.vercel.app"];
+  const failures: string[] = [];
+  for (const siteUrl of siteUrls) {
+    try {
+      const endpoint = new URL("/api/revalidate", siteUrl);
+      if (["localhost", "127.0.0.1"].includes(endpoint.hostname)) throw new Error("production URL required");
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: JSON.stringify({ productIds: [...new Set(productIds)] }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return;
+    } catch (error) {
+      failures.push(`${siteUrl}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  console.warn(`[fill-sample-movie] remote revalidation failed; batch remains successful: ${failures.join(" / ")}`);
+}
+
 async function runSampleMovieWorker(mode: SampleMovieFillMode) {
   try {
     let completed = false;
+    const updatedProductIds = new Set<string>();
 
     while (!completed) {
       const result = await fillSampleMovieUrls(mode);
       completed = result.completed;
+      for (const productId of result.workIds ?? []) updatedProductIds.add(productId);
 
       try {
         await revalidatePublicCacheForTasks(["sample-movie"], {
@@ -28,6 +63,7 @@ async function runSampleMovieWorker(mode: SampleMovieFillMode) {
         console.warn("[fill-sample-movie] 公開キャッシュの更新に失敗しました", error);
       }
     }
+    await revalidateProductionWorkBatch([...updatedProductIds]);
   } catch (error) {
     const message = formatUnknownError(error);
     console.error(`[fill-sample-movie] ${message}`, error);

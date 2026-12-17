@@ -81,6 +81,7 @@ const REVALIDATION_PATHS_BY_TASK = {
   sale: ["/", "/sale", "/deals", "/ranking", "/feed", "/sitemap.xml"],
   "ended-sale": ["/", "/sale", "/deals", "/ranking", "/feed", "/sitemap.xml"],
   "missing-prices": ["/", "/sale", "/deals", "/ranking", "/feed", "/sitemap.xml"],
+  "amateur-limited-time-sale": ["/amateur/sale"],
   review: ["/", "/ranking", "/features", "/actress", "/genre", "/maker"],
   ranking: ["/", "/ranking", "/features", "/actress", "/genre", "/maker"],
   score: ["/", "/ranking", "/features", "/actress", "/genre", "/maker"],
@@ -625,6 +626,11 @@ async function run(taskName) {
     await reportProgress(`${task.label}を実行中`);
     if (name === "amateur-api-catalog") {
       await executeAmateurApiCatalog(task);
+      for (const path of [
+        "/amateur", "/amateur/search", "/amateur/sale", "/amateur/personal-pick",
+        "/amateur/genre", "/amateur/maker", "/api/amateur",
+        "/amateur/[contentId]", "/amateur/genre/[name]", "/amateur/maker/[name]",
+      ]) changedCachePaths.add(path);
       return;
     }
     if (name === "amateur-mp4-completion") {

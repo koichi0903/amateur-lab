@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
@@ -14,6 +14,16 @@ const ALLOWED_PATHS = new Set([
   "/actress",
   "/genre",
   "/maker",
+  "/amateur",
+  "/amateur/search",
+  "/amateur/sale",
+  "/amateur/personal-pick",
+  "/amateur/genre",
+  "/amateur/maker",
+  "/api/amateur",
+  "/amateur/[contentId]",
+  "/amateur/genre/[name]",
+  "/amateur/maker/[name]",
   "/sale",
   "/deals",
   "/feed",
@@ -76,17 +86,23 @@ export async function POST(request: NextRequest) {
   const uniqueProductIds = [...new Set(productIds.map(String))];
   const resolvedWorkIds = new Set(workIds.map(String));
   const uniqueActressNames = [...new Set(actressNames.map((name) => name.trim()))];
+  const workTags = new Set<string>();
+  for (const workId of resolvedWorkIds) workTags.add(`work-detail:${workId}`);
   for (let index = 0; index < uniqueProductIds.length; index += 200) {
     const batch = uniqueProductIds.slice(index, index + 200);
     const { data, error } = await supabaseAdmin
       .from("works")
-      .select("id, actress")
+      .select("id, product_id, actress")
       .in("product_id", batch);
     if (error) {
       return NextResponse.json({ success: false, message: "Could not resolve updated products" }, { status: 500 });
     }
     for (const row of data ?? []) {
-      resolvedWorkIds.add(String(row.id));
+      const workId = String(row.id);
+      const productId = String(row.product_id);
+      resolvedWorkIds.add(workId);
+      workTags.add(`work-detail:${workId}`);
+      workTags.add(`work-detail-product:${productId}`);
       if (typeof row.actress === "string") {
         for (const name of row.actress.split(/[,，、]/).map((value) => value.trim())) {
           if (isActressName(name)) uniqueActressNames.push(name);
@@ -107,12 +123,28 @@ export async function POST(request: NextRequest) {
     const path = `/actress/${encodeURIComponent(name)}`;
     revalidatePath(path);
   }
-  for (const path of new Set(paths as string[])) revalidatePath(path);
+  for (const path of new Set(paths as string[])) {
+    if (path.includes("[")) revalidatePath(path, "page");
+    else revalidatePath(path);
+  }
+  for (const tag of workTags) revalidateTag(tag, { expire: 0 });
+
+  const requestedPaths = new Set(paths as string[]);
+  if (requestedPaths.has("/amateur/sale")) {
+    revalidateTag("fanza-amateur-catalog", { expire: 0 });
+  }
+  if (["/amateur", "/amateur/search", "/amateur/personal-pick", "/amateur/genre", "/amateur/maker"]
+    .some((path) => requestedPaths.has(path))) {
+    revalidateTag("fanza-amateur-catalog", { expire: 0 });
+    revalidateTag("fanza-amateur-taxonomy", { expire: 0 });
+    revalidateTag("fanza-amateur-home", { expire: 0 });
+  }
 
   return NextResponse.json({
     success: true,
     workCount: uniqueResolvedWorkIds.length,
     actressCount: uniqueResolvedActressNames.length,
     pathCount: new Set(paths as string[]).size,
+    tagCount: workTags.size,
   });
 }
