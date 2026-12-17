@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const links = [
+  { href: "/actress-index", label: "女優名を読みから探す" },
   { href: "/editorial-policy", label: "編集・データ更新方針" },
   { href: "/affiliate-disclosure", label: "広告・アフィリエイトについて" },
   { href: "/privacy", label: "プライバシーポリシー" },

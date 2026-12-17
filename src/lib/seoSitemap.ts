@@ -57,6 +57,11 @@ const staticEntries: SitemapEntry[] = [
     changeFrequency: "weekly" as const,
     priority: 0.8,
   })),
+  ...["actress-index", ...["a", "ka", "sa", "ta", "na", "ha", "ma", "ya", "ra", "wa", "other"].map((row) => `actress-index/${row}`)].map((path) => ({
+    url: `${SITE_URL}/${path}`,
+    changeFrequency: "weekly" as const,
+    priority: 0.8,
+  })),
   { url: `${SITE_URL}/amateur`, changeFrequency: "daily", priority: 0.9 },
   { url: `${SITE_URL}/amateur/actress`, changeFrequency: "weekly", priority: 0.8 },
   { url: `${SITE_URL}/amateur/genre`, changeFrequency: "daily", priority: 0.8 },
