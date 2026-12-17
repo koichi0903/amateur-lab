@@ -9,6 +9,7 @@ import FanzaAmateurTopCard from "@/components/catalog/FanzaAmateurTopCard";
 import CollectionPageJsonLd from "@/app/components/CollectionPageJsonLd";
 import { getFanzaAmateurActressSummary, getFanzaAmateurActressWorks } from "@/lib/dmm/fanzaAmateurCatalog";
 import { pageMetadata, SITE_URL } from "@/lib/seo";
+import { sortReleasedActressWorksFirst } from "@/lib/catalog/actressReleaseStatus";
 
 export const AMATEUR_ACTRESS_PAGE_SIZE = 60;
 
@@ -56,13 +57,15 @@ export async function AmateurActressDetailPage({ actressName, currentPage }: { a
     safeCurrentPage === 1 ? Promise.resolve(null) : getFanzaAmateurActressWorks({ name: actressName, page: 1, pageSize: 4, sort: "newest" }),
   ]);
 
-  const currentCards = pageResult.cards;
+  const currentCards = sortReleasedActressWorksFirst(pageResult.cards, (card) => card.item.date, () => 0);
   const contextCards = contextResult.cards;
-  const highCostWorks = [...contextCards]
-    .filter((card) => priceOf(card) > 0)
-    .sort((a, b) => costPerformanceScore(b) - costPerformanceScore(a) || (b.item.reviewAverage ?? 0) - (a.item.reviewAverage ?? 0) || (b.item.review?.count ?? 0) - (a.item.review?.count ?? 0))
-    .slice(0, 6);
-  const newestWorks = (newestResult?.cards ?? pageResult.cards).slice(0, 4);
+  const highCostCandidates = [...contextCards].filter((card) => priceOf(card) > 0);
+  const highCostWorks = sortReleasedActressWorksFirst(
+    highCostCandidates,
+    (card) => card.item.date,
+    (a, b) => costPerformanceScore(b) - costPerformanceScore(a) || (b.item.reviewAverage ?? 0) - (a.item.reviewAverage ?? 0) || (b.item.review?.count ?? 0) - (a.item.review?.count ?? 0),
+  ).slice(0, 6);
+  const newestWorks = sortReleasedActressWorksFirst(newestResult?.cards ?? pageResult.cards, (card) => card.item.date, () => 0).slice(0, 4);
   const pageHref = (targetPage: number) => targetPage > 1
     ? `/actress/amateur/${encodeURIComponent(actressName)}/page/${targetPage}`
     : `/actress/amateur/${encodeURIComponent(actressName)}`;
@@ -91,9 +94,9 @@ export async function AmateurActressDetailPage({ actressName, currentPage }: { a
         <p className="flex items-center gap-2 text-sm text-slate-500"><Shapes size={15} /> スリーサイズ <strong className="text-slate-800">{summary.bust_cm || summary.waist_cm || summary.hip_cm ? `B${summary.bust_cm ?? "-"} / W${summary.waist_cm ?? "-"} / H${summary.hip_cm ?? "-"}` : "未取得"}</strong></p>
       </div>
     </div><p className="mt-5 border-t border-slate-100 pt-4 text-sm leading-6 text-slate-600">出演が確認できた素人作品は全{totalCount.toLocaleString("ja-JP")}作品です。プロフィール写真はFANZA女優情報を使用し、登録がない場合は素人作品の画像を表示します。</p><p className="mt-3 text-sm leading-6 text-slate-600">作品ごとの価格情報を掲載し、発掘LABで価格履歴を記録している作品はチャートで推移を確認できます。出演者名は素人作品データとの照合で確認できたものを掲載しています。</p></section>
-    {highCostWorks.length > 0 && <section className="mt-8"><SectionTitle title="高コスパ作品" count={highCostWorks.length} color="amber" /><div className="grid max-w-[1500px] grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">{highCostWorks.map((card) => <FanzaAmateurTopCard key={`cost-${card.item.content_id}`} card={card} sourcePage="amateur_detail" />)}</div></section>}
-    {newestWorks.length > 0 && <section className="mt-10"><SectionTitle title="最新作" count={newestWorks.length} color="pink" /><div className="grid max-w-[1500px] grid-cols-2 gap-3 lg:grid-cols-4">{newestWorks.map((card) => <FanzaAmateurTopCard key={`new-${card.item.content_id}`} card={card} showChart={false} showRank={false} sourcePage="amateur_detail" />)}</div></section>}
-    {currentCards.length > 0 && <section className="mt-10"><SectionTitle title="出演作品一覧" count={totalCount} color="pink" /><div className="grid max-w-[1500px] grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">{currentCards.map((card) => <FanzaAmateurTopCard key={card.item.content_id} card={card} showRank={false} sourcePage="amateur_detail" />)}</div>
+    {highCostWorks.length > 0 && <section className="mt-8"><SectionTitle title="高コスパ作品" count={highCostWorks.length} color="amber" /><div className="grid max-w-[1500px] grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">{highCostWorks.map((card) => <FanzaAmateurTopCard key={`cost-${card.item.content_id}`} card={card} sourcePage="amateur_detail" showScheduledRelease />)}</div></section>}
+    {newestWorks.length > 0 && <section className="mt-10"><SectionTitle title="最新作" count={newestWorks.length} color="pink" /><div className="grid max-w-[1500px] grid-cols-2 gap-3 lg:grid-cols-4">{newestWorks.map((card) => <FanzaAmateurTopCard key={`new-${card.item.content_id}`} card={card} showChart={false} showRank={false} sourcePage="amateur_detail" showScheduledRelease />)}</div></section>}
+    {currentCards.length > 0 && <section className="mt-10"><SectionTitle title="出演作品一覧" count={totalCount} color="pink" /><div className="grid max-w-[1500px] grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">{currentCards.map((card) => <FanzaAmateurTopCard key={card.item.content_id} card={card} showRank={false} sourcePage="amateur_detail" showScheduledRelease />)}</div>
       {totalPages > 1 && <nav aria-label={`${actressName}の出演作品一覧のページ送り`} className="mt-8 flex items-center justify-center gap-3">{safeCurrentPage > 1 && <Link href={pageHref(safeCurrentPage - 1)} className="rounded border border-slate-200 bg-white px-5 py-3 text-sm font-black">← 前へ</Link>}<span className="text-xs font-bold text-slate-400">{safeCurrentPage} / {totalPages}</span>{safeCurrentPage < totalPages && <Link href={pageHref(safeCurrentPage + 1)} className="rounded bg-slate-950 px-5 py-3 text-sm font-black text-white hover:bg-pink-600">次のページ →</Link>}</nav>}
     </section>}
   </div></main></>;

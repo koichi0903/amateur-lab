@@ -11,6 +11,7 @@ import type { HomePriceInsightWork } from "@/lib/getHomePriceInsights";
 import type { AffiliateSource } from "@/lib/affiliateTracking";
 import TrackedWorkLink from "@/app/components/TrackedWorkLink";
 import type { SaleValueComparison } from "@/lib/saleValuePriceSeries";
+import { formatActressReleaseDate, isUnreleasedActressWork } from "@/lib/catalog/actressReleaseStatus";
 
 const releaseDateOf = (work: Work) => {
   const value = work.release_date ?? work.product_release_date;
@@ -41,7 +42,7 @@ const tagsOf = (work: Work) => {
     : genres.slice(0, 4).map((genre) => ({ label: genre, href: `/genre/${encodeURIComponent(genre)}` }));
 };
 
-export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemListName, insight, recordedLow, rank, compact = false, showChart = true, dark = false, valueComparison, homeLayout = false, sourceLabel, compactMobile = false }: { work: Work; sourcePage?: AffiliateSource; itemListName?: string; insight?: HomePriceInsightWork; recordedLow?: { price: number; date: string }; rank?: number; compact?: boolean; showChart?: boolean; dark?: boolean; valueComparison?: SaleValueComparison; homeLayout?: boolean; sourceLabel?: "通常" | "素人" | "FANZA作品" | "FANZA素人"; compactMobile?: boolean }) {
+export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemListName, insight, recordedLow, rank, compact = false, showChart = true, dark = false, valueComparison, homeLayout = false, sourceLabel, compactMobile = false, showScheduledRelease = false }: { work: Work; sourcePage?: AffiliateSource; itemListName?: string; insight?: HomePriceInsightWork; recordedLow?: { price: number; date: string }; rank?: number; compact?: boolean; showChart?: boolean; dark?: boolean; valueComparison?: SaleValueComparison; homeLayout?: boolean; sourceLabel?: "通常" | "素人" | "FANZA作品" | "FANZA素人"; compactMobile?: boolean; showScheduledRelease?: boolean }) {
   const saleEndAt = parseDatabaseDate(work.sale_end_at)?.getTime();
   // Sale state must follow the real-time end timestamp, even while page data is cached.
   // eslint-disable-next-line react-hooks/purity -- time-sensitive sale expiry is intentional.
@@ -57,6 +58,7 @@ export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemLi
     lowPrice: insight.low90Price,
   } : null;
   const selectionListName = itemListName ?? sourcePage;
+  const scheduledRelease = showScheduledRelease && isUnreleasedActressWork(work.release_date ?? work.product_release_date);
   return (
     <article className={`group flex h-full min-w-0 flex-col rounded-2xl border p-2.5 shadow-sm transition hover:-translate-y-1 ${dark ? "border-zinc-800 bg-zinc-900 hover:border-pink-500" : "border-slate-200 bg-white hover:border-pink-200 hover:shadow-lg"} ${compact ? "sm:p-2" : "sm:p-3"}`}>
       <div className="min-w-0">
@@ -71,7 +73,9 @@ export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemLi
         </div>
         {sourceLabel && <p className="mt-1 text-[11px] font-black text-slate-600 sm:text-[12px] md:hidden">{sourceLabel}</p>}
         <h3 className={`${sourceLabel ? "mt-1 md:mt-3" : "mt-3"} line-clamp-2 font-black ${homeLayout ? (compactMobile ? "min-h-10 text-[13px] leading-5 sm:min-h-12 sm:text-[15px] sm:leading-6" : "min-h-12 text-[15px] leading-6") : "min-h-10 text-sm leading-5"} ${dark ? "text-white" : "text-slate-900"}`}>{work.title}</h3>
-        {releaseDateOf(work) && <p className={`mt-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[11px]"} font-bold ${dark ? "text-zinc-500" : "text-slate-500"}`}>発売日：{releaseDateOf(work)}</p>}
+        {releaseDateOf(work) && (scheduledRelease
+          ? <p className={`mt-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[11px]"} font-bold text-amber-800`}><span className="mr-1 inline-flex rounded bg-amber-100 px-1.5 py-0.5 font-black">発売予定</span>{formatActressReleaseDate(work.release_date ?? work.product_release_date ?? "")}</p>
+          : <p className={`mt-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[11px]"} font-bold ${dark ? "text-zinc-500" : "text-slate-500"}`}>発売日：{releaseDateOf(work)}</p>)}
         <div className="mt-1 flex min-h-11 max-h-11 min-w-0 content-start flex-wrap gap-1 overflow-hidden">
           {tagsOf(work).map((tag) => <Link key={tag.href} href={tag.href} className={`max-w-full truncate rounded-md px-1.5 py-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[10px]"} font-bold transition ${dark ? "bg-zinc-800 text-zinc-400 hover:bg-pink-950 hover:text-pink-300" : "bg-slate-100 text-slate-600 hover:bg-pink-100 hover:text-pink-700"}`}>{tag.label}</Link>)}
         </div>

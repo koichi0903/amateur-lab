@@ -9,6 +9,7 @@ import type { FanzaAmateurHomeCard } from "@/lib/dmm/fanzaAmateurCatalog";
 import AmateurFavoriteButton from "@/components/favorites/AmateurFavoriteButton";
 import { trackFanzaAmateurAffiliateClick } from "@/lib/trackFanzaAmateurAffiliateClick";
 import { withHakkutsuSiteAffiliateId } from "@/lib/dmm/siteAffiliateUrl";
+import { formatActressReleaseDate, isUnreleasedActressWork } from "@/lib/catalog/actressReleaseStatus";
 
 const numberFromPrice = (value: string | undefined) => {
   const digits = value?.match(/[0-9]+/)?.[0];
@@ -27,7 +28,7 @@ function campaignIsActive(dateBegin: string, dateEnd: string) {
   return (!Number.isFinite(start) || start <= now) && (!Number.isFinite(end) || end >= now);
 }
 
-export default function FanzaAmateurTopCard({ card, showChart = true, showRank = true, sourcePage = "amateur", showRecordedLow = false, homeLayout = false, sourceLabel, compactMobile = false, rankOverride }: { card: FanzaAmateurHomeCard; showChart?: boolean; showRank?: boolean; sourcePage?: "amateur" | "amateur_detail"; showRecordedLow?: boolean; homeLayout?: boolean; sourceLabel?: "通常" | "素人" | "FANZA作品" | "FANZA素人"; compactMobile?: boolean; rankOverride?: number }) {
+export default function FanzaAmateurTopCard({ card, showChart = true, showRank = true, sourcePage = "amateur", showRecordedLow = false, homeLayout = false, sourceLabel, compactMobile = false, rankOverride, showScheduledRelease = false }: { card: FanzaAmateurHomeCard; showChart?: boolean; showRank?: boolean; sourcePage?: "amateur" | "amateur_detail"; showRecordedLow?: boolean; homeLayout?: boolean; sourceLabel?: "通常" | "素人" | "FANZA作品" | "FANZA素人"; compactMobile?: boolean; rankOverride?: number; showScheduledRelease?: boolean }) {
   const { item } = card;
   const rank = rankOverride ?? card.rank;
   const [useSampleImage, setUseSampleImage] = useState(false);
@@ -55,6 +56,7 @@ export default function FanzaAmateurTopCard({ card, showChart = true, showRank =
   const genres = item.iteminfo?.genre?.map((genre) => genre.name).filter(Boolean) ?? [];
   const performers = item.confirmedPerformers ?? [];
   const releaseDate = (() => { const value = item.date?.slice(0, 10); const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})$/); return match ? `${match[1]}年${Number(match[2])}月${Number(match[3])}日` : value ?? ""; })();
+  const scheduledRelease = showScheduledRelease && isUnreleasedActressWork(item.date);
 
   return (
     <article className="group flex h-full min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm transition hover:-translate-y-1 hover:border-pink-200 hover:shadow-lg sm:p-3">
@@ -76,7 +78,9 @@ export default function FanzaAmateurTopCard({ card, showChart = true, showRank =
         </div>
         {sourceLabel && <p className="mt-1 text-[11px] font-black text-slate-600 sm:text-[12px] md:hidden">{sourceLabel}</p>}
         <h3 className={`${sourceLabel ? "mt-1 md:mt-3" : "mt-3"} line-clamp-2 ${homeLayout ? (compactMobile ? "min-h-10 text-[13px] leading-5 sm:min-h-12 sm:text-[15px] sm:leading-6" : "min-h-12 text-[15px] leading-6") : "min-h-10 text-sm leading-5"} font-black text-slate-900`}>{item.title}</h3>
-        <p className={homeLayout ? (compactMobile ? "mt-1 truncate text-[11px] font-bold text-slate-600 sm:text-[13px]" : "mt-1 truncate text-[13px] font-bold text-slate-600") : "mt-1 truncate text-[11px] font-bold text-slate-500"}>発売日：{releaseDate || "未取得"}</p>
+        {scheduledRelease
+          ? <p className="mt-1 truncate text-[11px] font-bold text-amber-800 sm:text-[13px]"><span className="mr-1 inline-flex rounded bg-amber-100 px-1.5 py-0.5 font-black">発売予定</span>{formatActressReleaseDate(item.date ?? "")}</p>
+          : <p className={homeLayout ? (compactMobile ? "mt-1 truncate text-[11px] font-bold text-slate-600 sm:text-[13px]" : "mt-1 truncate text-[13px] font-bold text-slate-600") : "mt-1 truncate text-[11px] font-bold text-slate-500"}>発売日：{releaseDate || "未取得"}</p>}
         <div className="mt-1 flex min-h-11 max-h-11 min-w-0 content-start flex-wrap gap-1 overflow-hidden">
           {performers.map((performer) => <Link key={`performer:${performer}`} href={`/actress/amateur/${encodeURIComponent(performer)}`} aria-label={`${performer}の出演作品一覧`} className={`max-w-full truncate rounded-md bg-pink-100 px-1.5 py-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[10px]"} font-bold text-pink-700 hover:bg-pink-200 hover:underline`}>{performer}</Link>)}
           {genres.map((genre) => <Link key={genre} href={`/amateur/search?genre=${encodeURIComponent(genre)}`} className={`max-w-full truncate rounded-md bg-slate-100 px-1.5 py-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[10px]"} font-bold text-slate-600 transition hover:bg-pink-100 hover:text-pink-700`}>{genre}</Link>)}
