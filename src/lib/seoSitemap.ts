@@ -13,7 +13,7 @@ import { editorialGuides, reportDefinitions } from "@/lib/editorialContent";
 import { saleValueCampaigns } from "@/lib/saleValueCampaigns";
 import { getIntegratedActressStandardNames, getAmateurActressProfileHrefs } from "@/lib/catalog/integratedActresses";
 import { getFanzaAmateurActressIndex } from "@/lib/dmm/fanzaAmateurCatalog";
-import { getAmateurActressSitemapPaths as buildAmateurActressSitemapPaths, getAmateurActressSitemapUrls } from "@/lib/amateurActressSitemap";
+import { getAmateurActressSitemapPaths as buildAmateurActressSitemapPaths } from "@/lib/amateurActressSitemap";
 import { getAmateurWorkPrice, getAmateurWorkSitemapPaths as buildAmateurWorkSitemapPaths, isAmateurWorkIndexable } from "@/lib/amateurWorkIndexability";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
@@ -142,21 +142,29 @@ const getQualityWorkPage = unstable_cache(
   async (chunkNumber: number): Promise<SitemapWork[]> => {
     const minId = (chunkNumber - 1) * WORK_SITEMAP_ID_RANGE + 1;
     const maxId = chunkNumber * WORK_SITEMAP_ID_RANGE;
-    const { data, error } = await supabase
-      .from("works")
-      .select(QUALITY_WORK_COLUMNS)
-      .gte("id", minId)
-      .lte("id", maxId)
-      .or("stage.is.null,stage.neq.DISCONTINUED")
-      .gte("price", 1)
-      .not("image_url", "is", null)
-      .neq("image_url", "")
-      .not("affiliate_url", "is", null)
-      .neq("affiliate_url", "")
-      .order("id", { ascending: true });
-
-    if (error) throw error;
-    const works = ((data ?? []) as unknown as SitemapWork[]).filter(isWorkIndexable);
+    const rows: SitemapWork[] = [];
+    let lastId = minId - 1;
+    while (lastId < maxId) {
+      const { data, error } = await supabase
+        .from("works")
+        .select(QUALITY_WORK_COLUMNS)
+        .gt("id", lastId)
+        .lte("id", maxId)
+        .or("stage.is.null,stage.neq.DISCONTINUED")
+        .gte("price", 1)
+        .not("image_url", "is", null)
+        .neq("image_url", "")
+        .not("affiliate_url", "is", null)
+        .neq("affiliate_url", "")
+        .order("id", { ascending: true })
+        .limit(PAGE_SIZE);
+      if (error) throw error;
+      const batch = (data ?? []) as unknown as SitemapWork[];
+      rows.push(...batch);
+      if (batch.length < PAGE_SIZE) break;
+      lastId = batch[batch.length - 1].id;
+    }
+    const works = rows.filter(isWorkIndexable);
     const productIds = [...new Set(works.map((work) => work.product_id).filter((id): id is string => Boolean(id)))];
     if (!productIds.length) return works;
 
@@ -326,6 +334,183 @@ function latestWorkLastModified(work: SitemapWork): string | null {
   return candidates[0]?.value ?? null;
 }
 
+type CatalogLastModified = Record<EntityIndexKind, Record<string, string>> & {
+  amateurGenre: Record<string, string>;
+  amateurMaker: Record<string, string>;
+};
+
+function laterTimestamp(current: string | undefined, candidate: string | null | undefined): string | undefined {
+  if (!candidate || !Number.isFinite(Date.parse(candidate))) return current;
+  if (!current || Date.parse(candidate) > Date.parse(current)) return candidate;
+  return current;
+}
+
+function splitEntityNames(value: unknown): string[] {
+  if (typeof value !== "string") return [];
+  return value.split(/\s+\/\s+/).map((name) => name.trim()).filter(Boolean);
+}
+
+const getCatalogEntityLastModifiedByKind = unstable_cache(
+  async (): Promise<CatalogLastModified> => {
+    const result: CatalogLastModified = {
+      actress: {}, genre: {}, maker: {}, series: {}, amateurGenre: {}, amateurMaker: {},
+    };
+    let lastId = 0;
+    while (true) {
+      const { data, error } = await supabaseAdmin
+        .from("works")
+        .select("id,actress,genre,maker,series,created_at,updated_at")
+        .gt("id", lastId)
+        .order("id", { ascending: true })
+        .limit(PAGE_SIZE);
+      if (error) throw error;
+      const rows = data ?? [];
+      for (const row of rows) {
+        const modified = laterTimestamp(row.created_at as string | undefined, row.updated_at as string | undefined);
+        for (const kind of ["actress", "genre", "maker", "series"] as const) {
+          for (const name of splitEntityNames(row[kind])) {
+            result[kind][name] = laterTimestamp(result[kind][name], modified) ?? "";
+          }
+        }
+      }
+      if (rows.length < PAGE_SIZE) break;
+      lastId = Number(rows[rows.length - 1].id);
+    }
+
+    let amateurOffset = 0;
+    const amateurFetchedByContentId = new Map<string, string>();
+    while (true) {
+      const { data, error } = await supabaseAdmin
+        .from("fanza_amateur_works")
+        .select("content_id,raw_item,fetched_at")
+        .eq("is_listed", true)
+        .is("missing_since", null)
+        .order("content_id", { ascending: true })
+        .range(amateurOffset, amateurOffset + PAGE_SIZE - 1);
+      if (error) throw error;
+      const rows = data ?? [];
+      for (const row of rows) {
+        if (row.content_id && row.fetched_at) amateurFetchedByContentId.set(row.content_id as string, row.fetched_at as string);
+        const raw = row.raw_item && typeof row.raw_item === "object" ? row.raw_item as Record<string, unknown> : {};
+        const info = raw.iteminfo && typeof raw.iteminfo === "object" ? raw.iteminfo as Record<string, unknown> : {};
+        const modified = row.fetched_at as string | null;
+        for (const [key, output] of [["genre", "amateurGenre"], ["maker", "amateurMaker"]] as const) {
+          const values = info[key];
+          const names = Array.isArray(values)
+            ? values.flatMap((item) => item && typeof item === "object" && "name" in item ? [String(item.name)] : [])
+            : [];
+          for (const name of names) {
+            result[output][name] = laterTimestamp(result[output][name], modified) ?? "";
+          }
+        }
+      }
+      if (rows.length < PAGE_SIZE) break;
+      amateurOffset += PAGE_SIZE;
+    }
+
+    let performerOffset = 0;
+    while (true) {
+      const { data, error } = await supabaseAdmin
+        .from("fanza_amateur_performer_matches")
+        .select("content_id,standard_actress_name")
+        .eq("verification_status", "confirmed")
+        .not("standard_actress_name", "is", null)
+        .order("content_id", { ascending: true })
+        .order("standard_actress_name", { ascending: true })
+        .range(performerOffset, performerOffset + PAGE_SIZE - 1);
+      if (error) throw error;
+      const rows = data ?? [];
+      for (const row of rows) {
+        const name = row.standard_actress_name as string;
+        const fetchedAt = amateurFetchedByContentId.get(row.content_id as string);
+        result.actress[name] = laterTimestamp(result.actress[name], fetchedAt) ?? "";
+      }
+      if (rows.length < PAGE_SIZE) break;
+      performerOffset += PAGE_SIZE;
+    }
+
+    let profileOffset = 0;
+    while (true) {
+      const { data, error } = await supabaseAdmin
+        .from("actress_profiles")
+        .select("name,updated_at")
+        .order("name", { ascending: true })
+        .range(profileOffset, profileOffset + PAGE_SIZE - 1);
+      if (error) throw error;
+      const rows = data ?? [];
+      for (const row of rows) {
+        const name = row.name as string;
+        result.actress[name] = laterTimestamp(result.actress[name], row.updated_at as string) ?? "";
+      }
+      if (rows.length < PAGE_SIZE) break;
+      profileOffset += PAGE_SIZE;
+    }
+    return result;
+  },
+  ["seo-sitemap-catalog-lastmod-v4"],
+  { revalidate: 21_600, tags: ["seo-sitemap-rendered", "fanza-amateur-catalog", "integrated-actress"] },
+);
+
+const getAmateurActressLastModified = unstable_cache(
+  async (performerNames: string[]): Promise<Record<string, string>> => {
+    const lastModified: Record<string, string> = {};
+    const names = [...new Set(performerNames)].filter(Boolean);
+    if (!names.length) return lastModified;
+
+    const { data: profiles, error: profileError } = await supabaseAdmin
+      .from("actress_profiles")
+      .select("name,updated_at")
+      .in("name", names);
+    if (profileError) throw profileError;
+    for (const profile of profiles ?? []) {
+      lastModified[profile.name as string] = laterTimestamp(lastModified[profile.name as string], profile.updated_at as string) ?? "";
+    }
+
+    let matchOffset = 0;
+    const contentIdsByName = new Map<string, Set<string>>();
+    while (true) {
+      const { data, error } = await supabaseAdmin
+        .from("fanza_amateur_performer_matches")
+        .select("performer_name,content_id")
+        .eq("verification_status", "confirmed")
+        .in("performer_name", names)
+        .order("performer_name", { ascending: true })
+        .order("content_id", { ascending: true })
+        .range(matchOffset, matchOffset + PAGE_SIZE - 1);
+      if (error) throw error;
+      const rows = data ?? [];
+      for (const row of rows) {
+        const set = contentIdsByName.get(row.performer_name as string) ?? new Set<string>();
+        set.add(row.content_id as string);
+        contentIdsByName.set(row.performer_name as string, set);
+      }
+      if (rows.length < PAGE_SIZE) break;
+      matchOffset += PAGE_SIZE;
+    }
+
+    const allContentIds = [...new Set([...contentIdsByName.values()].flatMap((ids) => [...ids]))];
+    for (let start = 0; start < allContentIds.length; start += PAGE_SIZE) {
+      const batch = allContentIds.slice(start, start + PAGE_SIZE);
+      const { data, error } = await supabaseAdmin
+        .from("fanza_amateur_works")
+        .select("content_id,fetched_at")
+        .in("content_id", batch)
+        .eq("is_listed", true)
+        .is("missing_since", null);
+      if (error) throw error;
+      const timestamps = new Map((data ?? []).map((row) => [row.content_id as string, row.fetched_at as string]));
+      for (const [name, contentIds] of contentIdsByName) {
+        for (const contentId of contentIds) {
+          lastModified[name] = laterTimestamp(lastModified[name], timestamps.get(contentId)) ?? "";
+        }
+      }
+    }
+    return lastModified;
+  },
+  ["seo-sitemap-amateur-actress-lastmod-v1"],
+  { revalidate: 21_600, tags: ["fanza-amateur-actress", "fanza-amateur-catalog"] },
+);
+
 export async function getWorkSitemapEntries(
   chunkNumber: number,
 ): Promise<SitemapEntry[]> {
@@ -344,6 +529,7 @@ export async function getWorkSitemapEntries(
 export async function getCatalogSitemapEntries(): Promise<SitemapEntry[]> {
   const kinds: EntityIndexKind[] = ["actress", "genre", "maker", "series"];
   const entries: SitemapEntry[] = [];
+  const lastModifiedByKind = await getCatalogEntityLastModifiedByKind();
 
   // These calls share one cached RPC result. Keeping them sequential also avoids
   // duplicate database requests when the cache is cold.
@@ -354,6 +540,7 @@ export async function getCatalogSitemapEntries(): Promise<SitemapEntry[]> {
         .filter((summary) => isEntityIndexable(kind, summary))
         .map((summary) => ({
           url: `${SITE_URL}/${kind}/${encodeURIComponent(summary.name)}`,
+          lastModified: lastModifiedByKind[kind][summary.name] || null,
           changeFrequency: "weekly" as const,
           priority: 0.7,
         })),
@@ -370,6 +557,7 @@ export async function getCatalogSitemapEntries(): Promise<SitemapEntry[]> {
         .filter((entity) => entity.count >= 24)
         .map((entity) => ({
           url: `${SITE_URL}/amateur/${kind}/${encodeURIComponent(entity.name)}`,
+          lastModified: lastModifiedByKind[kind === "genre" ? "amateurGenre" : "amateurMaker"][entity.name] || null,
           changeFrequency: "weekly" as const,
           priority: 0.7,
         })),
@@ -379,6 +567,7 @@ export async function getCatalogSitemapEntries(): Promise<SitemapEntry[]> {
   const integratedActressNames = await getIntegratedActressStandardNames().catch(() => []);
   entries.push(...integratedActressNames.map((name) => ({
     url: `${SITE_URL}/actress/${encodeURIComponent(name)}`,
+    lastModified: lastModifiedByKind.actress[name] || null,
     changeFrequency: "weekly" as const,
     priority: 0.7,
   })));
@@ -396,12 +585,17 @@ export async function getAmateurActressSitemapEntries(chunkNumber: number): Prom
 
   const { items } = await getFanzaAmateurActressIndex({ sort: "count-desc", page: chunkNumber });
   const hrefs: Record<string, string> = await getAmateurActressProfileHrefs(items.map((item) => item.name)).catch(() => ({}));
-  const unlinkedItems = items.filter((item) => hrefs[item.name]?.startsWith("/actress/amateur/"));
-  return getAmateurActressSitemapUrls(unlinkedItems, SITE_URL).map((url) => ({
-    url,
-    changeFrequency: "weekly",
-    priority: 0.7,
-  }));
+  const lastModifiedByName = await getAmateurActressLastModified(items.map((item) => item.name));
+  return items.flatMap((item) => {
+    if (!item.name.trim() || Number(item.work_count) <= 0) return [];
+    const href = hrefs[item.name] ?? `/actress/amateur/${encodeURIComponent(item.name)}`;
+    return [{
+      url: `${SITE_URL}${href}`,
+      lastModified: lastModifiedByName[item.name] || null,
+      changeFrequency: "weekly",
+      priority: 0.7,
+    }];
+  });
 }
 
 export async function getAmateurWorkSitemapPaths(): Promise<string[]> {
@@ -467,7 +661,7 @@ const getCachedSitemapXml = unstable_cache(
       generatedAt: Date.now(),
     };
   },
-  ["seo-sitemap-rendered-xml-v4-snapshot-gzip"],
+  ["seo-sitemap-rendered-xml-v7-entity-lastmod"],
   { revalidate: 21_600, tags: ["seo-sitemap-rendered"] },
 );
 
