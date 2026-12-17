@@ -393,6 +393,52 @@ export async function fetchPriceHistory(productIds: string[], since: string) {
   return history;
 }
 
+export async function fetchRecordedLowDates(
+  works: Array<Pick<Work, "product_id" | "lowest_price">>,
+) {
+  const lowsByProduct = new Map(
+    works
+      .filter((work) => work.product_id && work.lowest_price != null && work.lowest_price > 0)
+      .map((work) => [work.product_id, work.lowest_price as number]),
+  );
+  const datesByProduct = new Map<string, string>();
+  const products = [...lowsByProduct.keys()];
+
+  for (let start = 0; start < products.length; start += HOME_PRICE_HISTORY_BATCH_SIZE) {
+    const batch = products.slice(start, start + HOME_PRICE_HISTORY_BATCH_SIZE);
+    const matchingConditions = batch.flatMap((productId) => {
+      const low = lowsByProduct.get(productId);
+      if (low == null) return [];
+      return [
+        `and(product_id.eq.${productId},normal_price.eq.${low})`,
+        `and(product_id.eq.${productId},sale_price.eq.${low})`,
+      ];
+    });
+
+    for (let offset = 0; ; offset += HOME_PRICE_HISTORY_PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from("price_history")
+        .select("product_id,changed_at,normal_price,sale_price")
+        .or(matchingConditions.join(","))
+        .order("product_id", { ascending: true })
+        .order("changed_at", { ascending: true })
+        .range(offset, offset + HOME_PRICE_HISTORY_PAGE_SIZE - 1);
+      if (error) throw error;
+
+      for (const row of data ?? []) {
+        const low = lowsByProduct.get(row.product_id);
+        const recordedPrice = row.sale_price && row.sale_price > 0 ? row.sale_price : row.normal_price;
+        if (low == null || recordedPrice !== low || !row.changed_at) continue;
+        const previous = datesByProduct.get(row.product_id);
+        if (!previous || row.changed_at < previous) datesByProduct.set(row.product_id, row.changed_at);
+      }
+      if (!data?.length || data.length < HOME_PRICE_HISTORY_PAGE_SIZE) break;
+    }
+  }
+
+  return datesByProduct;
+}
+
 export async function buildInsightsForWorksMeasured(
   works: HomePriceInsightWork[],
   since: string,

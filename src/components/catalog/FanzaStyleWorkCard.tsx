@@ -24,6 +24,15 @@ const discountRateOf = (work: Work) => work.discount_rate > 0
     ? Math.round((1 - work.sale_price / work.price) * 100)
     : 0;
 const splitValues = (value: string | null) => value?.split(" / ").map((item) => item.trim()).filter(Boolean) ?? [];
+const recordDateLabel = (value: string) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : new Intl.DateTimeFormat("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+  }).format(date);
+};
 const tagsOf = (work: Work) => {
   const actresses = splitValues(work.actress);
   const genres = splitValues(work.genre);
@@ -32,7 +41,7 @@ const tagsOf = (work: Work) => {
     : genres.slice(0, 4).map((genre) => ({ label: genre, href: `/genre/${encodeURIComponent(genre)}` }));
 };
 
-export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemListName, insight, rank, compact = false, showChart = true, dark = false, valueComparison, homeLayout = false, sourceLabel, compactMobile = false }: { work: Work; sourcePage?: AffiliateSource; itemListName?: string; insight?: HomePriceInsightWork; rank?: number; compact?: boolean; showChart?: boolean; dark?: boolean; valueComparison?: SaleValueComparison; homeLayout?: boolean; sourceLabel?: "通常" | "素人" | "FANZA作品" | "FANZA素人"; compactMobile?: boolean }) {
+export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemListName, insight, recordedLow, rank, compact = false, showChart = true, dark = false, valueComparison, homeLayout = false, sourceLabel, compactMobile = false }: { work: Work; sourcePage?: AffiliateSource; itemListName?: string; insight?: HomePriceInsightWork; recordedLow?: { price: number; date: string }; rank?: number; compact?: boolean; showChart?: boolean; dark?: boolean; valueComparison?: SaleValueComparison; homeLayout?: boolean; sourceLabel?: "通常" | "素人" | "FANZA作品" | "FANZA素人"; compactMobile?: boolean }) {
   const saleEndAt = parseDatabaseDate(work.sale_end_at)?.getTime();
   // Sale state must follow the real-time end timestamp, even while page data is cached.
   // eslint-disable-next-line react-hooks/purity -- time-sensitive sale expiry is intentional.
@@ -79,6 +88,10 @@ export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemLi
           <p>{valueComparison.difference < 0 ? "記録上の最安値を更新" : valueComparison.difference === 0 ? "記録上の最安値タイ" : "記録上の最安値より上"}</p>
           <p className="mt-0.5 font-bold">記録最安 ¥{valueComparison.recordedLow.toLocaleString("ja-JP")} / 現在との差 {valueComparison.difference > 0 ? "+" : valueComparison.difference < 0 ? "-" : ""}¥{Math.abs(valueComparison.difference).toLocaleString("ja-JP")}</p>
         </> : <p>記録上の最安値データなし</p>}
+      </div>}
+      {recordedLow && recordDateLabel(recordedLow.date) && <div className={`mt-2 rounded-lg px-2 py-1.5 ${homeLayout ? "text-[13px]" : "text-[10px]"} font-black ${dark ? "bg-zinc-800 text-zinc-300" : "bg-emerald-50 text-emerald-800"}`}>
+        <p>記録最安値 ¥{recordedLow.price.toLocaleString("ja-JP")} / {recordDateLabel(recordedLow.date)}</p>
+        <p className="mt-0.5 font-bold">{price === recordedLow.price ? "現在価格は記録最安値" : price < recordedLow.price ? "現在価格が記録を更新" : `記録最安値との差 +¥${(price - recordedLow.price).toLocaleString("ja-JP")}`}</p>
       </div>}
       <div className={`mt-2 flex min-h-5 items-center justify-between ${homeLayout ? "text-[13px]" : "text-[11px]"} font-bold ${dark ? "text-zinc-500" : "text-slate-500"}`}><span className="text-amber-500">★ {work.review_average > 0 ? work.review_average.toFixed(1) : "-"}</span><span>({work.review_count ?? 0})</span></div>
       {showChart && chart && <div className="mt-2 rounded-lg border border-slate-100 bg-slate-50 px-2 py-1"><MiniPriceHistoryChart {...chart} variant={homeLayout ? "main" : "compact"} /></div>}
