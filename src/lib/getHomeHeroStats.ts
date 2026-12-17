@@ -3,7 +3,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getFanzaAmateurTaxonomy } from "@/lib/dmm/fanzaAmateurCatalog";
-import { getHomeDailyRecordLowCount } from "@/lib/getHomePriceInsights";
+import { getHomeDailyUpdatedWorkCount } from "@/lib/getHomePriceInsights";
 
 const PAGE_SIZE = 1000;
 const MAKER_BATCH_SIZE = 80;
@@ -57,10 +57,17 @@ function jstTodayDate() {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
-function positiveYen(value: unknown) {
-  const digits = String(value ?? "").replace(/[^0-9]/g, "");
-  const amount = Number(digits);
-  return Number.isSafeInteger(amount) && amount > 0 ? amount : null;
+async function countAmateurDailyUpdatedWorks(day: string) {
+  // The daily batch writes one summary history row per work and JST date.
+  // Count that persisted batch output directly instead of re-reading all work
+  // prices and their complete histories on a homepage cache refresh.
+  const { count, error } = await supabaseAdmin
+    .from("fanza_amateur_price_history")
+    .select("content_id", { count: "exact", head: true })
+    .eq("observed_date_jst", day)
+    .eq("price_type", "summary");
+  if (error) throw error;
+  return count ?? 0;
 }
 
 async function countAmateurTodayRecordLowWorks(day: string) {
@@ -134,11 +141,17 @@ const getCachedAmateurTodayRecordLowCount = unstable_cache(
   { revalidate: 1800, tags: ["home-price-insights", "fanza-amateur-catalog"] },
 );
 
-export async function getHomeHeroDailyRecordLowCount() {
+const getCachedAmateurDailyUpdatedWorkCount = unstable_cache(
+  async (day: string) => countAmateurDailyUpdatedWorks(day),
+  ["home-hero-amateur-daily-updated-work-count-v1"],
+  { revalidate: 1800, tags: ["home-price-insights", "fanza-amateur-catalog"] },
+);
+
+export async function getHomeHeroDailyUpdatedWorkCount() {
   const day = jstTodayDate();
   const [regular, amateur] = await Promise.all([
-    getHomeDailyRecordLowCount(),
-    getCachedAmateurTodayRecordLowCount(day),
+    getHomeDailyUpdatedWorkCount(),
+    getCachedAmateurDailyUpdatedWorkCount(day),
   ]);
   return regular + amateur;
 }

@@ -623,53 +623,28 @@ function jstTodayDbRange() {
   };
 }
 
-async function countRecordLowWorks(start: string, end: string): Promise<number> {
-  const productIds: string[] = [];
-  for (let offset = 0; offset < HOME_RECORD_LOW_SCAN_MAX_ROWS; offset += 1000) {
-    const { data, error } = await supabaseAdmin
-      .from("work_latest_price_history")
-      .select("product_id")
-      .gte("latest_changed_at", start)
-      .lt("latest_changed_at", end)
-      .order("product_id", { ascending: true })
-      .range(offset, offset + 999);
-    if (error) throw error;
-    const batch = (data ?? []).map((row) => row.product_id).filter(Boolean);
-    productIds.push(...batch);
-    if (batch.length < 1000) break;
-    if (offset + 1000 >= HOME_RECORD_LOW_SCAN_MAX_ROWS) throw new Error("Homepage record-low scan reached its row cap");
-  }
-
-  const matchingWorks = new Set<string>();
-  for (let offset = 0; offset < productIds.length; offset += 100) {
-    const ids = productIds.slice(offset, offset + 100);
-    const { data, error } = await supabaseAdmin
-      .from("works")
-      .select("product_id,price,sale_price,sale_end_at,lowest_price,is_bottom_price")
-      .in("product_id", ids)
-      .eq("is_bottom_price", true)
-      .gt("price", 0)
-      .gt("lowest_price", 0);
-    if (error) throw error;
-    for (const work of data ?? []) {
-      const saleEnd = work.sale_end_at ? parseDatabaseDate(work.sale_end_at)?.getTime() : null;
-      const saleIsActive = work.sale_price > 0 && saleEnd != null && saleEnd > Date.now();
-      const displayedPrice = saleIsActive ? work.sale_price : work.price;
-      if (displayedPrice <= work.lowest_price) matchingWorks.add(work.product_id);
-    }
-  }
-  return matchingWorks.size;
+async function countDailyUpdatedWorks(start: string, end: string): Promise<number> {
+  // The update batches insert price_history only when a work's observed price
+  // changes. This summary has one row per product, so its latest timestamp is
+  // enough to count distinct works without loading ids or rechecking works.
+  const { count, error } = await supabaseAdmin
+    .from("work_latest_price_history")
+    .select("product_id", { count: "exact", head: true })
+    .gte("latest_changed_at", start)
+    .lt("latest_changed_at", end);
+  if (error) throw error;
+  return count ?? 0;
 }
 
-const getCachedDailyRecordLowCount = unstable_cache(
-  async (start: string, end: string) => countRecordLowWorks(start, end),
-  ["home-daily-record-low-count-v1"],
+const getCachedDailyUpdatedWorkCount = unstable_cache(
+  async (start: string, end: string) => countDailyUpdatedWorks(start, end),
+  ["home-daily-updated-work-count-v1"],
   { revalidate: 1800, tags: ["home-price-insights"] },
 );
 
-export async function getHomeDailyRecordLowCount(): Promise<number> {
+export async function getHomeDailyUpdatedWorkCount(): Promise<number> {
   const { start, end } = jstTodayDbRange();
-  return getCachedDailyRecordLowCount(start, end);
+  return getCachedDailyUpdatedWorkCount(start, end);
 }
 
 async function fetchHomePriceInsightsSeparated() {
@@ -678,7 +653,7 @@ async function fetchHomePriceInsightsSeparated() {
   // revalidation does not create three large Supabase queries at once.
   const priceDrops = await fetchPriceDrops(since);
   const lowestUpdates = await fetchLowestUpdates(since);
-  const lowestUpdatesCount = await getHomeDailyRecordLowCount().catch((error) => {
+  const dailyUpdatedWorkCount = await getHomeDailyUpdatedWorkCount().catch((error) => {
     console.warn("[home] today record-low count unavailable", error);
     return null;
   });
@@ -694,7 +669,7 @@ async function fetchHomePriceInsightsSeparated() {
   const all = [...new Map(
     [...buyTiming, ...priceDrops, ...lowestUpdates].map((work) => [work.id, work]),
   ).values()];
-  return { priceDrops, lowestUpdates, buyTiming, all, lowestUpdatesCount };
+  return { priceDrops, lowestUpdates, buyTiming, all, dailyUpdatedWorkCount };
 }
 
 export const getHomePriceInsights = unstable_cache(

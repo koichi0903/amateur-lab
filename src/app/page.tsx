@@ -18,7 +18,7 @@ import { pageMetadata } from "@/lib/seo";
 import { getActiveSaleValueCampaign } from "@/lib/saleValueCampaigns";
 import { getFanzaAmateurHomeSections } from "@/lib/dmm/fanzaAmateurCatalog";
 import FanzaTvTrialAffiliateCta from "@/app/components/FanzaTvTrialAffiliateCta";
-import { getHomeHeroDailyRecordLowCount, getHomeHeroMakerCount } from "@/lib/getHomeHeroStats";
+import { getHomeHeroDailyRecordLowCount, getHomeHeroDailyUpdatedWorkCount, getHomeHeroMakerCount } from "@/lib/getHomeHeroStats";
 import { normalizeAffiliateUrlsForSite } from "@/lib/dmm/siteAffiliateUrl";
 import { getHomeActressSaleWorks } from "@/lib/getHomeActressSaleWorks";
 
@@ -117,8 +117,10 @@ export default async function Home() {
     dataDeadlineAt,
   );
   const topCardPriceInsights = normalizeAffiliateUrlsForSite(topCardPriceInsightsRaw);
-  const [lowestUpdatesCount, homeStats] = await Promise.all([
+  const topCardPriceInsightsById = new Map(topCardPriceInsights.map((work) => [work.id, work]));
+  const [lowestUpdatesCount, dailyUpdatedWorkCount, homeStats] = await Promise.all([
     recoverHomeData("today record-low count", getHomeHeroDailyRecordLowCount(), null, dataDeadlineAt),
+    recoverHomeData("today updated-work count", getHomeHeroDailyUpdatedWorkCount(), null),
     recoverHomeData("site statistics", (async () => {
       const { data, error } = await supabase
         .from("site_statistics")
@@ -146,7 +148,7 @@ export default async function Home() {
     .sort((a, b) => b.buyScore - a.buyScore || a.id - b.id)
     .slice(0, 5);
   for (const work of lowestUpdates) reservedWorkIds.add(work.id);
-  const homePriceSignals = { lowestUpdates, priceDrops, buyTiming, lowestUpdatesCount };
+  const homePriceSignals = { lowestUpdates, priceDrops, buyTiming, dailyUpdatedWorkCount };
   const trackedWorksCount = homeStats?.total_works != null && amateurCampaignResult.totalCount > 0
     ? homeStats.total_works + amateurCampaignResult.totalCount
     : null;
@@ -166,7 +168,7 @@ export default async function Home() {
       <main className="min-h-screen bg-white text-slate-950">
         <HomeCatalogFilterProvider>        <Hero
           trackedWorksCount={trackedWorksCount}
-          lowestUpdatesCount={homePriceSignals.lowestUpdatesCount}
+          dailyUpdatedWorkCount={homePriceSignals.dailyUpdatedWorkCount}
           makerCount={makerCount}
           featuredWork={featuredWork}
           newUserEntry={<div className="mt-4 flex flex-wrap gap-2"><Link href="/guide/first-purchase" className="inline-flex min-h-10 items-center rounded-full border border-slate-200 bg-white px-4 text-sm font-black text-slate-900 transition hover:border-pink-300 hover:text-pink-700">初めての方へ：買い方ガイド</Link><Link href="#fanza-tv-trial" className="inline-flex min-h-10 items-center rounded-full bg-pink-600 px-4 text-sm font-black text-white transition hover:bg-pink-700">FANZA TV無料お試し</Link></div>}
