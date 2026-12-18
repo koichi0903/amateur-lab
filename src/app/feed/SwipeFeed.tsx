@@ -50,7 +50,10 @@ export default function SwipeFeed({ initialPage }: { initialPage: FeedPage }) {
   const [audioMuted, setAudioMuted] = useState(true);
   const audioMutedRef = useRef(true);
   const fallbackIdsRef = useRef(fallbackIds);
-  fallbackIdsRef.current = fallbackIds;
+
+  useEffect(() => {
+    fallbackIdsRef.current = fallbackIds;
+  }, [fallbackIds]);
 
   const loadNext = useCallback(async () => {
     if (loadingRef.current || !hasMore) return;

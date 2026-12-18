@@ -137,7 +137,7 @@ async function updateRun(run: FanzaAmateurMp4Run, increments: Partial<Pick<Fanza
 }
 
 async function loadTargets(run: FanzaAmateurMp4Run): Promise<Mp4Target[]> {
-  let query = supabaseAdmin
+  const query = supabaseAdmin
     .from("fanza_amateur_works")
     .select(WORK_FIELDS)
     .eq("is_listed", true)

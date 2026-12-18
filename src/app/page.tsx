@@ -65,6 +65,7 @@ async function recoverHomeData<T>(
 export default async function Home() {
   // eslint-disable-next-line react-hooks/purity -- request-local deadline for optional server data.
   const dataDeadlineAt = performance.now() + HOME_DATA_TIMEOUT_MS;
+  // eslint-disable-next-line react-hooks/purity -- separate request-local deadline for the actress sale query.
   const actressSaleDeadlineAt = performance.now() + 2_600;
   const now = new Date();
   const activeCampaign = getActiveSaleValueCampaign(now);

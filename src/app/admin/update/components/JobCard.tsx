@@ -255,6 +255,13 @@ export default function JobCard({
   finishedAt,
   updatedAt,
 }: JobCardProps) {
+  const [clockNow, setClockNow] = useState<number | null>(null);
+  useEffect(() => {
+    const updateClock = () => setClockNow(Date.now());
+    updateClock();
+    const timer = window.setInterval(updateClock, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const isSampleMovie = jobName === "sample_movie";
   const recentRate = useRecentSampleMovieRate({
     enabled: isSampleMovie,
@@ -265,7 +272,7 @@ export default function JobCard({
   });
   const baseMetrics = getProgressMetrics({ processed, total, startedAt, finishedAt });
   const recentRateIsFresh = Boolean(
-    updatedAt && Number.isFinite(Date.parse(updatedAt)) && Date.now() - Date.parse(updatedAt) <= 180_000,
+    clockNow !== null && updatedAt && Number.isFinite(Date.parse(updatedAt)) && clockNow - Date.parse(updatedAt) <= 180_000,
   );
   const sampleRateReady = recentRate !== null && recentRate > 0 && recentRateIsFresh;
   const metrics = isSampleMovie
@@ -280,7 +287,7 @@ export default function JobCard({
       ? "計測中"
       : "進捗待ち"
     : "—";
-  const sampleMovieProgressAgeMs = updatedAt ? Date.now() - Date.parse(updatedAt) : Number.NaN;
+  const sampleMovieProgressAgeMs = clockNow !== null && updatedAt ? clockNow - Date.parse(updatedAt) : Number.NaN;
   const sampleMovieProgressStale = Boolean(
     isSampleMovie &&
       status === "running" &&

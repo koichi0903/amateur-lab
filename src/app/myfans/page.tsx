@@ -6,9 +6,11 @@ import {
   latestAssets,
   latestCaptureRun,
   latestCreatorSnapshot,
+  creatorMonthlyPrice,
   myfansHandle,
-  myfansWorkUrl,
+  myfansRecentWorkUrl,
   planData,
+  pricedCreatorWorks,
   priceAndSaleSignals,
   type MyfansPublicAsset,
   type MyfansPublicCreator,
@@ -33,18 +35,6 @@ function workAnchor(key: string) {
   return `work-${encodeURIComponent(key).replaceAll("%", "-")}`;
 }
 
-function monthlyPrice(creator: MyfansPublicCreator, data: Awaited<ReturnType<typeof getMyfansPublicData>>) {
-  const snapshot = latestCreatorSnapshot(data, creator.id);
-  const value = snapshot?.plan_composition;
-  if (value && typeof value === "object" && !Array.isArray(value)) {
-    const plan = value as Record<string, unknown>;
-    const amount = [plan.monthly_price, plan.price].find((candidate): candidate is number => typeof candidate === "number" && Number.isFinite(candidate) && candidate >= 0);
-    if (amount !== undefined) return amount;
-  }
-  const match = planData(snapshot).label.match(/^\s*¥\s*([\d,]+)\s*$/);
-  return match ? Number(match[1].replaceAll(",", "")) : null;
-}
-
 function heroVideo(assets: MyfansPublicAsset[]) {
   const videos = assets.filter((asset) => asset.media_type === "video");
   return videos.find((asset) => asset.asset_key.endsWith("/07-asa-fella.mp4")) ?? videos[0];
@@ -58,25 +48,18 @@ function CreatorTile({ creator, data, pickup = false }: {
   const snapshot = latestCreatorSnapshot(data, creator.id);
   const run = latestCaptureRun(data, creator.id);
   const plan = planData(snapshot);
+  const price = creatorMonthlyPrice(snapshot);
   const href = `/myfans/creators/${encodeURIComponent(myfansHandle(creator))}`;
   return <article className={`${styles.v4CreatorTile} ${pickup ? styles.v4PickupTile : ""}`}>
     {pickup && <span className={styles.v4PickupBadge}>PICK UP</span>}
     <div className={styles.v4TileBody}>
       <p className={styles.v4TileAppeal}>{creator.genre.trim() ? `記録されたジャンル：${creator.genre}` : "作品一覧とプランの記録を確認できます。"}</p>
       <h3><Link href={href}>{creator.display_name}</Link></h3>
-      <p className={styles.v4TilePrice}>{plan.label}<small>記録日：{dateLabel(snapshot?.snapshot_date)}</small></p>
+      <p className={styles.v4TilePrice}>{price?.label ?? plan.label}<small>記録日：{dateLabel(snapshot?.snapshot_date)}</small></p>
       <p className={styles.v4TileMeta}>作品記録：{dateLabel(run?.snapshot_date)}</p>
       <Link className={styles.v4TileLink} href={href}>ページを見る →</Link>
     </div>
   </article>;
-}
-
-function EmptyShelf({ title, eyebrow, description }: { title: string; eyebrow: string; description: string }) {
-  return <section className={styles.v4TopSection}>
-    <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>{eyebrow}</p><h2>{title}</h2></div><span>記録準備中</span></div>
-    <div className={styles.v4TopShelfSlots}>{[0, 1, 2, 3].map((index) => <article key={index}><span>作品の記録がありません</span><small>価格・販売状況は未確認</small></article>)}</div>
-    <p className={styles.v4TopNote}>{description}</p>
-  </section>;
 }
 
 export default async function MyfansPage() {
@@ -86,15 +69,15 @@ export default async function MyfansPage() {
     .filter((creator): creator is MyfansPublicCreator => Boolean(creator));
   const assets = pickups.flatMap((creator) => latestAssets(data, creator.id));
   const video = heroVideo(assets);
+  const singleWorks = pricedCreatorWorks(data);
+  const creatorPlanPrices = data.creators
+    .map((creator) => creatorMonthlyPrice(latestCreatorSnapshot(data, creator.id)))
+    .filter((price): price is NonNullable<typeof price> => price !== null);
   const priceBands = [
     { title: "〜¥3,000", test: (value: number) => value <= 3000 },
     { title: "¥3,001〜¥6,000", test: (value: number) => value > 3000 && value <= 6000 },
     { title: "¥6,001〜", test: (value: number) => value > 6000 },
-  ].map((band) => ({ ...band, count: data.creators.filter((creator) => {
-    const value = monthlyPrice(creator, data);
-    return value !== null && band.test(value);
-  }).length }));
-  const unknownPriceCount = data.creators.filter((creator) => monthlyPrice(creator, data) === null).length;
+  ].map((band) => ({ ...band, count: creatorPlanPrices.filter((price) => band.test(price.amount)).length }));
   const signals = priceAndSaleSignals(data);
   const signalCreators = new Map(data.creators.map((creator) => [creator.id, creator]));
   const totalCreators = data.creators.length;
@@ -109,7 +92,7 @@ export default async function MyfansPage() {
       <section className={styles.v4TopHero} aria-labelledby="myfans-title">
         <div className={styles.v4TopHeroMedia}>
           {video ? <video autoPlay muted loop playsInline preload="auto" src={video.public_url} aria-label={video.alt_text} />
-            : <div className={styles.v4MediaFallback}><span>プレビュー動画を準備しています</span></div>}
+            : <div className={styles.v4MediaFallback}><span>プレビュー動画はありません</span></div>}
           {video && <span className={styles.v4MediaLabel}>プレビュー ・ ミュート自動再生</span>}
         </div>
         <div className={styles.v4TopHeroBody}>
@@ -129,25 +112,34 @@ export default async function MyfansPage() {
         <div className={styles.v4PickupGrid}>{pickups.map((creator) => <CreatorTile key={creator.id} creator={creator} data={data} pickup />)}</div>
       </section>
 
-      <EmptyShelf title="単品作品から探す" eyebrow="SINGLE WORKS" description="単品価格・セール状況の棚は形式のみ用意しています。実データは別途確認できた記録から反映します。" />
+      {singleWorks.length > 0 && <section className={styles.v4TopSection} aria-labelledby="single-works-title">
+        <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>SINGLE WORKS</p><h2 id="single-works-title">単品作品から探す</h2></div><span>{singleWorks.length}件</span></div>
+        <div className={styles.v4TopShelfSlots}>{singleWorks.slice(0, 24).map((work) => {
+          const creator = data.creators.find((item) => item.id === work.creator_id);
+          if (!creator) return null;
+          return <article key={`${work.creator_id}:${work.external_work_key}`}>
+            <span>{creator.display_name}</span><strong>{work.title}</strong><small>¥{work.price!.toLocaleString("ja-JP")} ・ {dateLabel(work.snapshot_date)}</small>
+            <a href={myfansRecentWorkUrl(creator, work, data.workAffiliateLinks)} target="_blank" rel="nofollow sponsored noopener noreferrer">作品ページを見る ↗</a>
+          </article>;
+        })}</div>
+      </section>}
 
-      <section className={styles.v4TopSection} aria-labelledby="price-band-title">
-        <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>PLAN PRICE RANGE</p><h2 id="price-band-title">プラン価格の記録を帯で見る</h2></div><span>価格記録のある範囲</span></div>
+      {creatorPlanPrices.length > 0 && <section className={styles.v4TopSection} aria-labelledby="price-band-title">
+        <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>PLAN PRICE RANGE</p><h2 id="price-band-title">プラン価格の記録を帯で見る</h2></div><span>プラン価格記録</span></div>
         <div className={styles.v4PriceChips}>
           {priceBands.map((band) => <a key={band.title} href="#creator-list">{band.title}<strong>{band.count}名</strong></a>)}
-          <a href="#creator-list">未確認<strong>{unknownPriceCount}名</strong></a>
         </div>
-        <p className={styles.v4TopNote}>表示中の金額は記録時点のプラン表示価格です。手数料込みの合計額ではありません。</p>
-      </section>
+        <p className={styles.v4TopNote}>価格帯とクリエイターカードは、同じプラン価格記録を使っています。</p>
+      </section>}
 
       <section className={styles.v4TopSection} id="creator-list" aria-labelledby="creator-list-title">
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>CREATOR LIST</p><h2 id="creator-list-title">クリエイター一覧</h2></div><span>{totalCreators}名</span></div>
         <div className={styles.v4CreatorGrid}>{data.creators.map((creator) => <CreatorTile key={creator.id} creator={creator} data={data} />)}</div>
       </section>
 
-      <section className={styles.v4TopSection} aria-labelledby="price-change-title">
+      {signals.length > 0 && <section className={styles.v4TopSection} aria-labelledby="price-change-title">
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>PRICE RECORDS</p><h2 id="price-change-title">記録で確認できたセール・値下がり</h2></div><span>記録ベース</span></div>
-        {signals.length ? <div className={styles.signalGrid}>{signals.map((signal) => {
+        <div className={styles.signalGrid}>{signals.map((signal) => {
           const creator = signalCreators.get(signal.creator_id);
           if (!creator) return null;
           return <article className={styles.signalCard} key={`${signal.external_work_key}-${signal.signal}`}>
@@ -156,10 +148,10 @@ export default async function MyfansPage() {
             <p>{creator.display_name} ・ {dateLabel(signal.snapshot_date)}</p>
             {signal.price !== null && <strong>¥{signal.price.toLocaleString("ja-JP")}</strong>}
             {signal.previousPrice !== undefined && <small>前回 ¥{signal.previousPrice.toLocaleString("ja-JP")} から</small>}
-            <a href={myfansWorkUrl(creator, signal.work_url)} target="_blank" rel="nofollow sponsored noopener noreferrer">作品ページで条件を確認 ↗</a>
+            <a href={myfansRecentWorkUrl(creator, signal, data.workAffiliateLinks)} target="_blank" rel="nofollow sponsored noopener noreferrer">作品ページで条件を確認 ↗</a>
           </article>;
-        })}</div> : <div className={styles.emptyState}><strong>価格変化を裏付ける記録はありません。</strong><span>記録がそろった変化から掲載します。</span></div>}
-      </section>
+        })}</div>
+      </section>}
 
       <section className={styles.v4TopSection}>
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>BEFORE JOINING</p><h2>加入前に確認すること</h2></div></div>
