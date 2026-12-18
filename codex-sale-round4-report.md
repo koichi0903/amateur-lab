@@ -23,7 +23,10 @@
 
 ## コミット・本番検証
 
-- 変更コミット: デプロイ後に記録。
-- 本番deployment IDとalias切替: デプロイ後に記録。
-- 本番ページの表示期間、作品数、購入リンクの `af_id=koichi1928-026` 確認値: デプロイ後に記録。
+- 変更コミット: `aa39c8dd184c7571d1d9991dcc0844619c87834b`（2026-12-18）。mainへpush済み。
+- Production deployment: `dpl_B27QMef2gttGFH2Z5xUuiPRVjQHw`、READY、main commit `aa39c8dd184c7571d1d9991dcc0844619c87834b`。Vercelプロジェクトのlatest deploymentとdeployment alias一覧で、`hakkutsu-lab.com` がこのdeploymentに割り当てられたことを確認しました。追加のCLI deploymentは行っていません。
+- 本番ページ `https://hakkutsu-lab.com/sale/value/year-end-2026` を2026-12-18 14:13 JSTにGETし、HTTP 200、応答423,571 bytesを確認。
+- 本番HTMLでは「第4弾」18箇所、「第3弾」0箇所。掲載内容欄には `2026年12月18日（第4弾開催中）〜2026年12月21日 9:59（日本時間）`、対象件数は555作品と表示されていました。
+- 先頭ページの購入先リンク24件はすべて `af_id=koichi1928-026`。異なるaf_idと `koichi1928-990` は0件。
+- 変更コミットに含まれるWIPファイルはありません。レポートの本番確認値を追記したコミットは、ページ実装への変更を含まないレポートのみのコミットとしてmainへpushします。
 
