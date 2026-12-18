@@ -20,6 +20,7 @@ export default function IntegratedActressWorksSection({ actressName, currentPage
     ? `/actress/${encodeURIComponent(actressName)}/page/${page}`
     : `/actress/${encodeURIComponent(actressName)}`;
   const now = new Date().toISOString();
+  // eslint-disable-next-line react-hooks/purity -- server-rendered comparison window anchored at request render.
   const start = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
 
   return <section className="mt-10" aria-labelledby="integrated-actress-works">

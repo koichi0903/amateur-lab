@@ -62,6 +62,13 @@ function formatDuration(value: unknown) {
 }
 
 export default function WorkDetailHero({ work, sampleImages, sampleMovieUrl, officialSampleEmbedUrl, priceHistory, defaultPriceSeries, displayPrice, regularPrice, discountRate }: Props) {
+  const [clockNow, setClockNow] = useState<number | null>(null);
+  useEffect(() => {
+    const updateClock = () => setClockNow(Date.now());
+    updateClock();
+    const timer = window.setInterval(updateClock, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const playableMovieUrl = isOfficialSampleMovieUrl(sampleMovieUrl) ? sampleMovieUrl : null;
   const officialWorkUrl = work.affiliate_url ?? work.url;
   const sampleFallback = getSampleMovieFallbackCopy(work);
@@ -137,7 +144,7 @@ export default function WorkDetailHero({ work, sampleImages, sampleMovieUrl, off
   const hasDiscount = Boolean(displayPrice && regularPrice && regularPrice > displayPrice);
   const selectedPriceSummary = getPriceSeriesSummary(priceHistory, activePriceSeriesKey);
   const selectedSeriesPrice = selectedPriceSummary?.latest.price ?? displayPrice;
-  const ninetyDaysAgo = Date.now() - 90 * 24 * 60 * 60 * 1000;
+  const ninetyDaysAgo = clockNow === null ? Number.POSITIVE_INFINITY : clockNow - 90 * 24 * 60 * 60 * 1000;
   const selectedSeries90DayPrices = priceHistory
     .filter((item) =>
       item.display_name.replace(/\s+/g, "").trim() === selectedPriceSummary?.series.displayName &&

@@ -63,6 +63,13 @@ function formatDate(value: string | null | undefined) {
 
 export default function FanzaAmateurDetailHero({ item, fetchedAt, volume, officialSampleEmbedUrl, sampleMovieMp4Url, sampleImages, priceHistory }: Props) {
   const [selected, setSelected] = useState<number | null>(null);
+  const [clockNow, setClockNow] = useState<number | null>(null);
+  useEffect(() => {
+    const updateClock = () => setClockNow(Date.now());
+    updateClock();
+    const timer = window.setInterval(updateClock, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const coverUrl = item.imageURL?.large || item.imageURL?.small || item.imageURL?.list || item.imageUrl;
   const playableMovieUrl = isOfficialMp4(sampleMovieMp4Url) ? sampleMovieMp4Url : null;
   const [preferNativeSamplePlayer, setPreferNativeSamplePlayer] = useState(false);
@@ -139,7 +146,7 @@ export default function FanzaAmateurDetailHero({ item, fetchedAt, volume, offici
     price,
   }));
   const lowestPrice = activeHistory.length ? Math.min(...activeHistory.map(({ price }) => price)) : null;
-  const ninetyDaysAgo = Date.now() - 90 * 24 * 60 * 60 * 1000;
+  const ninetyDaysAgo = clockNow === null ? Number.POSITIVE_INFINITY : clockNow - 90 * 24 * 60 * 60 * 1000;
   const recentActiveHistoryPrices = activeHistory
     .filter(({ entry }) => Date.parse(entry.observed_at) >= ninetyDaysAgo)
     .map(({ price }) => price);
@@ -150,7 +157,7 @@ export default function FanzaAmateurDetailHero({ item, fetchedAt, volume, offici
   const samplePlayerAvailable = Boolean(officialSampleEmbedUrl || playableMovieUrl);
   const fallbackSampleImage = sampleImages[0] ?? coverUrl;
   const activeCampaign = item.campaigns.find(({ dateBegin, dateEnd }) => {
-    const now = Date.now();
+    const now = clockNow ?? 0;
     const start = dateBegin ? parseCampaignDate(dateBegin) : null;
     const end = parseCampaignDate(dateEnd);
     return Number.isFinite(end) &&
