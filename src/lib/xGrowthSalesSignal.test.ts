@@ -33,4 +33,3 @@ assert.equal(calculateXGrowthSalesSignal(0, 6).scoreBonus, 3, "historical suppor
 assert.equal(calculateXGrowthSalesSignal(2, 30).scoreBonus, 6, "prior sales stop contributing when current-month evidence is sufficient");
 assert.equal(calculateXGrowthSalesSignal(20, 0).scoreBonus, 12, "current-month contribution is capped");
 
-console.log("xGrowth sales signal regression tests passed");

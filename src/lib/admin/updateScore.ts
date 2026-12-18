@@ -302,7 +302,6 @@ export async function updateScore(productIds?: string[]) {
             productId: work.product_id,
           },
         });
-        console.log(`[score] ${completed}/${total}`);
         updates = [];
         if (index < targets.length - 1) {
           await sleep(UPDATE_BATCH_DELAY_MS);
@@ -337,7 +336,6 @@ const isDirectExecution = process.argv[1]
 if (isDirectExecution) {
   updateScore()
     .then((result) => {
-      console.log(JSON.stringify(result));
     })
     .catch((error) => {
       console.error(error);

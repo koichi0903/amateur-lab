@@ -63,10 +63,6 @@ for (let i = 0; i < productIds.length; i += chunkSize) {
     }
   }
 
-  console.log("================================");
-  console.log("セール一覧件数 :", productIds.length);
-  console.log("DB一致件数     :", works.length);
-  console.log("================================");
 
   return {
     saleItems: productIds.length,

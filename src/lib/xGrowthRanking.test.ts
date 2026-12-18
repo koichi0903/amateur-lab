@@ -65,4 +65,3 @@ assert.deepEqual(fallback.rankedPool.map((item) => item.workId), [1, 3]);
 assert.equal(fallback.rankedPool.find((item) => item.workId === 2), undefined);
 assert.equal(new Set(fallback.rankedPool.map((item) => item.workId)).size, fallback.rankedPool.length);
 
-console.log("xGrowth ranking regression tests passed");

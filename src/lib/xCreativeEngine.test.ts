@@ -193,4 +193,3 @@ assert.deepEqual(buildXCreativeVariants(factlessInput), factlessVariants);
 assert.ok(new Set(factlessVariants.map((variant) => variant.bodyText)).size >= 4);
 assert.ok(factlessVariants.every((variant) => !variant.bodyText.includes("Fact") && !variant.bodyText.includes("score")));
 
-console.log("xCreativeEngine video quality tests passed");

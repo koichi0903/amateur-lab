@@ -18,4 +18,3 @@ const neutralImage = buildVisualVideoFacts({ imageUrl: "https://pics.dmm.co.jp/d
 assert.equal(neutralImage.usableFacts.length, 0);
 assert.deepEqual(neutralImage.diagnostics, ["画像候補: Visual Factは必須ではなく、本文はDecision Factsで検証"]);
 
-console.log("xVisualVideoFacts tests passed");

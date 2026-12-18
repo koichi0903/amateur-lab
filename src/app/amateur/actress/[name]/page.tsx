@@ -4,7 +4,7 @@ import { amateurActressMetadata } from "@/components/catalog/AmateurActressDetai
 import { getCanonicalFanzaAmateurActressName } from "@/lib/dmm/fanzaAmateurCatalog";
 import { getAmateurActressProfileHref } from "@/lib/catalog/integratedActresses";
 
-export const revalidate = 3600;
+export const revalidate = false;
 
 export async function generateMetadata({ params }: { params: Promise<{ name: string }> }): Promise<Metadata> {
   return amateurActressMetadata(getCanonicalFanzaAmateurActressName(decodeURIComponent((await params).name)));

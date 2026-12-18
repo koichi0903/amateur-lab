@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { catalogMetadata, decodeCatalogName } from "@/components/catalog/CatalogMetadata";
 import GenreDetailPage from "@/components/catalog/GenreDetailPage";
 
-export const revalidate = 86400;
+export const revalidate = false;
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ name: string; page: string }>; searchParams: Promise<{ sort?: string }> }): Promise<Metadata> {

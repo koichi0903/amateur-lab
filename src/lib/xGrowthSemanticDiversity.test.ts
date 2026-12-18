@@ -28,4 +28,3 @@ const mismatchFacts = buildVisualVideoFacts({ sampleMovieUrl: "https://example.t
   { kind: "jacket_sample_mismatch", value: true, confidence: 0.9, safePhrase: "ジャケと動画で明るさと色味が違う。" },
 ] });
 assert.equal(assignSemanticHook({ sourceType: "WORK", actress: null, visualFacts: mismatchFacts }, { hookDirection: "curiosity", bodyText: "ジャケと動画で見え方が違う" }).category, "jacket_video_mismatch");
-console.log("xGrowthSemanticDiversity tests passed");

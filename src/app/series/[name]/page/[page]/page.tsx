@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import GenreDetailPage from "@/components/catalog/GenreDetailPage";
 import { catalogMetadata, decodeCatalogName } from "@/components/catalog/CatalogMetadata";
 
-export const revalidate = 86400;
+export const revalidate = false;
 export const dynamic = "force-dynamic";
 
 type PageParams = { name: string; page: string };

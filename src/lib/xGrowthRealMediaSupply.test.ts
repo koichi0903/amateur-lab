@@ -82,4 +82,3 @@ assert.equal(auditCandidateUniqueness(picks).passed, true);
 assert.equal(auditCandidateUniqueness(picks).workDuplicateCount, 0);
 assert.equal(auditCandidateUniqueness(picks).urlDuplicateCount, 0);
 
-console.log("xGrowth real-media supply tests passed");

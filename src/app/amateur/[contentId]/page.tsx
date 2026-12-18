@@ -12,7 +12,7 @@ import { addConfirmedPerformersToAmateurItems, getFanzaAmateurCatalogWork, getFa
 import { pageMetadata } from "@/lib/seo";
 import { normalizeAffiliateUrlsForSite } from "@/lib/dmm/siteAffiliateUrl";
 
-export const revalidate = 3600;
+export const revalidate = false;
 
 function displayText(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";

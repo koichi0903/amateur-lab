@@ -113,4 +113,3 @@ const repairedSet = [
 assert.equal(auditCandidateUniqueness(repairedSet).passed, false);
 assert.equal(auditCandidateUniqueness(repairedSet.filter((candidate, index) => index !== 2)).passed, true);
 
-console.log("xMediaMix tests passed");

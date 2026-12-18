@@ -51,4 +51,3 @@ assert.equal(isOfficialEligibleVideoCandidate({
   mediaAsset: { ...officialSampleWithRightsMetadataDisabled.mediaAsset, source_url: "https://example.com/not-official.mp4", source_kind: "unknown_external" },
 }), false);
 
-console.log("rights metadata must not gate FANZA X Growth official sample movie: regression tests passed");

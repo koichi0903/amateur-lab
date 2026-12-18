@@ -202,7 +202,6 @@ async function processReviewTargets(
     progress.failed += batchResult.failed;
     progress.workIds.push(...batchResult.workIds);
     for (const productId of batchResult.skippedWorkIds) {
-      console.log(`[SKIP] ${productId}`);
     }
 
     if (batchResult.unresolvedFailures.length > 0) {
@@ -219,7 +218,6 @@ async function processReviewTargets(
         batch.at(-1)?.product_id ?? "",
       ),
     );
-    console.log(`Review update ${progress.current}/${Math.max(progress.current, totalCount)}`);
   }
 }
 

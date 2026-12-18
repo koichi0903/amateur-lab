@@ -7,7 +7,6 @@ import { getActressRanking } from "./getActressRanking";
 export async function updateActressRanking() {
   const actresses = await getActressRanking();
 
-  console.log(`取得件数: ${actresses.length}`);
 
   for (const actress of actresses) {
   const { data: existing } = await supabase
@@ -47,12 +46,10 @@ export async function updateActressRanking() {
         error.message
       );
     } else {
-      console.log(`追加: ${actress.name}`);
     }
   }
 }
 
-  console.log("FANZA女優ランキング更新完了");
 }
 
 updateActressRanking().catch((error) => {

@@ -6,4 +6,3 @@ assert.deepEqual(getXGrowthPersistencePlan(true, false), { persistTopPicks: fals
 assert.deepEqual(getXGrowthPersistencePlan(false, true), { persistTopPicks: true, runDeferredWrites: true });
 assert.deepEqual(getXGrowthPersistencePlan(false, false), { persistTopPicks: true, runDeferredWrites: false });
 
-console.log("xGrowth read-only persistence guard tests passed");

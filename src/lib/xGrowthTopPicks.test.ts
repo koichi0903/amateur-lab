@@ -31,4 +31,3 @@ const legacy = normalizeTopPickCandidates([
 ]);
 assert.deepEqual(legacy.map((candidate) => [candidate.slotId, candidate.candidateRank]), [["slot_1", "A"], ["slot_1", "B"], ["slot_1", "C"]]);
 
-console.log("xGrowthTopPicks regression tests passed");

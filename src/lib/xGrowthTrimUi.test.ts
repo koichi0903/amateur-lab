@@ -6,4 +6,3 @@ assert.equal(shouldShowTopPickTrimControls({ mediaType: "image", mediaUrl: "/ima
 assert.equal(trimPostButtonLabel(0), "動画を使ってX投稿");
 assert.equal(trimPostButtonLabel(3.4), "トリム済み動画を使ってX投稿");
 
-console.log("xGrowthTrimUi regression tests passed");

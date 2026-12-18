@@ -4,7 +4,7 @@ import Header from "@/components/layout/Header";
 import { ACTRESS_DIRECTORY_ROWS, getActressNameDirectory } from "@/lib/catalog/actressNameDirectory";
 import { pageMetadata } from "@/lib/seo";
 
-export const revalidate = 43_200;
+export const revalidate = false;
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = pageMetadata({

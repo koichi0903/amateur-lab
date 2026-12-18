@@ -83,4 +83,3 @@ assert.equal(summary.humanVoiceNgByCheck.readerAction, 1);
 assert.equal(summary.humanVoiceNgByCheck.concreteVisualFact, 1);
 assert.equal(summary.selectedByMediaType.sample_movie, 1);
 
-console.log("xGrowth diagnostics tests passed");

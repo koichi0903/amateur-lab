@@ -27,7 +27,6 @@ function validateList(name: string, result: ListResult) {
 
 export async function updateStage() {
   try {
-    console.log("=== Stage同期開始（手動修復） ===");
 
     const reserveResult = await getReserveItems();
     validateList("予約作品", reserveResult);
@@ -69,7 +68,6 @@ export async function updateStage() {
       (total, ids) => total + ids.length,
       0,
     );
-    console.log(`Stage更新対象 ${updateCount}件`);
 
     let applied = 0;
     for (const [stage, ids] of Object.entries(updatesByStage) as [PublicStage, number[]][]) {
@@ -84,7 +82,6 @@ export async function updateStage() {
     }
 
     await finishJob(JOBS.STAGE);
-    console.log(`Stage同期完了: ${updateCount}件更新`);
   } catch (error) {
     await failJob(JOBS.STAGE, error instanceof Error ? error.message : String(error));
     throw error;
