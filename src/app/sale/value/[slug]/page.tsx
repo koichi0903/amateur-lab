@@ -52,7 +52,7 @@ async function fetchCampaignWorks(campaign: NonNullable<ReturnType<typeof getSal
   }
 
   if (campaign.selectionMode === "discount-rate-wave") {
-    if (campaign.saleEndAtStored == null) return rows;
+    if (campaign.endsAt == null) return rows;
     const pageSize = 500;
     let offset = 0;
     let targetCount: number | null = null;
@@ -62,7 +62,8 @@ async function fetchCampaignWorks(campaign: NonNullable<ReturnType<typeof getSal
         .select(CAMPAIGN_COLUMNS, { count: "exact" })
         .eq("is_on_sale", true)
         .eq("discount_rate", 50)
-        .eq("sale_end_at", campaign.saleEndAtStored)
+        .gt("sale_end_at", campaign.startsAt)
+        .lte("sale_end_at", campaign.endsAt)
         .not("sale_price", "is", null)
         .gt("sale_price", 0)
         .not("image_url", "is", null)
@@ -174,7 +175,7 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
             <p className="mt-5 hidden text-xs font-black tracking-widest text-pink-600 sm:block">RECORDED LOW PRICE CHECK</p>
             <h1 className="mt-1.5 text-2xl font-black sm:mt-2 sm:text-5xl">{campaign.name}</h1>
             {campaign.selectionMode === "discount-rate-wave" && (
-              <p className="mt-2 text-sm font-black text-rose-700">第3弾終了：{campaign.endsAtLabel}</p>
+              <p className="mt-2 text-sm font-black text-rose-700">第4弾開催中：{campaign.endsAtLabel}</p>
             )}
             {campaign.selectionMode === "current-active-sales" ? (
               <p className="mt-2 text-xs font-bold text-slate-600">開催中のセール作品を掲載しています</p>
