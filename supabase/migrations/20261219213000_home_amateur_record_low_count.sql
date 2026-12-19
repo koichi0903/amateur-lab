@@ -3,6 +3,10 @@ create table if not exists public.fanza_amateur_price_minimums (
   lowest_price bigint not null check (lowest_price > 0)
 );
 
+create index if not exists fanza_amateur_price_history_daily_summary_idx
+  on public.fanza_amateur_price_history (observed_date_jst)
+  where price_type = 'summary';
+
 alter table public.fanza_amateur_price_minimums enable row level security;
 revoke all on table public.fanza_amateur_price_minimums from public, anon, authenticated;
 grant select, insert, update, delete on table public.fanza_amateur_price_minimums to service_role;
@@ -56,7 +60,7 @@ begin
     delete from public.fanza_amateur_price_minimums minimum
     using (select content_id from old_rows union select content_id from new_rows) changed
     where minimum.content_id = changed.content_id
-      and not exists (select 1 from public.fanza_amateur_price_history history where history.content_id = changed.content_id and history.price_type = 'summary');
+      and not exists (select 1 from public.fanza_amateur_price_history history where history.content_id = changed.content_id and history.price_type = 'summary' and nullif(regexp_replace(coalesce(history.price, ''), '[^0-9]', '', 'g'), '') is not null and nullif(regexp_replace(coalesce(history.price, ''), '[^0-9]', '', 'g'), '')::bigint > 0);
   else
     insert into public.fanza_amateur_price_minimums (content_id, lowest_price)
     select history.content_id, min(nullif(regexp_replace(coalesce(history.price, ''), '[^0-9]', '', 'g'), '')::bigint)
@@ -70,7 +74,7 @@ begin
     delete from public.fanza_amateur_price_minimums minimum
     using (select content_id from old_rows) changed
     where minimum.content_id = changed.content_id
-      and not exists (select 1 from public.fanza_amateur_price_history history where history.content_id = changed.content_id and history.price_type = 'summary');
+      and not exists (select 1 from public.fanza_amateur_price_history history where history.content_id = changed.content_id and history.price_type = 'summary' and nullif(regexp_replace(coalesce(history.price, ''), '[^0-9]', '', 'g'), '') is not null and nullif(regexp_replace(coalesce(history.price, ''), '[^0-9]', '', 'g'), '')::bigint > 0);
   end if;
   return null;
 end;
