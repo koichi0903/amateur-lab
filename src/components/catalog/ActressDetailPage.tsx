@@ -91,8 +91,10 @@ export async function ActressDetailPage({ actressName, currentPage }: { actressN
     : null;
   const normalizedIntegratedPage = integratedPage ? normalizeAffiliateUrlsForSite(integratedPage) : null;
   const works = normalizeAffiliateUrlsForSite(sortReleasedActressWorksFirst(
+    [...pageResult.works as Work[]],
+    (work) => work.release_date ?? work.product_release_date,
     (a, b) => releaseDate(b.release_date ?? b.product_release_date) - releaseDate(a.release_date ?? a.product_release_date) || b.id - a.id,
-  )));
+  ));
   if (!pageResult.error && works.length === 0 && (!normalizedIntegratedPage || normalizedIntegratedPage.rows.length === 0)) notFound();
   const profile = profiles.find((item) => item.name === actressName);
   const contextWorks = normalizeAffiliateUrlsForSite(contextResult.works as Work[]);

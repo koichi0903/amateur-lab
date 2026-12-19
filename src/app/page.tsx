@@ -42,7 +42,7 @@ async function recoverHomeData<T>(
   label: string,
   request: Promise<T>,
   fallback: T,
-  deadlineAt: number,
+  deadlineAt = performance.now() + HOME_DATA_TIMEOUT_MS,
 ): Promise<T> {
   const remainingMs = Math.max(0, deadlineAt - performance.now());
   let timeout: ReturnType<typeof setTimeout> | undefined;

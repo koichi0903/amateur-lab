@@ -3,7 +3,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getFanzaAmateurTaxonomy } from "@/lib/dmm/fanzaAmateurCatalog";
-import { getHomeDailyUpdatedWorkCount } from "@/lib/getHomePriceInsights";
+import { getHomeDailyRecordLowCount, getHomeDailyUpdatedWorkCount } from "@/lib/getHomePriceInsights";
 
 const PAGE_SIZE = 1000;
 const MAKER_BATCH_SIZE = 80;
@@ -68,6 +68,12 @@ async function countAmateurDailyUpdatedWorks(day: string) {
     .eq("price_type", "summary");
   if (error) throw error;
   return count ?? 0;
+}
+
+function positiveYen(value: unknown) {
+  const digits = String(value ?? "").replace(/[^0-9]/g, "");
+  const amount = Number(digits);
+  return Number.isSafeInteger(amount) && amount > 0 ? amount : null;
 }
 
 async function countAmateurTodayRecordLowWorks(day: string) {
@@ -152,6 +158,15 @@ export async function getHomeHeroDailyUpdatedWorkCount() {
   const [regular, amateur] = await Promise.all([
     getHomeDailyUpdatedWorkCount(),
     getCachedAmateurDailyUpdatedWorkCount(day),
+  ]);
+  return regular + amateur;
+}
+
+export async function getHomeHeroDailyRecordLowCount() {
+  const day = jstTodayDate();
+  const [regular, amateur] = await Promise.all([
+    getHomeDailyRecordLowCount(),
+    getCachedAmateurTodayRecordLowCount(day),
   ]);
   return regular + amateur;
 }
