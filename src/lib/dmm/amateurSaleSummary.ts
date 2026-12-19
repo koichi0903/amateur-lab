@@ -1,4 +1,4 @@
-import { hasActiveCampaign } from "@/lib/dmm/fanzaAmateurCatalogBrowseRules";
+import { getActiveFanzaAmateurCampaign } from "@/lib/dmm/fanzaAmateurCatalogBrowseRules";
 import { asText, normalizeFanzaAmateurCatalogItem, priceNumber } from "@/lib/dmm/fanzaAmateurCatalogNormalize";
 import { summarizeSaleSampleFeedWorks } from "@/lib/saleSampleFeedSummary";
 
@@ -19,6 +19,8 @@ export type AmateurActiveSale = {
   price: number;
   discountRate: number;
   observedAt: number;
+  campaignTitle: string;
+  campaignDateEnd: string;
 };
 
 type AmateurHistoryObservation = { content_id: string; observed_at: string; price: string | null };
@@ -35,7 +37,9 @@ export function selectAmateurActiveSale(row: AmateurSaleCandidate, now: number):
     campaign: row.campaign,
     prices: { price: row.current_price, list_price: row.list_price },
   }, () => affiliateURL);
-  if (!item || !hasActiveCampaign(item, now)) return null;
+  if (!item) return null;
+  const campaign = getActiveFanzaAmateurCampaign(item, now);
+  if (!campaign) return null;
   if (!asText(row.mp4_url) && !Object.values(item.sampleMovieURL ?? {}).some(Boolean)) return null;
 
   const price = priceNumber(row.current_price);
@@ -43,7 +47,9 @@ export function selectAmateurActiveSale(row: AmateurSaleCandidate, now: number):
   const observedAt = Date.parse(row.fetched_at);
   if (price == null || regular == null || price >= regular || !Number.isFinite(observedAt) || observedAt > now) return null;
   const discountRate = Math.round((regular - price) / regular * 100);
-  return discountRate > 0 ? { contentId: row.content_id, price, discountRate, observedAt } : null;
+  return discountRate > 0
+    ? { contentId: row.content_id, price, discountRate, observedAt, campaignTitle: campaign.title, campaignDateEnd: campaign.dateEnd }
+    : null;
 }
 
 export function recordAmateurPriceMinimum(

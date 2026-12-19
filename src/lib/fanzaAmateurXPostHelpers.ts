@@ -1,6 +1,36 @@
+import { selectAmateurActiveSale, type AmateurSaleCandidate } from "@/lib/dmm/amateurSaleSummary";
+
 export const AMATEUR_X_SHARED_QUEUE_ACCOUNT = "unassigned" as const;
 export const AMATEUR_X_POSTED_COOLDOWN_DAYS = 30;
 
+export function withAmateurOfficialSaleName(text: string, candidate: AmateurSaleCandidate, now = Date.now()) {
+  const sale = selectAmateurActiveSale(candidate, now);
+  if (!sale?.campaignTitle.trim()) return text;
+
+  const normalizedEnd = sale.campaignDateEnd.replace(" ", "T");
+  const endDate = new Date(Date.parse(/[zZ]|[+-]\d\d:\d\d$/.test(normalizedEnd) ? normalizedEnd : normalizedEnd + "+09:00"));
+  if (!Number.isFinite(endDate.getTime())) return text;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Tokyo",
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(endDate);
+  const value = (type: string) => parts.find((part) => part.type === type)?.value;
+  const month = value("month");
+  const day = value("day");
+  const hour = value("hour");
+  const minute = value("minute");
+  if (!month || !day || !hour || !minute) return text;
+
+  const line = "🉐" + sale.campaignTitle + " " + Number(month) + "月" + Number(day) + "日" + hour + ":" + minute + "まで🉐";
+  const firstLineEnd = text.indexOf("\n");
+  return firstLineEnd < 0
+    ? text + "\n" + line
+    : text.slice(0, firstLineEnd) + "\n" + line + text.slice(firstLineEnd);
+}
 export function getPopularCandidateSelectionError(input: {
   isInTop500: boolean;
   isRecentlyPosted: boolean;

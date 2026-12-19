@@ -1,7 +1,7 @@
 import "server-only";
 
 import { getDmmFanzaAmateurPopularWorks, getFanzaAmateurAffiliateId, normalizeFanzaAmateurCatalogItem } from "@/lib/dmm/fanzaAmateurCatalog";
-import { AMATEUR_X_POSTED_COOLDOWN_DAYS, AMATEUR_X_SHARED_QUEUE_ACCOUNT, amateurXPostJobTextColumns, buildAmateurXReplyText, getLegacyAmateurXReplyTrackingKey, getPopularCandidateSelectionError, getRecentlyPostedContentIds, mergeAmateurXCandidateJobs, projectAmateurXJobStatusUpdate, withoutSkippedAmateurXCandidates, type AmateurXCandidateJobState } from "@/lib/fanzaAmateurXPostHelpers";
+import { AMATEUR_X_POSTED_COOLDOWN_DAYS, AMATEUR_X_SHARED_QUEUE_ACCOUNT, amateurXPostJobTextColumns, buildAmateurXReplyText, getLegacyAmateurXReplyTrackingKey, withAmateurOfficialSaleName, getPopularCandidateSelectionError, getRecentlyPostedContentIds, mergeAmateurXCandidateJobs, projectAmateurXJobStatusUpdate, withoutSkippedAmateurXCandidates, type AmateurXCandidateJobState } from "@/lib/fanzaAmateurXPostHelpers";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { trimVideoForX } from "@/lib/xVideoTrim";
 import { priceNumber } from "@/lib/dmm/fanzaAmateurCatalogNormalize";
@@ -23,6 +23,7 @@ type AmateurWork = {
   is_listed: boolean;
   image_url: unknown;
   prices: { price?: string; list_price?: string } | null;
+  fetched_at: string;
   raw_item?: unknown;
 };
 
@@ -76,8 +77,21 @@ function postCopy(work: AmateurWork) {
   const currentPrice = priceNumber(work.prices?.price) ?? priceNumber(work.prices?.list_price);
   const affiliateUrl = affiliateUrlForWork(work);
   if (!affiliateUrl) throw new Error("FANZAの公式アフィリエイトリンクを確認できませんでした。");
+  const rawItem = work.raw_item && typeof work.raw_item === "object" && !Array.isArray(work.raw_item)
+    ? work.raw_item as Record<string, unknown>
+    : {};
   return {
-    mainText: `【${releaseLabel}】\n${work.title ?? work.content_id}`,
+    mainText: withAmateurOfficialSaleName(`【${releaseLabel}】\n${work.title ?? work.content_id}`, {
+      content_id: work.content_id,
+      title: work.title ?? work.content_id,
+      affiliate_url: affiliateUrl,
+      sample_movie_url: rawItem.sampleMovieURL,
+      mp4_url: work.mp4_url,
+      campaign: rawItem.campaign,
+      current_price: work.prices?.price ?? null,
+      list_price: work.prices?.list_price ?? null,
+      fetched_at: work.fetched_at,
+    }),
     replyText: buildAmateurXReplyText(work.title ?? work.content_id, currentPrice, affiliateUrl),
   };
 }
@@ -85,7 +99,7 @@ function postCopy(work: AmateurWork) {
 async function getWorksByIds(ids: string[]) {
   if (!ids.length) return new Map<string, AmateurWork>();
   const result = await supabaseAdmin.from("fanza_amateur_works")
-    .select("content_id,title,api_date,mp4_url,mp4_status,is_listed,image_url,prices,raw_item")
+    .select("content_id,title,api_date,mp4_url,mp4_status,is_listed,image_url,prices,fetched_at,raw_item")
     .in("content_id", ids);
   if (result.error) throw new Error(`素人作品データを取得できませんでした: ${result.error.message}`);
   return new Map((result.data ?? []).map((row) => [row.content_id, row as AmateurWork]));
@@ -225,7 +239,7 @@ export async function getAmateurXCandidates(lane: "new_release" | "popular", pag
 
 async function loadEligibleWork(contentId: string) {
   const result = await supabaseAdmin.from("fanza_amateur_works")
-    .select("content_id,title,api_date,mp4_url,mp4_status,is_listed,image_url,prices,raw_item")
+    .select("content_id,title,api_date,mp4_url,mp4_status,is_listed,image_url,prices,fetched_at,raw_item")
     .eq("content_id", contentId).maybeSingle();
   if (result.error) throw new Error(`作品を取得できませんでした: ${result.error.message}`);
   const work = result.data as AmateurWork | null;

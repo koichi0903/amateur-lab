@@ -78,12 +78,16 @@ function parseJst(value: string) {
   return Date.parse(/[zZ]|[+-]\d\d:\d\d$/.test(normalized) ? normalized : normalized + "+09:00");
 }
 
-export function hasActiveCampaign(item: FanzaAmateurCatalogItem, now: number) {
-  return item.campaigns.some((campaign) => {
+export function getActiveFanzaAmateurCampaign(item: FanzaAmateurCatalogItem, now: number) {
+  return item.campaigns.find((campaign) => {
     const begins = parseJst(campaign.dateBegin);
     const ends = parseJst(campaign.dateEnd);
     return (!Number.isFinite(begins) || begins <= now) && (!Number.isFinite(ends) || ends >= now);
-  });
+  }) ?? null;
+}
+
+export function hasActiveCampaign(item: FanzaAmateurCatalogItem, now: number) {
+  return getActiveFanzaAmateurCampaign(item, now) !== null;
 }
 
 export function getFanzaAmateurCampaignEnd(item: FanzaAmateurCatalogItem) {

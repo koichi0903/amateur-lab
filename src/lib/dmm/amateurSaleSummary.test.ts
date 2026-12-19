@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { withAmateurOfficialSaleName } from "@/lib/fanzaAmateurXPostHelpers";
 import { recordAmateurPriceMinimum, selectAmateurActiveSale, summarizeAmateurSales, type AmateurSaleCandidate } from "./amateurSaleSummary";
 
 const now = Date.parse("2026-12-04T05:00:00Z");
@@ -26,6 +27,22 @@ test("uses the feed-style sale cohort and the actual price, not the campaign tit
 test("does not count campaigns that have not started or have ended in Japan time", () => {
   assert.equal(selectAmateurActiveSale(row, Date.parse("2026-12-01T14:59:59Z")), null);
   assert.equal(selectAmateurActiveSale(row, Date.parse("2026-12-05T15:00:00Z")), null);
+});
+
+test("adds the active campaign title and its date_end to the post body only", () => {
+  const body = "【12月3日発売】\nSample";
+  const candidate = {
+    ...row,
+    campaign: [{ title: "公式キャンペーン", date_begin: "2026-12-02 00:00:00", date_end: "2026-12-05 23:59:59" }],
+  };
+  assert.equal(
+    withAmateurOfficialSaleName(body, candidate, now),
+    "【12月3日発売】\n🉐公式キャンペーン 12月5日23:59まで🉐\nSample",
+  );
+  assert.equal(
+    withAmateurOfficialSaleName(body, { ...candidate, campaign: [{ ...candidate.campaign[0], date_end: "2026-12-05 23:59:59" }] }, Date.parse("2026-12-05T15:00:00Z")),
+    body,
+  );
 });
 
 test("counts ties and new lows only against valid prior observations in the history window", () => {
