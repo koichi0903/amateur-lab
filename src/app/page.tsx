@@ -121,8 +121,8 @@ export default async function Home() {
   const topCardPriceInsights = normalizeAffiliateUrlsForSite(topCardPriceInsightsRaw);
   const topCardPriceInsightsById = new Map(topCardPriceInsights.map((work) => [work.id, work]));
   const [lowestUpdatesCount, dailyUpdatedWorkCount, homeStats] = await Promise.all([
-    recoverHomeData("today record-low count", getHomeHeroDailyRecordLowCount(), null, dataDeadlineAt),
-    recoverHomeData("today updated-work count", getHomeHeroDailyUpdatedWorkCount(), null),
+    recoverHomeData("today record-low count", getHomeHeroDailyRecordLowCount(), null, performance.now() + 15_000),
+    recoverHomeData("today updated-work count", getHomeHeroDailyUpdatedWorkCount(), null, performance.now() + 15_000),
     recoverHomeData("site statistics", (async () => {
       const { data, error } = await supabase
         .from("site_statistics")
@@ -155,7 +155,7 @@ export default async function Home() {
     ? homeStats.total_works + amateurCampaignResult.totalCount
     : null;
   const makerCount = homeStats?.total_makers != null
-    ? await recoverHomeData("maker union", getHomeHeroMakerCount(homeStats.total_makers), null, dataDeadlineAt)
+    ? await recoverHomeData("maker union", getHomeHeroMakerCount(homeStats.total_makers), null, performance.now() + 15_000)
     : null;
   const featuredWork = topCardPriceInsights
     .filter((work) => !reservedWorkIds.has(work.id))
