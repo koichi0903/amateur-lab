@@ -1,8 +1,6 @@
 # myfans再監査 fix2 実施レポート
 
-実施日：2026-12-20  
-正本チェックアウト：`F:\HakkutsuLAB\workspace\Users\DELL\projects\amateur-lab`  
-ブランチ：`codex/actress-grid-landing-20261216`  
+実施日：2026-12-20 | 正本チェックアウト：`F:\HakkutsuLAB\workspace\Users\DELL\projects\amateur-lab` | ブランチ：`codex/actress-grid-landing-20261216`
 修正コミット：`5c00b3d1802933b3d78277f3985e43ed88d9ed56`
 
 ## 判定
