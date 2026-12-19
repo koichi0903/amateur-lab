@@ -71,6 +71,35 @@ export type MyfansWorkAffiliateLink = {
   affiliate_url: string;
 };
 
+export type MyfansChristmasSaleWork = {
+  post_id: string;
+  title: string;
+  creator_name: string;
+  price: 100;
+  snapshot_date: string;
+  affiliate_url: string;
+};
+
+const MYFANS_CHRISTMAS_FIRST_WAVE_POST_ID = "027f6f1e-f647-47d4-a801-c31a33901507";
+const MYFANS_CHRISTMAS_FIRST_WAVE_END = new Date("2026-12-22T17:59:59.999+09:00").getTime();
+const MYFANS_CHRISTMAS_SALE_END = new Date("2026-12-25T23:59:59.999+09:00").getTime();
+
+export function isMyfansChristmasSaleShelfVisible(now: Date = new Date()) {
+  return now.getTime() <= MYFANS_CHRISTMAS_SALE_END;
+}
+
+export function isMyfansChristmasSaleWorkVisible(postId: string, now: Date = new Date()) {
+  const timestamp = now.getTime();
+  return timestamp <= MYFANS_CHRISTMAS_SALE_END
+    && (postId !== MYFANS_CHRISTMAS_FIRST_WAVE_POST_ID || timestamp <= MYFANS_CHRISTMAS_FIRST_WAVE_END);
+}
+
+export function visibleMyfansChristmasSaleWorks(works: MyfansChristmasSaleWork[], now: Date = new Date()) {
+  return isMyfansChristmasSaleShelfVisible(now)
+    ? works.filter((work) => isMyfansChristmasSaleWorkVisible(work.post_id, now))
+    : [];
+}
+
 export type MyfansPublicData = {
   creators: MyfansPublicCreator[];
   creatorSnapshots: MyfansCreatorSnapshot[];
@@ -140,6 +169,58 @@ async function readWorkSnapshots(creatorIds: number[], snapshotDateFloor?: strin
     rows.push(...((data ?? []) as MyfansWorkSnapshot[]));
     if (!data || data.length < PAGE_SIZE) return rows;
   }
+}
+
+export async function getMyfansChristmasSaleWorks(): Promise<MyfansChristmasSaleWork[]> {
+  const linksResult = await supabaseAdmin.from("myfans_work_affiliate_links")
+    .select("post_id,creator_id,affiliate_url");
+  if (linksResult.error) {
+    if (linksResult.error.code === "PGRST205") return [];
+    throw new Error(`myfans work affiliate links could not be read: ${linksResult.error.message}`);
+  }
+  const links = ((linksResult.data ?? []) as MyfansWorkAffiliateLink[])
+    .filter((link) => link.post_id.trim() && link.affiliate_url.trim());
+  if (!links.length) return [];
+
+  const creatorIds = [...new Set(links.map((link) => link.creator_id))];
+  const postIds = [...new Set(links.map((link) => link.post_id))];
+  const [creatorsResult, snapshotsResult] = await Promise.all([
+    supabaseAdmin.from("myfans_creators")
+      .select("id,display_name,myfans_url,affiliate_profile_url,genre,is_active,roster_role")
+      .in("id", creatorIds)
+      .eq("is_active", true),
+    supabaseAdmin.from("myfans_public_work_daily_snapshots")
+      .select("id,snapshot_date,creator_id,external_work_key,title,work_url,price,is_on_sale,view_count,likes_count,saves_count,field_notes,capture_status")
+      .in("creator_id", creatorIds)
+      .in("external_work_key", postIds)
+      .order("snapshot_date", { ascending: false })
+      .order("id", { ascending: false }),
+  ]);
+  if (creatorsResult.error) throw new Error(`myfansクリエイターを読み込めません: ${creatorsResult.error.message}`);
+  if (snapshotsResult.error) throw new Error(`myfans作品記録を読み込めません: ${snapshotsResult.error.message}`);
+
+  const creators = new Map(((creatorsResult.data ?? []) as MyfansPublicCreator[])
+    .filter((creator) => !MYFANS_PUBLIC_EXCLUDED_HANDLES.has(myfansHandle(creator).toLowerCase()))
+    .map((creator) => [creator.id, creator]));
+  const linkByPostId = new Map(links.map((link) => [link.post_id, link]));
+  const latestByPostId = new Map<string, MyfansWorkSnapshot>();
+  for (const row of (snapshotsResult.data ?? []) as MyfansWorkSnapshot[]) {
+    if (!latestByPostId.has(row.external_work_key)) latestByPostId.set(row.external_work_key, row);
+  }
+
+  return [...latestByPostId.entries()].flatMap(([postId, row]) => {
+    const link = linkByPostId.get(postId);
+    const creator = link ? creators.get(link.creator_id) : undefined;
+    if (!link || !creator || row.creator_id !== link.creator_id || row.price !== 100) return [];
+    return [{
+      post_id: postId,
+      title: row.title,
+      creator_name: creator.display_name,
+      price: 100 as const,
+      snapshot_date: row.snapshot_date,
+      affiliate_url: link.affiliate_url,
+    }];
+  }).sort((a, b) => b.snapshot_date.localeCompare(a.snapshot_date));
 }
 
 export async function getMyfansPublicData(options: { creatorHandle?: string } = {}): Promise<MyfansPublicData> {

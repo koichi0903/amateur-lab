@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import styles from "./myfans.module.css";
+import { ChristmasSaleShelf } from "./ChristmasSaleShelf";
 import {
   getMyfansPublicData,
   latestAssets,
   latestCaptureRun,
   latestCreatorSnapshot,
   creatorMonthlyPrice,
+  getMyfansChristmasSaleWorks,
   myfansHandle,
   myfansRecentWorkUrl,
+  isMyfansChristmasSaleShelfVisible,
+  visibleMyfansChristmasSaleWorks,
   planData,
   pricedCreatorWorks,
   priceAndSaleSignals,
@@ -63,7 +67,13 @@ function CreatorTile({ creator, data, pickup = false }: {
 }
 
 export default async function MyfansPage() {
-  const data = await getMyfansPublicData();
+  const [data, christmasSaleWorks] = await Promise.all([
+    getMyfansPublicData(),
+    getMyfansChristmasSaleWorks(),
+  ]);
+  const now = new Date();
+  const visibleChristmasSaleWorksList = visibleMyfansChristmasSaleWorks(christmasSaleWorks, now);
+  const showChristmasSaleShelf = isMyfansChristmasSaleShelfVisible(now);
   const pickups = ["alain", "hentaicouplejp", "msr_466"]
     .map((handle) => data.creators.find((creator) => myfansHandle(creator).toLowerCase() === handle))
     .filter((creator): creator is MyfansPublicCreator => Boolean(creator));
@@ -111,6 +121,19 @@ export default async function MyfansPage() {
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>PICK UP</p><h2 id="pickup-title">まず見ておきたいクリエイター</h2></div><span>{totalCreators}名を掲載</span></div>
         <div className={styles.v4PickupGrid}>{pickups.map((creator) => <CreatorTile key={creator.id} creator={creator} data={data} pickup />)}</div>
       </section>
+
+      <ChristmasSaleShelf
+        visible={showChristmasSaleShelf}
+        works={visibleChristmasSaleWorksList}
+        classes={{
+          section: styles.v4TopSection,
+          heading: styles.v4SectionHead,
+          eyebrow: styles.eyebrow,
+          grid: styles.christmasSaleGrid,
+          card: styles.christmasSaleCard,
+          empty: styles.christmasSaleEmpty,
+        }}
+      />
 
       {singleWorks.length > 0 && <section className={styles.v4TopSection} aria-labelledby="single-works-title">
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>SINGLE WORKS</p><h2 id="single-works-title">単品作品から探す</h2></div><span>{singleWorks.length}件</span></div>
