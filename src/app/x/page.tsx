@@ -101,7 +101,7 @@ export default async function XLandingPage() {
 
         {data.error && (
           <p className="mt-5 rounded-xl border border-amber-800 bg-amber-950/30 p-4 text-sm text-amber-200">
-            一部の作品データを取得できませんでした: {data.error}
+            一部の候補を表示できませんでした。時間をおいて再度お試しください。
           </p>
         )}
 
@@ -109,7 +109,7 @@ export default async function XLandingPage() {
           title="今日まず見る候補"
           icon={<Flame className="text-pink-400" size={20} />}
           works={data.recommended}
-          reason={(work) => `発掘スコア${work.score ?? 0}。迷ったときに最初に確認しやすい候補です。`}
+          reason={() => "価格やサンプルを確認したい作品です。"}
         />
         <Section
           title="セールで候補に入れたい作品"

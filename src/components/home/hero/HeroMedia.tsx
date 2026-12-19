@@ -48,7 +48,7 @@ export default function HeroMedia({
           sizes="(max-width: 1024px) 100vw, 680px"
         />
       ) : (
-        <div className="flex h-full items-center justify-center text-sm font-bold text-white/55">AI発掘作品を準備中</div>
+        <div className="flex h-full items-center justify-center text-sm font-bold text-white/55">おすすめ作品を準備中</div>
       )}
       {showVideo && (
         <video

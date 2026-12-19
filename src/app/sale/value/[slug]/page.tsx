@@ -182,7 +182,7 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
             ) : campaign.endsAt ? (
               <CampaignStatus key={campaign.slug} startsAt={campaign.startsAt} endsAt={campaign.endsAt} initialNow={now} />
             ) : null}
-            <p className="mt-3 hidden max-w-3xl text-sm leading-7 text-slate-600 sm:block">定価からの割引率だけではなく、発掘LABの記録上の最安値と比べて、現在どれだけ近い価格かを確認できます。</p>
+            <p className="mt-3 hidden max-w-3xl text-sm leading-7 text-slate-600 sm:block">定価からの割引率に加えて、過去の価格と現在価格を比べられます。</p>
             <dl className="mt-2 grid grid-cols-[1.2fr_.8fr_1fr] divide-x divide-slate-200 rounded-lg border border-slate-200 bg-slate-50 text-[11px] leading-tight sm:hidden">
               <div className="min-w-0 px-2 py-2">
                 <dt className="font-bold text-slate-500">セール期間</dt>

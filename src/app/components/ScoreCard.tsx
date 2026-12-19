@@ -81,7 +81,7 @@ export default function ScoreCard({
   return (
     <section className="rounded-2xl border bg-white p-6 shadow-sm">
       <h2 className="mb-4 text-xl font-bold">
-        発掘スコア
+        注目度
       </h2>
 
       <div className="mb-6 text-center">

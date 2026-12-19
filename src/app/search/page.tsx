@@ -248,7 +248,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 {params.maxPrice && <input type="hidden" name="maxPrice" value={params.maxPrice} />}
                 {params.sale === "1" && <input type="hidden" name="sale" value="1" />}
                 {params.sample === "1" && <input type="hidden" name="sample" value="1" />}
-                <label className="flex items-center gap-2 text-sm font-bold text-slate-600">並び順<select name="sort" defaultValue={params.sort ?? "score"} className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm font-bold text-slate-800"><option value="score">発掘スコア順</option><option value="release-desc">発売日が新しい順</option><option value="release-asc">発売日が古い順</option><option value="price">価格が安い順</option><option value="review">レビュー評価順</option></select></label>
+                <label className="flex items-center gap-2 text-sm font-bold text-slate-600">並び順<select name="sort" defaultValue={params.sort ?? "score"} className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm font-bold text-slate-800"><option value="score">人気順</option><option value="release-desc">発売日が新しい順</option><option value="release-asc">発売日が古い順</option><option value="price">価格が安い順</option><option value="review">レビュー評価順</option></select></label>
                 <button type="submit" className="h-10 rounded-lg bg-slate-950 px-5 text-sm font-black text-white transition hover:bg-pink-600">適用</button>
               </form>
             </div>

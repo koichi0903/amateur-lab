@@ -4,7 +4,7 @@ import Header from "@/components/layout/Header";
 import { pageMetadata, SITE_URL } from "@/lib/seo";
 
 const title = 'FANZAセール統計｜平均割引率は約35%、"過去最安値"の寿命は中央値3日';
-const description = "発掘LABが記録してきた価格履歴（2026年7月8日〜11月27日、通常作品62,581作品・セール81,738件）から、FANZAセールの傾向を集計しました。";
+const description = "2026年7月8日〜11月27日のFANZAセールで見られた割引率と価格推移を紹介します。";
 
 export const metadata: Metadata = pageMetadata({
   title: `${title} | 発掘LAB`,
@@ -40,7 +40,7 @@ export default function FanzaSaleTrends2026Page() {
           </section>
 
           <section aria-labelledby="makers" className="mt-12">
-            <h2 id="makers" className="text-2xl font-black">メーカー別：割引率が高いメーカー（対象作品100件以上）</h2>
+            <h2 id="makers" className="text-2xl font-black">メーカー別：割引率が高いメーカー</h2>
             <ol className="mt-5 space-y-3 text-base leading-8">
               <li>1位 <Link className="font-bold text-pink-700 underline" href={makerHref("アパッチ")}>アパッチ</Link> 50.00%</li>
               <li>2位 <Link className="font-bold text-pink-700 underline" href={makerHref("NPJ")}>NPJ</Link> 46.46%</li>
@@ -75,16 +75,10 @@ export default function FanzaSaleTrends2026Page() {
           <section aria-labelledby="monthly" className="mt-12">
             <h2 id="monthly" className="text-2xl font-black">月別の最安値更新数</h2>
             <p className="mt-5 text-base leading-8">
-              7月1,448／8月5,348／9月11,966／10月7,136／11月7,189作品。9月の突出が目立ちます。なお12月の大型セールは当ラボの記録期間外のため、この統計には含まれていません。年末セールの結果は集計がまとまり次第、このページで追って報告します。
+              7月1,448／8月5,348／9月11,966／10月7,136／11月7,189作品。9月に最も多く更新されました。
             </p>
           </section>
 
-          <section aria-labelledby="method" className="mt-12 rounded-2xl border border-slate-200 bg-white p-6">
-            <h2 id="method" className="text-xl font-black">集計方法と注意</h2>
-            <p className="mt-4 text-sm leading-7 text-slate-700">
-              対象は通常作品のみ。価格は「ダウンロード＋ストリーミング／無期限」の代表系列に固定して集計しており、サイト表示価格（作品ごとに最安プランを表示）とは一致しない場合があります。「最安値」は2026年7月8日以降の当ラボ記録上の最安値で、それ以前を含む生涯最安値ではありません。
-            </p>
-          </section>
         </article>
       </main>
     </>

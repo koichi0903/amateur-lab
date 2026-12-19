@@ -105,10 +105,10 @@ export default function MiniPriceHistoryChart({
         className={`w-full ${size.className}`}
         preserveAspectRatio="none"
         role="img"
-        aria-label={`取得できた最大90日分の価格履歴。履歴${historyCount}点、現在価格${price(currentPrice)}`}
+        aria-label={`過去90日分の価格記録。履歴${historyCount}点、現在価格${price(currentPrice)}`}
       >
-        <title>取得できた最大90日分の価格履歴</title>
-        <desc>取得できた価格記録のみを実際の日時に合わせて表示しています。</desc>
+        <title>過去90日分の価格推移</title>
+        <desc>価格記録を日付ごとに表示しています。</desc>
 
         {axisFractions.map((fraction) => {
           const x = geometry.plotLeft + fraction * (geometry.plotRight - geometry.plotLeft);

@@ -27,7 +27,7 @@ export default function HomeActressSaleSection({ works }: { works: HomeActressSa
     <section className="bg-slate-50 py-16">
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
         <HomeSectionHeader eyebrow="ACTRESS × PRICE HISTORY" title="今、セール作品が多い女優" href="/actress" />
-        <p className="mb-6 text-base leading-7 text-slate-700">セール中の作品から女優別に集計しています。</p>
+        <p className="mb-6 text-base leading-7 text-slate-700">セール中の作品を女優ごとにご覧いただけます。</p>
         {ranked.length === 0 ? (
           <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">セール作品の女優情報を現在集計できません。時間をおいて再度ご確認ください。</p>
         ) : <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">

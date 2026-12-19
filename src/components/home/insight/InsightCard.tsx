@@ -56,7 +56,7 @@ export default function InsightCard({ insight }: { insight: Insight }) {
         </div>
       )}
       <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
-        <span>発掘スコア <strong className={`text-base ${config.accent}`}>{score > 0 ? score : "-"}</strong></span>
+        <span>注目度 <strong className={`text-base ${config.accent}`}>{score > 0 ? score : "-"}</strong></span>
         <span>レビュー {String(work.review_average ?? "-")}</span>
       </div>
     </>

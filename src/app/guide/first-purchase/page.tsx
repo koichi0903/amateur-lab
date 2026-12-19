@@ -29,7 +29,7 @@ export default function FirstPurchaseGuidePage() {
         <GuideSection title="買い時の見方"><p>作品ページの「記録上の最安値」表示と価格推移を見て、選択中のプランで現在価格が記録上のどの位置にあるかを確認できます。セール中は終了カウントダウンも確認し、終了時刻が近い場合はFANZA公式の商品ページで条件を見直してください。</p><p>大型セールは年3回（GW・夏・年末）を目安に、週次のレーベルセールも実施されます。開催内容や時期は毎回異なるため、現在のセール情報を確認してください。</p></GuideSection>
         <GuideSection title="FANZA TV無料お試し"><p>見放題を試したい方は、FANZA TVの対象作品と、DMMプレミアム無料体験の適用条件を公式ページでご確認ください。対象作品・登録方法・支払方法などによって条件が異なる場合があります。</p><a href="https://premium.dmm.com/about/" target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center font-bold text-pink-700 underline underline-offset-2">無料体験の対象と条件を公式で確認</a><FanzaTvTrialAffiliateCta /></GuideSection>
       </div>
-      <p className="mt-5 rounded-lg bg-slate-100 p-4 text-xs leading-6 text-slate-600">価格は発掘LABが記録した内容に基づいて表示しています。購入時点の価格・対象プラン・利用条件は、FANZA公式ページでご確認ください。</p>
+      <p className="mt-5 rounded-lg bg-slate-100 p-4 text-xs leading-6 text-slate-600">価格は変わることがあります。最新の価格・対象プラン・利用条件は、FANZA公式ページでご確認ください。</p>
     </article>
   </main></>;
 }

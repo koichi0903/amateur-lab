@@ -43,7 +43,7 @@ export async function actressMetadata(actressName: string, page = 1): Promise<Me
     // Integration is an additive section; its failure must not suppress indexing.
   }
   const pageTitle = integration ? `${actressName}の通常・素人出演作品・価格履歴${page > 1 ? ` ${page}ページ目` : ""} | 発掘LAB` : `${actressName}の出演作品・プロフィール${page > 1 ? ` ${page}ページ目` : ""} | 発掘LAB`;
-  const pageDescription = integration ? `${actressName}の通常FANZA作品${Number(integration.regular_work_count).toLocaleString("ja-JP")}件と素人作品${Number(integration.amateur_work_count).toLocaleString("ja-JP")}件を統合掲載。セール状況、記録上の最安値、価格の観測履歴を確認できます。` : `${actressName}のプロフィール、高コスパ作品、最新作、出演作品一覧を掲載。作品ごとの価格やレビュー情報も確認できます。`;
+  const pageDescription = integration ? `${actressName}の通常FANZA作品${Number(integration.regular_work_count).toLocaleString("ja-JP")}件と素人作品${Number(integration.amateur_work_count).toLocaleString("ja-JP")}件を掲載。セール状況、過去の価格、価格推移を確認できます。` : `${actressName}のプロフィール、高コスパ作品、最新作、出演作品一覧を掲載。作品ごとの価格やレビュー情報も確認できます。`;
   return pageMetadata({ title: pageTitle, description: pageDescription, canonical: `/actress/${encodeURIComponent(actressName)}${page > 1 ? `/page/${page}` : ""}`, image, robots });
 }
 

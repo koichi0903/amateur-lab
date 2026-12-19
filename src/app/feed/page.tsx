@@ -11,7 +11,7 @@ export const revalidate = 0;
 
 export const metadata: Metadata = pageMetadata({
   title: "FANZA最安値フィード｜セール中のサンプル動画 | 発掘LAB",
-  description: "セール中のサンプル動画を、発掘LABの記録上の最安値と割引率で並べてチェックできます。",
+  description: "セール中のサンプル動画を、価格の推移や割引率とあわせてチェックできます。",
   canonical: "/feed",
 });
 

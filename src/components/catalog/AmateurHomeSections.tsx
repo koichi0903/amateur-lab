@@ -53,7 +53,7 @@ export default function AmateurHomeSections({
     <>
       <WorkShelf eyebrow="POPULAR RANKING" title="人気順" href="/amateur/search?sort=rank" cards={sections.popular} emptyText="人気作品を取得できませんでした。" />
       <WorkShelf eyebrow="SALE RANKING" title="セールの人気順" href="/amateur/sale" cards={sections.campaign} emptyText="現在、APIで確認できるセール作品はありません。" />
-      <WorkShelf eyebrow="NEW RELEASES" title="新着作品" href="/amateur/search" cards={sections.latest} emptyText="素人作品を取得後にここへ表示します。" />
+      <WorkShelf eyebrow="NEW RELEASES" title="新着作品" href="/amateur/search" cards={sections.latest} emptyText="現在表示できる新着作品はありません。" />
       <section className="mx-auto mt-12 max-w-[1500px] px-4 pb-16 text-center sm:px-6 lg:px-8">
         <p className="text-sm text-slate-600">素人作品 {sections.totalCount.toLocaleString("ja-JP")}{sections.totalCount >= 50_000 ? "+" : ""} 件を保存しています</p>
         <Link href="/amateur/search" className="mt-4 inline-flex min-h-12 items-center justify-center rounded-full bg-slate-950 px-8 text-sm font-black text-white transition hover:bg-pink-600">

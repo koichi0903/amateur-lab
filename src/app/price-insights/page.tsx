@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, BadgeJapaneseYen, ShieldCheck, Sparkles, TrendingUp } from "lucide-react";
+import { ArrowRight, BadgeJapaneseYen } from "lucide-react";
 import CollectionPageJsonLd from "@/app/components/CollectionPageJsonLd";
 import Header from "@/components/layout/Header";
 import MiniPriceHistoryChart from "@/components/home/MiniPriceHistoryChart";
@@ -57,7 +57,7 @@ export default async function PriceInsightsPage() {
       <main className="min-h-screen bg-[#f8fafc] text-slate-950">
         <CollectionPageJsonLd
           title="今日の買い時ランキング"
-          description="価格・レビュー・収益ファネルを総合した買い時作品ランキングです。"
+          description="価格やレビューを見比べて、気になる作品を探せるランキングです。"
           url={`${SITE_URL}/price-insights`}
           items={structuredItems}
         />
@@ -92,20 +92,7 @@ export default async function PriceInsightsPage() {
               <Link href="/guides/sale-buying-guide" className="rounded-full border border-slate-200 bg-white px-4 py-2 text-slate-700 hover:border-pink-300 hover:text-pink-600">セールの見方</Link>
             </nav>
 
-            <div className="mt-8 grid gap-3 rounded-2xl border border-pink-100 bg-white p-5 text-sm font-bold leading-6 text-slate-600 sm:grid-cols-3">
-              <p className="flex gap-2">
-                <ShieldCheck className="shrink-0 text-emerald-600" size={20} />
-                少ないPVのCTRは信頼度補正
-              </p>
-              <p className="flex gap-2">
-                <Sparkles className="shrink-0 text-pink-600" size={20} />
-                発掘指数とは別に判定
-              </p>
-              <p className="flex gap-2">
-                <TrendingUp className="shrink-0 text-indigo-600" size={20} />
-                詳細ページと同じ基準
-              </p>
-            </div>
+            <p className="mt-8 rounded-2xl border border-pink-100 bg-white p-5 text-sm font-bold leading-6 text-slate-600">表示価格は取得時点の情報です。最新の価格や販売条件はFANZA公式ページでご確認ください。</p>
           </div>
         </section>
 
