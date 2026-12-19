@@ -99,6 +99,18 @@
 .profileHero .stats dt { font-size: 11px; }
 .profileHero .stats dd { margin: 0; }
 .profileMedia { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 20px; }
+.topHero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(300px, .9fr); overflow: hidden; margin: 12px 0 28px; border: 1px solid var(--mf-line); border-radius: 18px; background: #fff; }
+.topHeroVideo { display: block; width: 100%; height: 100%; min-height: 280px; max-height: 440px; aspect-ratio: 16 / 9; object-fit: cover; background: #17151a; }
+.topHeroCopy { align-self: center; padding: clamp(20px, 4vw, 40px); }
+.topHeroCopy h1 { margin: 0; font-size: clamp(26px, 3.3vw, 39px); line-height: 1.35; letter-spacing: -.035em; }
+.topHeroCopy > p:last-child { margin: 12px 0 0; color: var(--mf-muted); font-size: 14px; line-height: 1.8; }
+.creatorVideoHero { margin: 0 0 18px; overflow: hidden; border-radius: 16px; background: #17151a; }
+.creatorVideoHero .media { min-height: 0; aspect-ratio: 16 / 9; }
+.creatorVideoHero .media video { max-height: 560px; }
+.creatorPlanPrice { margin: 14px 0 0 !important; color: var(--mf-pink) !important; font-size: 20px !important; font-weight: 900; }
+.workGroupTitle { margin: 0; font-size: 16px; }
+.workPrice { margin: 0 0 4px; color: var(--mf-pink); font-size: 13px; font-weight: 800; }
+.joinNotes { display: grid; gap: 8px; margin: 0; padding-left: 20px; color: #4d5865; font-size: 12px; line-height: 1.7; }
 .detailLayout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(280px, .85fr); gap: 16px; align-items: start; }
 .detailMain, .detailAside { display: grid; gap: 14px; }
 .detailCard, .cautionCard, .ctaCard { padding: 20px; border: 1px solid var(--mf-line); border-radius: 14px; background: #fff; }
@@ -158,6 +170,10 @@
   .note { padding: 17px; }
   .profileHero h1 { font-size: 31px; }
   .profileMedia { grid-template-columns: 1fr; }
+  .topHero { grid-template-columns: 1fr; margin-top: 8px; }
+  .topHeroVideo { min-height: 0; max-height: none; }
+  .topHeroCopy { padding: 18px; }
+  .topHeroCopy h1 { font-size: 27px; }
   .detailLayout { grid-template-columns: 1fr; }
   .detailCard, .cautionCard, .ctaCard { padding: 17px; }
   .detailCard h2, .cautionCard h2, .ctaCard h2 { font-size: 17px; }
