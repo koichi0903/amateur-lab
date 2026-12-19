@@ -2,18 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import styles from "./myfans.module.css";
 import { ChristmasSaleShelf } from "./ChristmasSaleShelf";
+import { myfansPlanPriceRecord } from "@/lib/myfansPlanPrice";
 import {
   getMyfansPublicData,
   latestAssets,
   latestCaptureRun,
   latestCreatorSnapshot,
-  creatorMonthlyPrice,
   getMyfansChristmasSaleWorks,
   myfansHandle,
   myfansRecentWorkUrl,
+  myfansVideoPoster,
   isMyfansChristmasSaleShelfVisible,
   visibleMyfansChristmasSaleWorks,
-  planData,
   pricedCreatorWorks,
   priceAndSaleSignals,
   type MyfansPublicAsset,
@@ -51,15 +51,14 @@ function CreatorTile({ creator, data, pickup = false }: {
 }) {
   const snapshot = latestCreatorSnapshot(data, creator.id);
   const run = latestCaptureRun(data, creator.id);
-  const plan = planData(snapshot);
-  const price = creatorMonthlyPrice(snapshot);
+  const planPrice = myfansPlanPriceRecord(snapshot);
   const href = `/myfans/creators/${encodeURIComponent(myfansHandle(creator))}`;
   return <article className={`${styles.v4CreatorTile} ${pickup ? styles.v4PickupTile : ""}`}>
     {pickup && <span className={styles.v4PickupBadge}>PICK UP</span>}
     <div className={styles.v4TileBody}>
       <p className={styles.v4TileAppeal}>{creator.genre.trim() ? `記録されたジャンル：${creator.genre}` : "作品一覧とプランの記録を確認できます。"}</p>
       <h3><Link href={href}>{creator.display_name}</Link></h3>
-      <p className={styles.v4TilePrice}>{price?.label ?? plan.label}<small>記録日：{dateLabel(snapshot?.snapshot_date)}</small></p>
+      {planPrice && <p className={styles.v4TilePrice}>{planPrice.label}<small>記録日：{dateLabel(planPrice.snapshotDate)}</small></p>}
       <p className={styles.v4TileMeta}>作品記録：{dateLabel(run?.snapshot_date)}</p>
       <Link className={styles.v4TileLink} href={href}>ページを見る →</Link>
     </div>
@@ -81,13 +80,17 @@ export default async function MyfansPage() {
   const video = heroVideo(assets);
   const singleWorks = pricedCreatorWorks(data);
   const creatorPlanPrices = data.creators
-    .map((creator) => creatorMonthlyPrice(latestCreatorSnapshot(data, creator.id)))
-    .filter((price): price is NonNullable<typeof price> => price !== null);
+    .map((creator) => myfansPlanPriceRecord(latestCreatorSnapshot(data, creator.id)))
+    .map((price) => {
+      const match = price?.label.match(/[¥￥]\s*([\d,]+)/);
+      return match ? Number(match[1].replaceAll(",", "")) : null;
+    })
+    .filter((amount): amount is number => amount !== null);
   const priceBands = [
     { title: "〜¥3,000", test: (value: number) => value <= 3000 },
     { title: "¥3,001〜¥6,000", test: (value: number) => value > 3000 && value <= 6000 },
     { title: "¥6,001〜", test: (value: number) => value > 6000 },
-  ].map((band) => ({ ...band, count: creatorPlanPrices.filter((price) => band.test(price.amount)).length }));
+  ].map((band) => ({ ...band, count: creatorPlanPrices.filter((price) => band.test(price)).length }));
   const signals = priceAndSaleSignals(data);
   const signalCreators = new Map(data.creators.map((creator) => [creator.id, creator]));
   const totalCreators = data.creators.length;
@@ -101,7 +104,7 @@ export default async function MyfansPage() {
       <p className={styles.pr}>#PR</p>
       <section className={styles.v4TopHero} aria-labelledby="myfans-title">
         <div className={styles.v4TopHeroMedia}>
-          {video ? <video autoPlay muted loop playsInline preload="auto" src={video.public_url} aria-label={video.alt_text} />
+          {video ? <video autoPlay muted loop playsInline preload="auto" src={video.public_url} poster={myfansVideoPoster(video, data.assets)} aria-label={video.alt_text} />
             : <div className={styles.v4MediaFallback}><span>プレビュー動画はありません</span></div>}
           {video && <span className={styles.v4MediaLabel}>プレビュー ・ ミュート自動再生</span>}
         </div>

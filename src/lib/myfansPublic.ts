@@ -64,6 +64,13 @@ const MYFANS_VIDEO_POSTER_BY_FILENAME: Readonly<Record<string, string>> = {
   "asa-neback-1-1.mp4": "asa-neback-1-1-poster.jpg",
   "asa-chakui.mp4": "asa-chakui-poster.jpg",
 };
+const MYFANS_LOCAL_VIDEO_POSTER_BY_FILENAME: Readonly<Record<string, string>> = {
+  "07-asa-fella.mp4": "/myfans-posters/alain-07-asa-fella.jpg",
+  "yano-pv-01.mp4": "/myfans-posters/airi_yanooo-representative.jpg",
+  "mito-pv-01.mp4": "/myfans-posters/mitoakane-representative.jpg",
+  "x-2128435549103100025-site.mp4": "/myfans-posters/msr_466-representative.jpg",
+  "x-2128435549103100025-web.mp4": "/myfans-posters/msr_466-representative.jpg",
+};
 
 export type MyfansWorkAffiliateLink = {
   post_id: string;
@@ -347,10 +354,22 @@ export function planData(snapshot: MyfansCreatorSnapshot | undefined) {
   const value = snapshot?.plan_composition;
   if (!value || typeof value !== "object" || Array.isArray(value)) return { label: "公式ページで確認", unitPrice: null as number | null, includedWorks: null as number | null };
   const plan = value as Record<string, unknown>;
+  const nestedPlans = Array.isArray(plan.plans)
+    ? plan.plans.filter((candidate): candidate is Record<string, unknown> => typeof candidate === "object" && candidate !== null && !Array.isArray(candidate))
+    : [];
+  const preferredPlan = nestedPlans.find((candidate) => /おすすめ/.test(String(candidate.name ?? candidate.display_text ?? "")))
+    ?? nestedPlans.find((candidate) => typeof candidate.displayed_price === "string" && !/¥\s*0(?:\s|\/)/.test(candidate.displayed_price))
+    ?? nestedPlans[0];
+  const nestedLabel = typeof preferredPlan?.displayed_price === "string" ? preferredPlan.displayed_price : null;
   const label = typeof plan.plan_price_band === "string" && plan.plan_price_band.trim()
     ? plan.plan_price_band.trim()
-    : "公式ページで確認";
-  const monthlyPrice = typeof plan.monthly_price === "number" ? plan.monthly_price : typeof plan.price === "number" ? plan.price : null;
+    : nestedLabel?.trim()
+      ? nestedLabel.trim().replace(/\s+/g, " ")
+      : "公式ページで確認";
+  const nestedMonthlyPrice = nestedLabel?.match(/¥\s*([\d,]+)/)?.[1].replace(/,/g, "");
+  const monthlyPrice = typeof plan.monthly_price === "number" ? plan.monthly_price
+    : typeof plan.price === "number" ? plan.price
+      : nestedMonthlyPrice ? Number(nestedMonthlyPrice) : null;
   const planCards = Array.isArray(plan.plans) ? plan.plans : [];
   const cardCount = planCards.find((candidate) => candidate && typeof candidate === "object"
     && typeof (candidate as Record<string, unknown>).included_count === "number") as Record<string, unknown> | undefined;
@@ -360,7 +379,9 @@ export function planData(snapshot: MyfansCreatorSnapshot | undefined) {
     ? plan.included_work_count
     : typeof plan.works_count === "number"
       ? plan.works_count
-      : null;
+      : typeof plan.post_count === "number"
+        ? plan.post_count
+        : typeof preferredPlan?.included_count === "number" ? preferredPlan.included_count : null;
   return {
     label,
     unitPrice: monthlyPrice !== null && includedWorks && includedWorks > 0 ? Math.round(monthlyPrice / includedWorks) : null,
@@ -462,11 +483,14 @@ export function latestAssets(data: MyfansPublicData, creatorId: number) {
     && !(creatorId === 198 && asset.asset_key.endsWith("/post4-cut.mp4"))
     && !(creatorId === 194 && asset.asset_key.endsWith("/x-2128435549103100025-web.mp4"))
     && !(creatorId === 27 && /\/(?:asa-neback-1-1|asa-chakui)-poster\.jpg$/i.test(asset.asset_key))
+    && !asset.asset_key.endsWith("-poster.jpg")
     && !asset.asset_key.endsWith("/maichan-hero-poster.jpg")) : [];
 }
 
 export function myfansVideoPoster(asset: MyfansPublicAsset, allAssets: MyfansPublicAsset[]) {
   const videoFilename = asset.asset_key.split("/").at(-1) ?? "";
+  const localPoster = MYFANS_LOCAL_VIDEO_POSTER_BY_FILENAME[videoFilename];
+  if (localPoster) return localPoster;
   const posterFilename = MYFANS_VIDEO_POSTER_BY_FILENAME[videoFilename];
   if (!posterFilename) return undefined;
   const creatorPrefix = asset.asset_key.slice(0, asset.asset_key.lastIndexOf("/"));

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import styles from "../../myfans.module.css";
+import { myfansPlanPriceRecord } from "@/lib/myfansPlanPrice";
 import {
   getMyfansPublicData,
   latestAssets,
@@ -12,10 +13,8 @@ import {
   myfansAffiliateProfileUrl,
   myfansHandle,
   myfansRecentWorkUrl,
-  planData,
-  planPriceHistory,
+  myfansVideoPoster,
   pricedCreatorWorks,
-  creatorMonthlyPrice,
   creatorSingleSaleCount,
   type MyfansPublicAsset,
   type MyfansPublicCreator,
@@ -64,16 +63,16 @@ function SiteHeader() {
   </header>;
 }
 
-function CreatorHero({ creator, handle, asset, priceLabel, snapshotDate }: {
+function CreatorHero({ creator, handle, asset, allAssets, planPrice }: {
   creator: MyfansPublicCreator;
   handle: string;
   asset?: MyfansPublicAsset;
-  priceLabel: string | null;
-  snapshotDate: string | null;
+  allAssets: MyfansPublicAsset[];
+  planPrice: ReturnType<typeof myfansPlanPriceRecord>;
 }) {
   return <section className={styles.v4Hero} aria-labelledby="creator-title">
     <div className={styles.v4HeroMedia}>
-      {asset ? <video autoPlay muted loop playsInline preload="auto" src={asset.public_url} aria-label={asset.alt_text} />
+      {asset ? <video autoPlay muted loop playsInline preload="auto" src={asset.public_url} poster={myfansVideoPoster(asset, allAssets)} aria-label={asset.alt_text} />
         : <div className={styles.v4MediaFallback}><span>動画プレビューはありません</span></div>}
       {asset && <span className={styles.v4MediaLabel}>代表動画 ・ ミュート自動再生</span>}
     </div>
@@ -84,8 +83,8 @@ function CreatorHero({ creator, handle, asset, priceLabel, snapshotDate }: {
       <p className={styles.v4Lead}>作品のプレビューと、確認できたプラン情報をまとめています。</p>
       <div className={styles.v4PriceCallout}>
         <span>記録されたプラン価格</span>
-        <strong>{priceLabel ?? "公式ページで確認"}</strong>
-        <small>記録日：{dateLabel(snapshotDate)} ・ 最新条件は加入前に公式ページでご確認ください。</small>
+        <strong>{planPrice?.label ?? "公式ページで確認"}</strong>
+        <small>{planPrice?.note ? `${planPrice.note} ・ ` : ""}記録日：{dateLabel(planPrice?.snapshotDate)} ・ 最新条件は加入前に公式ページでご確認ください。</small>
       </div>
     </div>
   </section>;
@@ -98,12 +97,10 @@ function WorkCard({ work, creator, links, badge }: {
   badge: string;
 }) {
   return <article className={styles.v4WorkCard} id={workAnchor(work.external_work_key)}>
-    <div className={styles.v4WorkThumb} aria-hidden="true"><span>作品プレビュー素材なし</span></div>
     <div className={styles.v4WorkBody}>
       <span className={styles.v4WorkBadge}>{badge}</span>
       <h3>{work.title}</h3>
-      <p>公開日：未確認</p>
-      <p>いいね：{work.likes_count === null ? "記録なし" : work.likes_count.toLocaleString("ja-JP")}</p>
+      {work.price !== null && <p>単品 {`¥${work.price.toLocaleString("ja-JP")}`}</p>}
       <a href={myfansRecentWorkUrl(creator, work, links)} target="_blank" rel="nofollow sponsored noopener noreferrer">
         公式の作品ページを見る ↗
       </a>
@@ -118,6 +115,7 @@ function WorkGrid({ title, works, creator, links, badge }: {
   links: MyfansWorkAffiliateLink[];
   badge: string;
 }) {
+  if (works.length === 0) return null;
   return <section className={styles.v4Section}>
     <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>WORKS</p><h2>{title}</h2></div><span>{works.length}件を掲載</span></div>
     {works.length ? <div className={styles.v4WorkGrid}>{works.map((work) => <WorkCard key={work.external_work_key} work={work} creator={creator} links={links} badge={badge} />)}</div>
@@ -159,9 +157,7 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
 
   const handle = myfansHandle(creator);
   const snapshot = latestCreatorSnapshot(data, creator.id);
-  const plan = planData(snapshot);
-  const monthlyPrice = creatorMonthlyPrice(snapshot);
-  const planPriceLabel = monthlyPrice?.label ?? plan.label;
+  const planPrice = myfansPlanPriceRecord(snapshot);
   const includedCount = planIncludedCount(snapshot);
   const singleSaleCount = creatorSingleSaleCount(snapshot);
   const capture = latestCaptureRun(data, creator.id);
@@ -169,34 +165,29 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
   const assets = latestAssets(data, creator.id);
   const heroAsset = getHeroAsset(assets, handle);
   const profileUrl = handle.toLowerCase() === "runa_06" ? null : myfansAffiliateProfileUrl(creator);
-  const priceHistory = planPriceHistory(data, creator.id);
   const singleWorks = pricedCreatorWorks(data, creator.id);
+  const singleSample = newest.find((work) => work.price !== null) ?? popular.find((work) => work.price !== null) ?? singleWorks[0];
   const gacha = latestGachaSnapshot(data, creator.id);
 
   return <main className={`${styles.page} ${styles.v4Page}`}>
     <SiteHeader />
     <div className={styles.v4Wrap}>
       <div className={styles.breadcrumb}><Link href="/myfans">myfans</Link><span aria-hidden="true">/</span><span>{creator.display_name}</span></div>
-      <CreatorHero creator={creator} handle={handle} asset={heroAsset} priceLabel={planPriceLabel} snapshotDate={snapshot?.snapshot_date ?? null} />
+      <CreatorHero creator={creator} handle={handle} asset={heroAsset} allAssets={data.assets} planPrice={planPrice} />
 
-      {(monthlyPrice !== null || includedCount !== null || singleSaleCount !== null || planPriceLabel !== "公式ページで確認") && <section className={styles.v4Section}>
+      {(includedCount !== null || singleSaleCount !== null) && <section className={styles.v4Section}>
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>PLAN & COST</p><h2>プランで見られる範囲</h2></div></div>
         <div className={styles.v4FactGrid}>
-          {planPriceLabel !== "公式ページで確認" && <article><span>プラン価格</span><strong>{planPriceLabel}</strong><small>記録日：{dateLabel(snapshot?.snapshot_date)}</small></article>}
           {includedCount !== null && <article><span>プランで見られる本数</span><strong>{`${includedCount.toLocaleString("ja-JP")}本`}</strong><small>プラン表示に含まれる本数</small></article>}
           {singleSaleCount !== null && <article><span>単品販売の件数</span><strong>{singleSaleCount.toLocaleString("ja-JP")}件</strong><small>プロフィールの単品販売タブに表示された件数</small></article>}
         </div>
-        {priceHistory.length > 0 && <div className={styles.v4PriceHistory}>
-          <h3>プラン価格の記録</h3>
-          <ul className={styles.historyList}>{priceHistory.map((item) => <li key={item.date}><time dateTime={item.date}>{dateLabel(item.date)}</time><strong>¥{item.price.toLocaleString("ja-JP")}</strong></li>)}</ul>
-        </div>}
       </section>}
 
       <section className={styles.v4Section}>
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>WAYS TO JOIN</p><h2>単品とプラン、2つの入り方</h2></div></div>
         <div className={styles.v4Ways}>
-          <article><h3>単品で試す</h3><strong>買い切り</strong><p>作品ごとの価格と販売状況は、公式ページでご確認ください。</p></article>
-          <article><h3>プランで見る</h3><strong>{planPriceLabel === "公式ページで確認" ? "価格未確認" : planPriceLabel}</strong><p>対象作品と加入直後の閲覧範囲を、加入前にご確認ください。</p></article>
+          <article><h3>単品で試す</h3><strong>{singleSample?.price != null ? `¥${singleSample.price.toLocaleString("ja-JP")}` : "作品ごとに購入"}</strong><p>{singleSample ? `「${singleSample.title}」の単品価格記録。` : "作品ごとの価格と販売状況は、公式ページでご確認ください。"}</p></article>
+          <article><h3>プランで見る</h3><strong>複数の作品をまとめて見る</strong><p>上部に記録価格を表示しています。加入前に対象作品と閲覧条件をご確認ください。</p></article>
         </div>
       </section>
 
