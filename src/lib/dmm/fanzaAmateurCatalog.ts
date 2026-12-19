@@ -297,7 +297,7 @@ async function loadFanzaAmateurHomeSections() {
 const getCachedFanzaAmateurHomeSections = unstable_cache(
   loadFanzaAmateurHomeSections,
   ["fanza-amateur-home-sections-v2-weekly-price-snapshots"],
-  { revalidate: 10_800, tags: ["fanza-amateur-home", "fanza-amateur-catalog"] },
+  { revalidate: false, tags: ["fanza-amateur-home", "fanza-amateur-catalog"] },
 );
 
 export async function getFanzaAmateurHomeSections() {
@@ -751,7 +751,7 @@ async function loadFanzaAmateurTaxonomyRows(kind: "genre" | "maker") {
 const getCachedFanzaAmateurTaxonomyRows = unstable_cache(
   loadFanzaAmateurTaxonomyRows,
   ["fanza-amateur-taxonomy-rows-v1"],
-  { revalidate: 86_400, tags: ["fanza-amateur-taxonomy", "fanza-amateur-catalog"] },
+  { revalidate: false, tags: ["fanza-amateur-taxonomy", "fanza-amateur-catalog"] },
 );
 
 export async function getFanzaAmateurGenreNames() {

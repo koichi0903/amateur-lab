@@ -12,7 +12,7 @@ import { buildInsightsForWorks, type HomePriceInsightWork } from "@/lib/getHomeP
 import FanzaStyleWorkCard from "@/components/catalog/FanzaStyleWorkCard";
 import { sortTrendingWorks } from "@/lib/trendingRanking";
 
-export const revalidate = 86400;
+export const revalidate = false;
 
 const rankingTypes = {
   overall: { label: "総合", title: "FANZA人気作品ランキング", description: "FANZAで注目されている作品を、価格・レビュー・販売状況とあわせて比較できます。" },

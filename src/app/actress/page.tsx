@@ -12,7 +12,7 @@ import { pageMetadata } from "@/lib/seo";
 import { getActressProfiles, type ActressProfile } from "@/lib/catalog/actressProfiles";
 import WorkCategorySwitch from "@/components/catalog/WorkCategorySwitch";
 
-export const revalidate = 43200;
+export const revalidate = false;
 
 const ACTRESS_SORTS = [
   "count-desc", "count-asc", "birthday-desc", "birthday-asc",

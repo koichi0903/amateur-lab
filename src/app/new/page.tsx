@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import type { Work } from "@/types/work";
 import { pageMetadata } from "@/lib/seo";
 
-export const revalidate = 1800;
+export const revalidate = false;
 type NewParams = { page?: string };
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<NewParams> }): Promise<Metadata> {

@@ -2,7 +2,7 @@ import {
   getSitemapResponse,
 } from "@/lib/seoSitemap";
 
-export const revalidate = 86400;
+export const revalidate = false;
 // Sitemap entries depend on the runtime catalog. Do not query Supabase while
 // producing the application build; serve the same sitemap from the server.
 

@@ -22,7 +22,7 @@ import {
   type MyfansWorkSnapshot,
 } from "@/lib/myfansPublic";
 
-export const revalidate = 300;
+export const revalidate = false;
 
 type PageProps = { params: Promise<{ id: string }> };
 

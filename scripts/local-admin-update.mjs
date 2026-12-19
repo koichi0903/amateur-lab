@@ -73,18 +73,19 @@ const TASK_GROUPS = {
 };
 
 const REVALIDATION_PATHS_BY_TASK = {
-  "reserve-full": ["/", "/new", "/ranking", "/features", "/actress", "/genre", "/maker", "/sitemap.xml"],
-  reserve: ["/", "/new", "/ranking", "/features", "/actress", "/genre", "/maker", "/sitemap.xml"],
-  new: ["/", "/new", "/ranking", "/features", "/actress", "/genre", "/maker", "/sitemap.xml"],
-  "semi-new": ["/", "/new", "/ranking", "/features", "/actress", "/genre", "/maker", "/sitemap.xml"],
-  old: ["/", "/new", "/ranking", "/features", "/actress", "/genre", "/maker", "/sitemap.xml"],
-  sale: ["/", "/sale", "/deals", "/ranking", "/feed", "/sitemap.xml"],
-  "ended-sale": ["/", "/sale", "/deals", "/ranking", "/feed", "/sitemap.xml"],
-  "missing-prices": ["/", "/sale", "/deals", "/ranking", "/feed", "/sitemap.xml"],
-  "amateur-limited-time-sale": ["/amateur/sale"],
+  "reserve-full": ["/", "/new", "/ranking", "/features", "/actress", "/amateur", "/amateur/actress", "/api/amateur", "/genre", "/maker", "/sitemap.xml", "/sitemaps/[name]"],
+  reserve: ["/", "/new", "/ranking", "/features", "/actress", "/amateur", "/amateur/actress", "/api/amateur", "/genre", "/maker", "/sitemap.xml", "/sitemaps/[name]"],
+  new: ["/", "/new", "/ranking", "/features", "/actress", "/amateur", "/amateur/actress", "/api/amateur", "/genre", "/maker", "/sitemap.xml", "/sitemaps/[name]"],
+  "semi-new": ["/", "/new", "/ranking", "/features", "/actress", "/amateur", "/amateur/actress", "/api/amateur", "/genre", "/maker", "/sitemap.xml", "/sitemaps/[name]"],
+  old: ["/", "/new", "/ranking", "/features", "/actress", "/amateur", "/amateur/actress", "/api/amateur", "/genre", "/maker", "/sitemap.xml", "/sitemaps/[name]"],
+  sale: ["/", "/sale", "/sale/value/[slug]", "/deals", "/ranking", "/feed", "/amateur", "/amateur/actress", "/api/amateur", "/sitemap.xml", "/sitemaps/[name]"],
+  "ended-sale": ["/", "/sale", "/sale/value/[slug]", "/deals", "/ranking", "/feed", "/amateur", "/amateur/actress", "/api/amateur", "/sitemap.xml", "/sitemaps/[name]"],
+  "missing-prices": ["/", "/sale", "/sale/value/[slug]", "/deals", "/ranking", "/feed", "/sitemap.xml", "/sitemaps/[name]"],
+  "amateur-limited-time-sale": ["/amateur", "/amateur/actress", "/api/amateur", "/amateur/sale", "/sitemap.xml", "/sitemaps/[name]"],
+  "amateur-api-catalog": ["/amateur", "/amateur/actress", "/api/amateur", "/sitemap.xml", "/sitemaps/[name]"],
   review: ["/", "/ranking", "/features", "/actress", "/genre", "/maker"],
-  ranking: ["/", "/ranking", "/features", "/actress", "/genre", "/maker"],
-  score: ["/", "/ranking", "/features", "/actress", "/genre", "/maker"],
+  ranking: ["/", "/ranking", "/features", "/actress", "/amateur", "/amateur/actress", "/api/amateur", "/sitemap.xml", "/sitemaps/[name]", "/genre", "/maker"],
+  score: ["/", "/ranking", "/features", "/actress", "/amateur", "/amateur/actress", "/api/amateur", "/sitemap.xml", "/sitemaps/[name]", "/genre", "/maker"],
 };
 const changedProductIds = new Set();
 const changedCachePaths = new Set();

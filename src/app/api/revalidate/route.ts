@@ -12,9 +12,11 @@ const ALLOWED_PATHS = new Set([
   "/ranking",
   "/features",
   "/actress",
+  "/actress/[name]",
   "/genre",
   "/maker",
   "/amateur",
+  "/amateur/actress",
   "/amateur/search",
   "/amateur/sale",
   "/amateur/personal-pick",
@@ -25,9 +27,13 @@ const ALLOWED_PATHS = new Set([
   "/amateur/genre/[name]",
   "/amateur/maker/[name]",
   "/sale",
+  "/sale/value/[slug]",
   "/deals",
   "/feed",
   "/sitemap.xml",
+  "/sitemaps/[name]",
+  "/myfans",
+  "/myfans/creators/[id]",
 ]);
 
 function isAuthorized(request: NextRequest, expectedToken: string): boolean {
@@ -66,17 +72,19 @@ export async function POST(request: NextRequest) {
   if (!payload || typeof payload !== "object") {
     return NextResponse.json({ success: false, message: "Invalid JSON body" }, { status: 400 });
   }
-  const input = payload as { workIds?: unknown; productIds?: unknown; actressNames?: unknown; paths?: unknown };
+  const input = payload as { workIds?: unknown; productIds?: unknown; actressNames?: unknown; paths?: unknown; full?: unknown };
   const workIds = input.workIds ?? [];
   const productIds = input.productIds ?? [];
   const actressNames = input.actressNames ?? [];
   const paths = input.paths ?? [];
+  const full = input.full === true;
   if (!Array.isArray(workIds) || !Array.isArray(productIds) ||
       !Array.isArray(actressNames) || !Array.isArray(paths) ||
       workIds.length + productIds.length + actressNames.length + paths.length > MAX_ITEMS ||
       !workIds.every(isWorkId) || !productIds.every(isWorkId) ||
       !actressNames.every(isActressName) ||
-      !paths.every((path) => typeof path === "string" && ALLOWED_PATHS.has(path))) {
+      !paths.every((path) => typeof path === "string" && ALLOWED_PATHS.has(path)) ||
+      (input.full !== undefined && typeof input.full !== "boolean")) {
     return NextResponse.json(
       { success: false, message: "Expected valid workIds, productIds, actressNames, and allowed paths arrays (maximum 5000 items)" },
       { status: 400 },
@@ -123,13 +131,19 @@ export async function POST(request: NextRequest) {
     const path = `/actress/${encodeURIComponent(name)}`;
     revalidatePath(path);
   }
-  for (const path of new Set(paths as string[])) {
+  const requestedPaths = new Set<string>([
+    ...(paths as string[]),
+    ...(full ? ALLOWED_PATHS : []),
+  ]);
+  for (const path of requestedPaths) {
     if (path.includes("[")) revalidatePath(path, "page");
     else revalidatePath(path);
   }
   for (const tag of workTags) revalidateTag(tag, { expire: 0 });
+  if (requestedPaths.has("/sitemap.xml") || requestedPaths.has("/sitemaps/[name]")) {
+    revalidateTag("seo-sitemap-rendered", { expire: 0 });
+  }
 
-  const requestedPaths = new Set(paths as string[]);
   if (requestedPaths.has("/amateur/sale")) {
     revalidateTag("fanza-amateur-catalog", { expire: 0 });
   }
@@ -144,7 +158,7 @@ export async function POST(request: NextRequest) {
     success: true,
     workCount: uniqueResolvedWorkIds.length,
     actressCount: uniqueResolvedActressNames.length,
-    pathCount: new Set(paths as string[]).size,
+    pathCount: requestedPaths.size,
     tagCount: workTags.size,
   });
 }

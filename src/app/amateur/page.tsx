@@ -7,8 +7,7 @@ import AmateurHomeSections from "@/components/catalog/AmateurHomeSections";
 import { getFanzaAmateurHomeSections } from "@/lib/dmm/fanzaAmateurCatalog";
 import { pageMetadata } from "@/lib/seo";
 
-// Refresh the landing page every three hours so ended campaigns disappear without hourly churn.
-export const revalidate = 10_800;
+export const revalidate = false;
 
 export const metadata: Metadata = pageMetadata({
   title: "FANZA素人作品｜人気・セール・新着 | 発掘LAB",

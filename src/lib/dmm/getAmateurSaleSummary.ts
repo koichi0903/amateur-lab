@@ -79,6 +79,6 @@ export const getAmateurSaleSummary = unstable_cache(async () => {
   }
   return summarizeAmateurSales(sales, minima);
 }, ["fanza-amateur-mobile-sale-summary-v1"], {
-  revalidate: 900,
+  revalidate: false,
   tags: ["fanza-amateur-home", "fanza-amateur-catalog"],
 });

@@ -12,7 +12,7 @@ import { getActiveSaleValueCampaign } from "@/lib/saleValueCampaigns";
 import { normalizeAffiliateUrlsForSite } from "@/lib/dmm/siteAffiliateUrl";
 
 const PAGE_SIZE = 24;
-export const revalidate = 86400;
+export const revalidate = false;
 
 type SaleParams = {
   page?: string;

@@ -1,6 +1,6 @@
 import { getSitemapResponse } from "@/lib/seoSitemap";
 
-export const revalidate = 21600;
+export const revalidate = false;
 
 type SitemapRouteContext = {
   params: Promise<{ name: string }>;

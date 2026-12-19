@@ -40,7 +40,6 @@ type SitemapWork = {
 const PAGE_SIZE = 1000;
 const AMATEUR_ACTRESS_PAGE_SIZE = 1000;
 const WORK_SITEMAP_ID_RANGE = 5000;
-const CACHE_CONTROL = "public, s-maxage=21600, stale-while-revalidate=86400";
 const staticEntries: SitemapEntry[] = [
   { url: SITE_URL, changeFrequency: "daily", priority: 1 },
   ...["ranking", "new", "sale", "deals", "discovery", "price-insights", "vr", "feed"].map((path) => ({
@@ -141,7 +140,7 @@ const getQualityWorkMaxId = unstable_cache(
     return typeof data?.[0]?.id === "number" ? data[0].id : 0;
   },
   ["seo-sitemap-quality-work-max-id-v3"],
-  { revalidate: 3600 },
+  { revalidate: 3600, tags: ["seo-sitemap-rendered"] },
 );
 
 const getQualityWorkPage = unstable_cache(
@@ -193,7 +192,7 @@ const getQualityWorkPage = unstable_cache(
     }));
   },
   ["seo-sitemap-quality-work-page-v4-id-range"],
-  { revalidate: 300 },
+  { revalidate: 300, tags: ["seo-sitemap-rendered"] },
 );
 
 type AmateurWorkSitemapRow = {
@@ -312,7 +311,7 @@ const getSitemapIndexPaths = unstable_cache(
     ];
   },
   ["seo-sitemap-index-paths-v3-id-range"],
-  { revalidate: 3600 },
+  { revalidate: 3600, tags: ["seo-sitemap-rendered"] },
 );
 
 export function getStaticSitemapEntries(): SitemapEntry[] {
@@ -675,7 +674,7 @@ const getCachedSitemapXml = unstable_cache(
     };
   },
   ["seo-sitemap-rendered-xml-v7-entity-lastmod"],
-  { revalidate: 21_600, tags: ["seo-sitemap-rendered"] },
+  { revalidate: false, tags: ["seo-sitemap-rendered"] },
 );
 
 type CachedSitemapDocument = { compressedXml: string; generatedAt: number };
@@ -781,7 +780,6 @@ function xmlResponse(xml: string): Response {
   return new Response(xml, {
     headers: {
       "Content-Type": "application/xml; charset=utf-8",
-      "Cache-Control": CACHE_CONTROL,
     },
   });
 }
