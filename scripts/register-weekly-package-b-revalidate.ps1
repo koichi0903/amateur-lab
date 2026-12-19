@@ -18,6 +18,13 @@ $action = New-ScheduledTaskAction `
     -Argument "$hiddenVbs $cmd" `
     -WorkingDirectory $repoDir
 $trigger = New-ScheduledTaskTrigger -Weekly -WeeksInterval 1 -DaysOfWeek Sunday -At "15:30"
+$today = (Get-Date).Date
+$daysUntilSunday = ([int][DayOfWeek]::Sunday - [int]$today.DayOfWeek + 7) % 7
+$firstRun = $today.AddDays($daysUntilSunday).AddHours(15).AddMinutes(30)
+if ($today.DayOfWeek -eq [DayOfWeek]::Sunday -or $firstRun -le (Get-Date)) {
+    $firstRun = $firstRun.AddDays(7)
+}
+$trigger.StartBoundary = $firstRun.ToString("s")
 $settings = New-ScheduledTaskSettingsSet `
     -StartWhenAvailable `
     -MultipleInstances IgnoreNew `
