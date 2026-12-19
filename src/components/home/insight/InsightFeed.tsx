@@ -20,14 +20,14 @@ export default function InsightFeed({ insights, lastUpdatedAt }: { insights: Ins
         minute: "2-digit",
         timeZone: "Asia/Tokyo",
       }).format(new Date(lastUpdatedAt))
-    : "毎日10:30頃に更新";
+    : "作品情報を掲載しています";
 
   return (
     <section id="daily-discovery" className="mx-auto mt-14 max-w-[1500px] scroll-mt-28 px-4 sm:px-6 lg:px-8">
       <div className="mb-6 flex items-end justify-between gap-4">
         <div>
           <p className="text-sm font-black text-pink-700">最終更新 {updatedLabel}</p>
-          <h2 className="mt-2 text-2xl font-black sm:text-3xl">今日のAI発掘</h2>
+          <h2 className="mt-2 text-2xl font-black sm:text-3xl">今日のおすすめ</h2>
         </div>
         <div className="flex items-center gap-4"><span className="hidden text-xs font-bold text-slate-400 sm:block">価格・評価・人気推移を比較</span><Link href="/discovery" className="shrink-0 text-xs font-black text-pink-600">もっと見る →</Link></div>
       </div>
@@ -38,7 +38,7 @@ export default function InsightFeed({ insights, lastUpdatedAt }: { insights: Ins
         </div>
       ) : (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-          本日のAI発掘を準備しています。
+          おすすめ作品を準備しています。
         </div>
       )}
     </section>

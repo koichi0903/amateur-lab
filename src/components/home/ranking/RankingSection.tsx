@@ -23,7 +23,7 @@ export default function RankingSection({
     <section className={tone === "slate" ? "bg-slate-50 py-16" : "bg-white py-16"}>
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
         <HomeSectionHeader eyebrow={eyebrow} title={title} href={moreHref} />
-        <p className="mb-6 text-base leading-7 text-slate-700">FANZA順位・前回観測からの上昇幅・レビュー数で選定しています。</p>
+        <p className="mb-6 text-base leading-7 text-slate-700">価格・割引・レビューを見比べて、気になる作品を探せます。</p>
         {visibleWorks.length ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
             {visibleWorks.map((work, index) => <div key={work.id} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}><FanzaStyleWorkCard key={work.id} work={work} sourcePage="home" itemListName={title === "注目ランキング" ? "home-ranking" : title === "VR人気ランキング" ? "home-vr-ranking" : "home-ranking"} rank={index + 1} insight={priceInsightsByWorkId?.get(work.id)} homeLayout /></div>)}

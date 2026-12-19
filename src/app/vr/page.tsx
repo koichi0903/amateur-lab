@@ -77,7 +77,7 @@ export default async function VrPage({ searchParams }: { searchParams: Promise<V
               {works.map((work, index) => <FanzaStyleWorkCard key={work.id} work={work} sourcePage="ranking" rank={(page - 1) * pageSize + index + 1} />)}
             </div>
           ) : (
-            <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-12 text-center font-black">VR作品を集計中です</div>
+            <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-12 text-center font-black">現在表示できるVR作品はありません</div>
           )}
           {totalPages > 1 && <nav aria-label="VRランキングのページ送り" className="mt-10 flex items-center justify-center gap-3">
             {page > 1 && <Link href={pageHref(page - 1)} className="rounded-full border border-slate-200 bg-white px-5 py-3 text-sm font-black">← 前へ</Link>}

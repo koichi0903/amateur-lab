@@ -129,14 +129,6 @@ export async function ActressDetailPage({ actressName, currentPage }: { actressN
   }));
   const priceInsights = priceInsightMeasurement.insights;
   const priceInsightsByWorkId = new Map(priceInsights.map((insight) => [insight.id, insight]));
-  const worksWithMultiDayPriceHistory = priceInsights.filter((insight) => {
-    const observedDates = new Set(
-      insight.priceHistory
-        .filter((point) => !point.isCurrent)
-        .map((point) => point.changedAt.slice(0, 10)),
-    );
-    return observedDates.size >= 2;
-  }).length;
   const featuredWork = selectActressMobileFeature([...new Map([...works, ...contextWorks].map((work) => [work.id, work])).values()], priceInsightsByWorkId, observedAt);
   const isPriceHistoryPilot = false;
   const priceHistoryFeatures = isPriceHistoryPilot
@@ -171,31 +163,29 @@ export async function ActressDetailPage({ actressName, currentPage }: { actressN
         </div>
       </div>
       <p className="mt-3 border-t border-slate-100 pt-3 text-sm leading-6 text-slate-600 sm:mt-5 sm:pt-4">出演作品は全{totalCount.toLocaleString("ja-JP")}作品。最新作品や価格・レビュー情報を見ながら、作品を比較できます。</p>
-      {worksWithMultiDayPriceHistory > 0 && <p className="mt-3 hidden rounded-lg bg-pink-50 px-4 py-3 text-sm leading-6 text-slate-700 sm:block">高コスパ作品とこのページの作品一覧（最大{insightCandidates.length}作品）のうち、各作品の初期表示の販売形式・配信期間で90日以内に異なる2日以上の価格記録を比べられる作品は<strong className="text-pink-700"> {worksWithMultiDayPriceHistory}作品</strong>です。記録のない期間の価格は分かりません。</p>}
     </section>
     {integratedSummary && <IntegratedActressSection actressName={actressName} />}
     {currentPage === 1 && <ActressMakerHubLinks actressName={actressName} />}
     {isPriceHistoryPilot && <section aria-labelledby="actress-price-history" className="mt-6 rounded-xl border border-amber-200 bg-white p-4 shadow-sm sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div><p className="text-xs font-black tracking-wide text-amber-700">PRICE HISTORY · 90 DAYS</p><h2 id="actress-price-history" className="mt-1 text-lg font-black sm:text-xl">価格履歴から見る買い時</h2></div>
-        <span className="text-xs font-bold text-slate-500">通常作品の代表例・{insightCandidates.length}作品／履歴{priceInsightMeasurement.historyRowCount}件を確認</span>
+        <span className="text-xs font-bold text-slate-500">過去90日の価格推移</span>
       </div>
       {priceHistoryFeatures.length ? <div className="mt-4 grid gap-3 lg:grid-cols-3">
         {priceHistoryFeatures.map((insight) => {
           const gap = Math.max(0, insight.currentPrice - insight.low90Price);
-          const saleDays = [...new Set(insight.priceHistory.filter((point) => !point.isCurrent && point.priceKind === "sale").map((point) => point.changedAt.slice(0, 10)))];
-          const intervals = saleDays.slice(1).map((day, index) => Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${saleDays[index]}T00:00:00Z`)) / 86400000));
-          const medianInterval = intervals.length ? [...intervals].sort((a, b) => a - b)[Math.floor(intervals.length / 2)] : null;
+          const latestPriceRecordAt = insight.priceHistory.reduce<string | null>((latest, point) => !latest || point.changedAt > latest ? point.changedAt : latest, null);
+          const latestPriceRecordDate = latestPriceRecordAt ? new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric" }).format(new Date(latestPriceRecordAt)) : "未確認";
+          const priceRecordIsStale = latestPriceRecordAt != null && Date.now() - Date.parse(latestPriceRecordAt) > 30 * 24 * 60 * 60 * 1000;
           return <article key={insight.id} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
             <h3 className="line-clamp-2 min-h-10 text-sm font-black">{insight.title}</h3>
             <p className="mt-1 text-[11px] font-bold text-slate-500">{insight.seriesDisplayName}{insight.seriesPeriod ? `［${insight.seriesPeriod}］` : ""}</p>
-            <div className="mt-2 flex items-baseline justify-between gap-2"><span className="text-sm font-bold">現在 ¥{insight.currentPrice.toLocaleString("ja-JP")}</span><span className="text-xs font-black text-pink-700">記録最安 ¥{insight.low90Price.toLocaleString("ja-JP")}{gap ? `・差 ¥${gap.toLocaleString("ja-JP")}` : "・最安値タイ"}</span></div>
+            <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2"><span className="text-sm font-bold">{priceRecordIsStale ? "価格記録時点" : "価格"} ¥{insight.currentPrice.toLocaleString("ja-JP")}（{priceRecordIsStale ? "記録日" : "価格記録日"}：{latestPriceRecordDate}）</span><span className="text-xs font-black text-pink-700">記録最安 ¥{insight.low90Price.toLocaleString("ja-JP")}{gap ? `・差 ¥${gap.toLocaleString("ja-JP")}` : "・最安値タイ"}</span></div>
             <div className="mt-2 rounded-md border border-slate-200 bg-white p-2"><MiniPriceHistoryChart points={insight.priceHistory} windowStartAt={insight.priceWindowStartAt} windowEndAt={insight.priceWindowEndAt} lowPrice={insight.low90Price} currentPrice={insight.currentPrice} variant="compact" /></div>
-            <p className="mt-2 text-[11px] leading-4 text-slate-600">90日内の同一系列価格記録 {insight.priceHistory.filter((point) => !point.isCurrent).length}件。セール価格の観測日 {saleDays.length}日{medianInterval !== null ? `・観測日の間隔中央値 約${medianInterval}日` : ""}。記録の間隔は開催周期を保証しないため、次回日程は予測しません。</p>
           </article>;
         })}
-      </div> : <p className="mt-3 rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-600">対象候補の90日価格履歴を十分に確認できませんでした。価格推移・セール間隔は表示していません。</p>}
-      <p className="mt-3 text-xs leading-5 text-slate-500">作品一覧と高コスパ候補の一部を対象にした表示です。全作品の集計ではありません。価格は作品ごとに同じ販売形式・視聴期間の履歴だけを比較し、欠けた記録期間の価格は不明です。</p>
+      </div> : <p className="mt-3 rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-600">価格推移を表示できません。</p>}
+      <p className="mt-3 text-xs leading-5 text-slate-500">価格やセール情報は変わることがあります。購入前にFANZA公式ページで最新情報をご確認ください。</p>
     </section>}
     {featuredWork && <section aria-labelledby="actress-mobile-feature" className="mt-3 rounded-lg border border-pink-200 bg-white p-3 shadow-sm sm:hidden">
       <h2 id="actress-mobile-feature" className="mb-2 text-xs font-bold text-slate-600">この女優の代表作</h2>
@@ -210,10 +200,6 @@ export async function ActressDetailPage({ actressName, currentPage }: { actressN
         <span aria-hidden="true" className="shrink-0 text-lg font-bold text-pink-700">›</span>
       </TrackedWorkLink>
     </section>}
-    {worksWithMultiDayPriceHistory > 0 && <details className="mt-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 sm:hidden">
-      <summary className="cursor-pointer font-bold">価格記録について</summary>
-      <p className="mt-2 leading-5">直近90日で同じ販売形式・視聴期間の価格を2日以上比較できるのは{worksWithMultiDayPriceHistory}作品です。記録のない日の価格は不明です。</p>
-    </details>}
 
     {highCostWorks.length > 0 && <section className="mt-8"><SectionTitle title="高コスパ作品" count={highCostWorks.length} color="amber" /><div className={topWorkGridClass}>{highCostWorks.map((work) => <FanzaStyleWorkCard key={`cost-${work.id}`} work={work} sourcePage="actress" insight={priceInsightsByWorkId.get(work.id)} recordedLow={recordedLowsByWorkId.get(work.id)} showScheduledRelease />)}</div></section>}
     {normalizedIntegratedPage?.error ? <div className="mt-10 rounded-lg border border-amber-200 bg-amber-50 p-8 text-center text-sm font-bold text-amber-900">統合した作品一覧を読み込めませんでした。</div> : normalizedIntegratedPage ? <IntegratedActressWorksSection actressName={actressName} currentPage={currentPage} rows={normalizedIntegratedPage.rows} totalCount={normalizedIntegratedPage.totalCount} recordedLowsByWorkId={recordedLowsByWorkId} /> : pageResult.error ? <div className="mt-10 rounded-lg border border-red-200 bg-white p-10 text-center font-black">作品を読み込めませんでした</div> : works.length > 0 && <section className="mt-10"><SectionTitle title="出演作品一覧" count={totalCount} color="pink" /><div className={topWorkGridClass}>{works.map((work) => <div key={work.id} className="min-w-0"><span className="mb-1 inline-flex rounded bg-sky-100 px-2 py-1 text-[10px] font-black text-sky-800">FANZA通常</span><FanzaStyleWorkCard work={work} sourcePage="actress" insight={priceInsightsByWorkId.get(work.id)} recordedLow={recordedLowsByWorkId.get(work.id)} showScheduledRelease /></div>)}</div>{totalPages > 1 && <nav aria-label={`${actressName}の出演作品一覧のページ送り`} className="mt-8 flex items-center justify-center gap-3"><span className="text-xs font-bold text-slate-400">{currentPage} / {totalPages}</span>{currentPage < totalPages && <Link href={pageHref(currentPage + 1)} className="rounded bg-slate-950 px-5 py-3 text-sm font-black text-white hover:bg-pink-600">次のページ →</Link>}</nav>}</section>}

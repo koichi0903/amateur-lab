@@ -38,7 +38,7 @@ export default function ContactPage() {
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-950">
             <p className="font-black">お問い合わせ窓口を準備中です</p>
             <p className="mt-2 text-sm leading-7">
-              運営者がCONTACT_EMAIL、CONTACT_FROM_EMAIL、RESEND_API_KEYを設定すると、このページから安全に送信できるようになります。購入・決済に関する内容はFANZA公式サポートへお問い合わせください。
+              現在、お問い合わせフォームはご利用いただけません。購入・決済に関する内容はFANZA公式サポートへお問い合わせください。
             </p>
           </div>
         )}

@@ -99,7 +99,7 @@ export default async function PriceInsightsPage() {
         <section className="mx-auto max-w-[1500px] px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
           {buyTiming.length === 0 ? (
             <div className="border-y border-slate-200 bg-white px-5 py-12 text-center">
-              <p className="font-black text-slate-800">買い時データを更新しています</p>
+              <p className="font-black text-slate-800">候補を表示できません</p>
               <p className="mt-2 text-sm text-slate-500">
                 時間をおいて再読み込みしてください。
               </p>

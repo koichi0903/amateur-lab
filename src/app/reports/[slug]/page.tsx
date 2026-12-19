@@ -110,7 +110,6 @@ export default async function ReportDetailPage({ params }: { params: Promise<{ s
             <p className="mt-6 text-xs font-black tracking-widest text-emerald-700">UPDATED DATA REPORT</p>
             <h1 className="mt-2 text-3xl font-black sm:text-5xl">{definition.title}</h1>
             <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-600">{definition.description}</p>
-            <p className="mt-4 text-xs font-bold text-slate-500">データ表示: 30分間隔で再検証 / 取得データの条件に基づく自動集計</p>
           </div>
         </section>
         <div className="mx-auto max-w-[1500px] px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
@@ -118,18 +117,12 @@ export default async function ReportDetailPage({ params }: { params: Promise<{ s
             <div className="border border-rose-200 bg-white p-10 text-center font-black">データを読み込めませんでした</div>
           ) : result.works.length ? (
             <>
-              <div className="mb-8 rounded-2xl border border-pink-100 bg-white p-5 text-sm leading-7 text-slate-600">
-                <p className="font-black text-slate-900">このページの見方</p>
-                <p className="mt-2">
-                  各レポートの抽出条件はページ上部の説明をご確認ください。作品カードでは掲載されている価格やレビュー情報を確認でき、作品詳細ページから作品ごとの情報を確認できます。
-                </p>
-              </div>
               {slug === "price-bands" ? (
                 <PriceBandSections works={result.works} />
               ) : (
                 <>
                   <p className="mb-6 text-sm leading-7 text-slate-600">
-                    取得条件に該当した{result.works.length}作品です。表示順や抽出条件はレポートごとに異なり、購入満足度を保証するものではありません。
+                    {result.works.length}作品を掲載しています。気になる作品は詳細ページで価格やレビューをご確認ください。
                   </p>
                   <ReportWorkGrid works={result.works} />
                 </>
@@ -138,7 +131,7 @@ export default async function ReportDetailPage({ params }: { params: Promise<{ s
           ) : (
             <div className="border border-dashed border-slate-300 bg-white p-12 text-center">
               <p className="font-black">現在、条件に該当する作品はありません</p>
-              <p className="mt-2 text-sm text-slate-500">次回のデータ更新後にもう一度ご確認ください。</p>
+              <p className="mt-2 text-sm text-slate-500">時間をおいて、もう一度ご確認ください。</p>
             </div>
           )}
           <div className="mt-12 border-l-2 border-amber-400 bg-amber-50 px-5 py-5 text-sm leading-7 text-slate-700">

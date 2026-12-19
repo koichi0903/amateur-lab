@@ -31,8 +31,8 @@ export default async function AboutPage() {
   </h2>
 
   <p className="leading-8 text-gray-700">
-    発掘LABは、FANZA作品を独自の分析データから評価し、
-    作品情報や価格を比較しやすく整理する情報メディアです。
+    発掘LABは、FANZA作品の情報や価格を見比べながら、
+    気になる作品を探せる情報メディアです。
   </p>
 
   <p className="mt-4 leading-8 text-gray-700">
@@ -53,12 +53,7 @@ export default async function AboutPage() {
   </h2>
 
   <p className="leading-8 text-gray-700">
-    発掘LABでは、作品情報・画像・価格などのデータを取得し、ページに表示しています。
-  </p>
-
-  <p className="mt-4 leading-8 text-gray-700">
-    表示されている価格・レビュー・セール情報は変更される場合があります。
-    最新の情報は各作品ページをご確認ください。
+    作品情報、画像、価格などを各ページでご覧いただけます。
   </p>
 
   <p className="mt-4 leading-8 text-gray-700">

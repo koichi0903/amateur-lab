@@ -29,7 +29,7 @@ export default function HomeActressSaleSection({ works }: { works: HomeActressSa
         <HomeSectionHeader eyebrow="ACTRESS × PRICE HISTORY" title="今、セール作品が多い女優" href="/actress" />
         <p className="mb-6 text-base leading-7 text-slate-700">セール中の作品を女優ごとにご覧いただけます。</p>
         {ranked.length === 0 ? (
-          <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">セール作品の女優情報を現在集計できません。時間をおいて再度ご確認ください。</p>
+          <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">現在表示できるセール作品はありません。</p>
         ) : <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
           {ranked.map(({ name, count, imageUrl }, index) => (
             <Link key={name} href={`/actress/${encodeURIComponent(name)}`} className={`grid min-w-0 grid-cols-[38%_minmax(0,1fr)] gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-pink-300 hover:shadow-md ${ranked.length % 2 === 1 && index === ranked.length - 1 ? "md:col-span-2 xl:col-span-1" : ""}`}>
@@ -39,7 +39,7 @@ export default function HomeActressSaleSection({ works }: { works: HomeActressSa
               </div>
               <div className="min-w-0">
                 <h3 className="text-[15px] font-black text-slate-950">{name}</h3>
-                <p className="mt-3 text-[13px] leading-5 text-slate-700">上位20作品内のセール作品</p>
+                <p className="mt-3 text-[13px] leading-5 text-slate-700">セール中の出演作品</p>
                 <p className="text-base font-black text-pink-700">{count}本</p>
               </div>
             </Link>
