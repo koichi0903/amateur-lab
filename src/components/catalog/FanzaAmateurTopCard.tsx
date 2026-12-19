@@ -53,6 +53,9 @@ export default function FanzaAmateurTopCard({ card, showChart = true, showRank =
     ? Math.round((1 - currentPrice / listPrice) * 100)
     : 0;
   const activeCampaign = item.campaigns.find((campaign) => campaignIsActive(campaign.dateBegin, campaign.dateEnd));
+  const latestPriceRecordAt = card.priceHistory.reduce<string | null>((latest, point) => !latest || point.changedAt > latest ? point.changedAt : latest, null);
+  const priceRecordDate = latestPriceRecordAt ? new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric" }).format(new Date(latestPriceRecordAt)) : "未確認";
+  const priceRecordIsStale = latestPriceRecordAt != null && Date.now() - Date.parse(latestPriceRecordAt) > 30 * 24 * 60 * 60 * 1000;
   const genres = item.iteminfo?.genre?.map((genre) => genre.name).filter(Boolean) ?? [];
   const performers = item.confirmedPerformers ?? [];
   const releaseDate = (() => { const value = item.date?.slice(0, 10); const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})$/); return match ? `${match[1]}年${Number(match[2])}月${Number(match[3])}日` : value ?? ""; })();
@@ -86,10 +89,11 @@ export default function FanzaAmateurTopCard({ card, showChart = true, showRank =
           {genres.map((genre) => <Link key={genre} href={`/amateur/search?genre=${encodeURIComponent(genre)}`} className={`max-w-full truncate rounded-md bg-slate-100 px-1.5 py-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[10px]"} font-bold text-slate-600 transition hover:bg-pink-100 hover:text-pink-700`}>{genre}</Link>)}
         </div>
       </div>
-      <div className="mt-3 flex min-h-[56px] items-end justify-between gap-2 border-t border-slate-100 pt-2">
+      <div className="mt-3 flex min-h-[70px] items-end justify-between gap-2 border-t border-slate-100 pt-2">
         <div className="min-w-0">
           {discountRate > 0 && listPrice != null && <p className={homeLayout ? (compactMobile ? "text-[12px] font-bold text-slate-500 line-through sm:text-[14px]" : "text-[14px] font-bold text-slate-500 line-through") : "text-[10px] font-bold text-slate-400 line-through"}>¥{listPrice.toLocaleString("ja-JP")}</p>}
           <p className={`${homeLayout ? (compactMobile ? "text-lg sm:text-xl" : "text-xl") : "text-base"} font-black ${discountRate > 0 ? "text-pink-500" : "text-slate-900"}`}>{currentPrice != null ? `¥${currentPrice.toLocaleString("ja-JP")}` : "価格未取得"}</p>
+          {currentPrice != null && <p className="text-[10px] text-slate-500">{priceRecordIsStale ? "価格記録時点" : "価格記録日"}：{priceRecordDate}</p>}
         </div>
         {activeCampaign && <SaleCountdown saleEndAt={activeCampaign.dateEnd} large={homeLayout} />}
       </div>

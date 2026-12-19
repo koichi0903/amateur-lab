@@ -228,7 +228,6 @@ export default function SwipeFeed({ initialPage }: { initialPage: FeedPage }) {
                   {isLowest && <span className={styles.lowBadge}>記録上の最安値</span>}
                   <span className={styles.position}>{index + 1} / {initialPage.total.toLocaleString("ja-JP")}</span>
                 </div>
-                {isLowest && <p className={styles.buyTiming}>今が買い時です</p>}
                 <h2>{work.title}</h2>
                 <p className={styles.actress}>{work.actress || "出演者情報なし"}</p>
                 <div className={styles.prices}>

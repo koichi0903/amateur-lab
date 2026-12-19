@@ -106,6 +106,7 @@ export default function DealWorkCard({
         <p className={`text-lg font-black ${isSale ? "text-rose-600" : "text-slate-950"}`}>
           {currentPrice > 0 ? `¥${currentPrice.toLocaleString("ja-JP")}` : "価格未取得"}
         </p>
+        {currentPrice > 0 && <p className="text-[10px] text-slate-500">価格記録日：未確認</p>}
         {saleEnd && (
           <p className="mt-1 flex items-center gap-1 text-[10px] font-bold text-amber-700"><Clock3 size={11} /> {saleEnd}終了予定</p>
         )}

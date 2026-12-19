@@ -9,6 +9,7 @@ import FanzaAmateurAffiliateLink from "@/components/catalog/FanzaAmateurAffiliat
 import AmateurFavoriteButton from "@/components/favorites/AmateurFavoriteButton";
 import FanzaAmateurPriceAlertButton from "@/components/catalog/FanzaAmateurPriceAlertButton";
 import BuyerFirstPurchaseNote from "@/app/components/BuyerFirstPurchaseNote";
+import { isBuyTimingEligible } from "@/lib/buyTimingEligibility";
 import type { FanzaAmateurCatalogItem, FanzaAmateurPriceHistoryEntry } from "@/lib/dmm/fanzaAmateurCatalog";
 
 const priceTypeOrder = ["stream", "download", "hd", "iosdl", "androiddl", "4k"];
@@ -58,7 +59,7 @@ function parseCampaignDate(value: string) {
 function formatDate(value: string | null | undefined) {
   if (!value) return "未取得";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" });
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
 export default function FanzaAmateurDetailHero({ item, fetchedAt, volume, officialSampleEmbedUrl, sampleMovieMp4Url, sampleImages, priceHistory }: Props) {
@@ -146,6 +147,15 @@ export default function FanzaAmateurDetailHero({ item, fetchedAt, volume, offici
     price,
   }));
   const lowestPrice = activeHistory.length ? Math.min(...activeHistory.map(({ price }) => price)) : null;
+  const showBuyTiming = activeHistory.length > 0 && isBuyTimingEligible({
+    recordCount: activeHistory.length,
+    firstAt: activeHistory[0].entry.observed_at,
+    lastAt: activeHistory.at(-1)!.entry.observed_at,
+    currentPrice: selectedPlanPrice,
+    lowestPrice,
+  });
+  const fetchedAtDate = Date.parse(fetchedAt);
+  const priceRecordIsStale = Number.isFinite(fetchedAtDate) && clockNow != null && clockNow - fetchedAtDate > 30 * 24 * 60 * 60 * 1000;
   const ninetyDaysAgo = clockNow === null ? Number.POSITIVE_INFINITY : clockNow - 90 * 24 * 60 * 60 * 1000;
   const recentActiveHistoryPrices = activeHistory
     .filter(({ entry }) => Date.parse(entry.observed_at) >= ninetyDaysAgo)
@@ -218,9 +228,10 @@ export default function FanzaAmateurDetailHero({ item, fetchedAt, volume, offici
       <div className="min-w-0">
         <h1 className="mt-2 text-xl font-black leading-[1.375] text-slate-950 sm:text-2xl">{item.title}</h1>
         <div className="mt-5 border-y border-slate-200 py-4">
-          <div className="flex flex-wrap items-end gap-3"><strong className="text-4xl font-black leading-none text-pink-600 sm:text-5xl">{selectedPlanPrice != null ? `¥${selectedPlanPrice.toLocaleString("ja-JP")}` : "価格未取得"}</strong>{discount > 0 && selectedPlanListPrice != null && <><span className="text-sm text-slate-400 line-through">¥{selectedPlanListPrice.toLocaleString("ja-JP")}</span><span className="rounded bg-pink-100 px-2 py-1 text-xs font-black text-pink-700">{discount}%OFF</span></>}</div>
+          <div className="mb-1 text-xs font-semibold text-slate-500">{priceRecordIsStale ? "価格取得時点の価格" : "現在価格"}</div>
+          <div className="flex flex-wrap items-end gap-3"><strong className="text-4xl font-black leading-none text-pink-600 sm:text-5xl">{selectedPlanPrice != null ? `¥${selectedPlanPrice.toLocaleString("ja-JP")}` : "価格未取得"}</strong><span className="text-xs text-slate-500">取得日：{formatDate(fetchedAt)}</span>{discount > 0 && selectedPlanListPrice != null && <><span className="text-sm text-slate-400 line-through">¥{selectedPlanListPrice.toLocaleString("ja-JP")}</span><span className="rounded bg-pink-100 px-2 py-1 text-xs font-black text-pink-700">{discount}%OFF</span></>}</div>
           {distanceTo90DayLow != null && <p className="mt-2 text-sm font-bold text-amber-800">記録上の最安値まで あと¥{distanceTo90DayLow.toLocaleString("ja-JP")}</p>}
-          {lowestPrice != null && selectedPlanPrice === lowestPrice && <div className="mt-2 flex flex-wrap items-center gap-2"><span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-800">記録上の最安値</span><span className="text-sm font-bold text-emerald-800">今が買い時です</span></div>}
+          {showBuyTiming && <div className="mt-2 flex flex-wrap items-center gap-2"><span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-800">記録上の最安値に近い価格</span><span className="text-sm font-bold text-emerald-800">今が買い時です</span></div>}
           {activeCampaign && <div className="mt-3 flex justify-start"><SaleCountdown saleEndAt={activeCampaign.dateEnd} /></div>}
           {item.affiliateURL && <FanzaAmateurAffiliateLink href={item.affiliateURL} contentId={item.content_id} sourcePage="amateur_detail" price={selectedPlanPrice} label="FANZAで購入する" /> }
           <BuyerFirstPurchaseNote />
@@ -231,7 +242,7 @@ export default function FanzaAmateurDetailHero({ item, fetchedAt, volume, offici
           {makers.map((maker) => <Link key={`maker-${maker}`} href={`/amateur/search?maker=${encodeURIComponent(maker)}`} className="max-w-full break-words rounded-full bg-green-100 px-3 py-1 text-sm font-semibold text-green-700">🏢 {maker}</Link>)}
           {genres.map((genre) => <Link key={`genre-${genre}`} href={`/amateur/search?genre=${encodeURIComponent(genre)}`} className="max-w-full break-words rounded-full bg-indigo-100 px-3 py-1 text-sm font-semibold text-indigo-700">🏷 {genre}</Link>)}
         </div>
-        <p className="mt-3 text-sm leading-6 text-slate-600">現在価格：{selectedPlanPrice != null ? `${selectedPlanPrice.toLocaleString("ja-JP")}円` : "未取得"}<br />素人作品データ取得日：{formatDate(fetchedAt)}<br />{lowestPrice != null ? `発掘LABの記録上の最安値（${activePriceType || "価格"}）：${lowestPrice.toLocaleString("ja-JP")}円。` : "価格履歴から最安値を判定するデータはまだありません。"}<br />作品コード：{item.content_id}</p>
+        <p className="mt-3 text-sm leading-6 text-slate-600">{lowestPrice != null ? `記録上の最安値（${activePriceType || "価格"}）：${lowestPrice.toLocaleString("ja-JP")}円。` : "価格履歴から最安値を確認できません。"}<br />作品コード：{item.content_id}</p>
         <div className="mt-6 mb-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="mb-3 border-t pt-4"><h2 className="mb-3 text-lg font-bold">価格推移</h2><div className="flex flex-wrap gap-2">{priceTypes.map((type) => <button key={type} type="button" onClick={() => setSelectedPriceType(type)} className={`rounded-full border px-3 py-1 text-sm transition ${activePriceType === type ? "bg-pink-500 text-white" : "bg-pink-50 hover:bg-pink-100"}`}>{formatPriceType(type)}{parsePrice(deliveries.find((delivery) => delivery.type === type)?.price) != null ? ` ¥${parsePrice(deliveries.find((delivery) => delivery.type === type)?.price)!.toLocaleString("ja-JP")}` : " 価格未取得"}</button>)}</div></div>
           {chartData.length > 0 ? <PriceChart data={chartData} /> : <p className="py-8 text-center text-sm text-slate-500">価格推移はまだありません。</p>}

@@ -49,6 +49,9 @@ export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemLi
   const saleNotExpired = !work.sale_end_at || (saleEndAt != null && saleEndAt > Date.now());
   const isSale = valueComparison?.isSale ?? (work.sale_price > 0 && work.price > work.sale_price && saleNotExpired);
   const price = valueComparison?.currentPrice ?? (isSale ? work.sale_price : work.price);
+  const latestPriceRecordAt = insight?.priceHistory.reduce<string | null>((latest, point) => !latest || point.changedAt > latest ? point.changedAt : latest, null) ?? null;
+  const priceRecordDate = latestPriceRecordAt ? recordDateLabel(latestPriceRecordAt) : null;
+  const priceRecordIsStale = latestPriceRecordAt != null && Date.now() - Date.parse(latestPriceRecordAt) > 30 * 24 * 60 * 60 * 1000;
   const discountRate = valueComparison && isSale ? Math.round((1 - price / work.price) * 100) : discountRateOf(work);
   const chart = valueComparison ? (valueComparison.chart && { ...valueComparison.chart, currentPrice: price }) : insight ? {
     currentPrice: insight.currentPrice,
@@ -80,10 +83,11 @@ export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemLi
           {tagsOf(work).map((tag) => <Link key={tag.href} href={tag.href} className={`max-w-full truncate rounded-md px-1.5 py-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[10px]"} font-bold transition ${dark ? "bg-zinc-800 text-zinc-400 hover:bg-pink-950 hover:text-pink-300" : "bg-slate-100 text-slate-600 hover:bg-pink-100 hover:text-pink-700"}`}>{tag.label}</Link>)}
         </div>
       </div>
-      <div className={`mt-3 flex min-h-[56px] items-end justify-between gap-2 border-t pt-2 ${dark ? "border-zinc-800" : "border-slate-100"}`}>
+      <div className={`mt-3 flex min-h-[70px] items-end justify-between gap-2 border-t pt-2 ${dark ? "border-zinc-800" : "border-slate-100"}`}>
         <div className="min-w-0">
           {isSale && <p className={homeLayout ? (compactMobile ? "text-[12px] font-bold text-slate-500 line-through sm:text-[14px]" : "text-[14px] font-bold text-slate-500 line-through") : "text-[10px] font-bold text-slate-400 line-through"}>¥{work.price.toLocaleString("ja-JP")}</p>}
           <p title={valueComparison?.seriesLabel ?? undefined} className={`${homeLayout ? (compactMobile ? "text-lg sm:text-xl" : "text-xl") : "text-base"} font-black ${isSale ? "text-pink-500" : dark ? "text-white" : "text-slate-900"}`}>{price > 0 ? `¥${price.toLocaleString("ja-JP")}` : "価格未取得"}</p>
+          {price > 0 && <p className={`text-[10px] ${dark ? "text-zinc-500" : "text-slate-500"}`}>{priceRecordIsStale ? "価格記録時点" : "価格記録日"}：{priceRecordDate ?? "未確認"}</p>}
         </div>
         {isSale && work.sale_end_at && <SaleCountdown saleEndAt={work.sale_end_at} large={homeLayout} />}
       </div>
