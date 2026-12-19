@@ -14,7 +14,6 @@ const HOME_PRICE_WORK_PAGE_SIZE = 250;
 const HOME_PRICE_HISTORY_BATCH_SIZE = 25;
 const HOME_PRICE_HISTORY_PAGE_SIZE = 1000;
 const HOME_PRICE_HISTORY_MAX_ROWS = 5_000;
-const HOME_RECORD_LOW_SCAN_MAX_ROWS = 5_000;
 const HOME_BUY_TIMING_LIMIT = 60;
 const HOME_PRICE_DROP_CANDIDATE_LIMIT = 25;
 const HOME_LOWEST_UPDATE_LIMIT = 5;
@@ -637,41 +636,9 @@ async function countDailyUpdatedWorks(start: string, end: string): Promise<numbe
 }
 
 async function countRecordLowWorks(start: string, end: string): Promise<number> {
-  const productIds: string[] = [];
-  for (let offset = 0; offset < HOME_RECORD_LOW_SCAN_MAX_ROWS; offset += 1000) {
-    const { data, error } = await supabaseAdmin
-      .from("work_latest_price_history")
-      .select("product_id")
-      .gte("latest_changed_at", start)
-      .lt("latest_changed_at", end)
-      .order("product_id", { ascending: true })
-      .range(offset, offset + 999);
-    if (error) throw error;
-    const batch = (data ?? []).map((row) => row.product_id).filter(Boolean);
-    productIds.push(...batch);
-    if (batch.length < 1000) break;
-    if (offset + 1000 >= HOME_RECORD_LOW_SCAN_MAX_ROWS) throw new Error("Homepage record-low scan reached its row cap");
-  }
-
-  const matchingWorks = new Set<string>();
-  for (let offset = 0; offset < productIds.length; offset += 100) {
-    const ids = productIds.slice(offset, offset + 100);
-    const { data, error } = await supabaseAdmin
-      .from("works")
-      .select("product_id,price,sale_price,sale_end_at,lowest_price,is_bottom_price")
-      .in("product_id", ids)
-      .eq("is_bottom_price", true)
-      .gt("price", 0)
-      .gt("lowest_price", 0);
-    if (error) throw error;
-    for (const work of data ?? []) {
-      const saleEnd = work.sale_end_at ? parseDatabaseDate(work.sale_end_at)?.getTime() : null;
-      const saleIsActive = work.sale_price > 0 && saleEnd != null && saleEnd > Date.now();
-      const displayedPrice = saleIsActive ? work.sale_price : work.price;
-      if (displayedPrice <= work.lowest_price) matchingWorks.add(work.product_id);
-    }
-  }
-  return matchingWorks.size;
+  const { data, error } = await supabaseAdmin.rpc("get_work_daily_record_low_count", { p_start: start, p_end: end });
+  if (error) throw error;
+  return Number(data ?? 0);
 }
 
 const getCachedDailyUpdatedWorkCount = unstable_cache(

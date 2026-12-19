@@ -38,6 +38,18 @@ export const revalidate = 1800;
 const HOME_DATA_TIMEOUT_MS = 2_000;
 const HOME_WORK_FETCH_LIMIT = 500;
 
+function homeErrorMessage(error: unknown) {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === "object") {
+    const value = error as { code?: unknown; message?: unknown; details?: unknown; hint?: unknown };
+    const fields = Object.fromEntries(["code", "message", "details", "hint"]
+      .map((key) => [key, value[key as keyof typeof value]])
+      .filter(([, item]) => item != null && item !== ""));
+    return Object.keys(fields).length ? JSON.stringify(fields) : JSON.stringify(error);
+  }
+  return String(error ?? "unknown error");
+}
+
 async function recoverHomeData<T>(
   label: string,
   request: Promise<T>,
@@ -54,7 +66,7 @@ async function recoverHomeData<T>(
       }),
     ]);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "unknown error";
+    const message = homeErrorMessage(error);
     console.warn(`[home] ${label} is temporarily unavailable: ${message}`);
     return fallback;
   } finally {
@@ -120,9 +132,10 @@ export default async function Home() {
   );
   const topCardPriceInsights = normalizeAffiliateUrlsForSite(topCardPriceInsightsRaw);
   const topCardPriceInsightsById = new Map(topCardPriceInsights.map((work) => [work.id, work]));
-  const [lowestUpdatesCount, dailyUpdatedWorkCount, homeStats] = await Promise.all([
+  const [lowestUpdatesCount, dailyUpdatedWorkCount, makerCount, homeStats] = await Promise.all([
     recoverHomeData("today record-low count", getHomeHeroDailyRecordLowCount(), null, performance.now() + 15_000),
     recoverHomeData("today updated-work count", getHomeHeroDailyUpdatedWorkCount(), null, performance.now() + 15_000),
+    recoverHomeData("maker union", getHomeHeroMakerCount(), null, performance.now() + 15_000),
     recoverHomeData("site statistics", (async () => {
       const { data, error } = await supabase
         .from("site_statistics")
@@ -132,7 +145,7 @@ export default async function Home() {
         .maybeSingle();
       if (error) throw error;
       return data;
-    })(), null, dataDeadlineAt),
+    })(), null, performance.now() + 15_000),
   ]);
   // Reserve visible works from the highest-priority row first so the three
   // price-intelligence sections do not repeat the same titles on mobile.
@@ -153,9 +166,6 @@ export default async function Home() {
   const homePriceSignals = { lowestUpdates, priceDrops, buyTiming, dailyUpdatedWorkCount };
   const trackedWorksCount = homeStats?.total_works != null && amateurCampaignResult.totalCount > 0
     ? homeStats.total_works + amateurCampaignResult.totalCount
-    : null;
-  const makerCount = homeStats?.total_makers != null
-    ? await recoverHomeData("maker union", getHomeHeroMakerCount(homeStats.total_makers), null, performance.now() + 15_000)
     : null;
   const featuredWork = topCardPriceInsights
     .filter((work) => !reservedWorkIds.has(work.id))

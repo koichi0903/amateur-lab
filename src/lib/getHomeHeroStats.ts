@@ -40,7 +40,12 @@ async function findRegularMakerOverlaps(amateurMakerNames: string[]) {
   return matches.size;
 }
 
-export async function getHomeHeroMakerCount(regularMakerCount: number) {
+export async function getHomeHeroMakerCount(regularMakerCount?: number) {
+  if (regularMakerCount == null) {
+    const { data, error } = await supabaseAdmin.rpc("get_work_maker_count");
+    if (error) throw error;
+    regularMakerCount = Number(data ?? 0);
+  }
   const amateurMakerNames = await getCachedAmateurMakerNames();
   const overlap = await findRegularMakerOverlaps(amateurMakerNames);
   return regularMakerCount + amateurMakerNames.length - overlap;
@@ -58,87 +63,15 @@ function jstTodayDate() {
 }
 
 async function countAmateurDailyUpdatedWorks(day: string) {
-  // The daily batch writes one summary history row per work and JST date.
-  // Count that persisted batch output directly instead of re-reading all work
-  // prices and their complete histories on a homepage cache refresh.
-  const { count, error } = await supabaseAdmin
-    .from("fanza_amateur_price_history")
-    .select("content_id", { count: "exact", head: true })
-    .eq("observed_date_jst", day)
-    .eq("price_type", "summary");
+  const { data, error } = await supabaseAdmin.rpc("get_fanza_amateur_daily_updated_count", { p_day: day });
   if (error) throw error;
-  return count ?? 0;
-}
-
-function positiveYen(value: unknown) {
-  const digits = String(value ?? "").replace(/[^0-9]/g, "");
-  const amount = Number(digits);
-  return Number.isSafeInteger(amount) && amount > 0 ? amount : null;
+  return Number(data ?? 0);
 }
 
 async function countAmateurTodayRecordLowWorks(day: string) {
-  const changedContentIds = new Set<string>();
-  for (let offset = 0; offset < HOME_HERO_SCAN_MAX_ROWS; offset += PAGE_SIZE) {
-    const { data, error } = await supabaseAdmin
-      .from("fanza_amateur_price_history")
-      .select("content_id")
-      .eq("observed_date_jst", day)
-      .eq("price_type", "summary")
-      .order("content_id", { ascending: true })
-      .range(offset, offset + PAGE_SIZE - 1);
-    if (error) throw error;
-    for (const row of data ?? []) changedContentIds.add(row.content_id);
-    if (!data || data.length < PAGE_SIZE) break;
-    if (offset + PAGE_SIZE >= HOME_HERO_SCAN_MAX_ROWS) throw new Error("Homepage amateur record-low scan reached its row cap");
-  }
-
-  const ids = [...changedContentIds];
-  if (!ids.length) return 0;
-
-  const currentPriceById = new Map<string, number>();
-  for (let offset = 0; offset < ids.length; offset += 100) {
-    const { data, error } = await supabaseAdmin
-      .from("fanza_amateur_works")
-      .select("content_id,prices")
-      .in("content_id", ids.slice(offset, offset + 100))
-      .eq("is_listed", true)
-      .is("missing_since", null);
-    if (error) throw error;
-    for (const row of data ?? []) {
-      const price = positiveYen(row.prices?.price);
-      if (price != null) currentPriceById.set(row.content_id, price);
-    }
-  }
-
-  const currentIds = [...currentPriceById.keys()];
-  const lowestPriceById = new Map<string, number>();
-  for (let offset = 0; offset < currentIds.length; offset += 100) {
-    const batch = currentIds.slice(offset, offset + 100);
-    for (let pageOffset = 0; pageOffset < HOME_HERO_SCAN_MAX_ROWS; pageOffset += PAGE_SIZE) {
-      const { data, error } = await supabaseAdmin
-        .from("fanza_amateur_price_history")
-        .select("content_id,price")
-        .in("content_id", batch)
-        .eq("price_type", "summary")
-        .range(pageOffset, pageOffset + PAGE_SIZE - 1);
-      if (error) throw error;
-      for (const row of data ?? []) {
-        const price = positiveYen(row.price);
-        if (price != null) {
-          lowestPriceById.set(row.content_id, Math.min(lowestPriceById.get(row.content_id) ?? Infinity, price));
-        }
-      }
-      if (!data || data.length < PAGE_SIZE) break;
-      if (pageOffset + PAGE_SIZE >= HOME_HERO_SCAN_MAX_ROWS) throw new Error("Homepage price history scan reached its row cap");
-    }
-  }
-
-  let count = 0;
-  for (const [contentId, currentPrice] of currentPriceById) {
-    const lowestPrice = lowestPriceById.get(contentId);
-    if (lowestPrice != null && currentPrice <= lowestPrice) count += 1;
-  }
-  return count;
+  const { data, error } = await supabaseAdmin.rpc("get_fanza_amateur_daily_record_low_count", { p_day: day });
+  if (error) throw error;
+  return Number(data ?? 0);
 }
 
 const getCachedAmateurTodayRecordLowCount = unstable_cache(
@@ -155,11 +88,10 @@ const getCachedAmateurDailyUpdatedWorkCount = unstable_cache(
 
 export async function getHomeHeroDailyUpdatedWorkCount() {
   const day = jstTodayDate();
-  const [regular, amateur] = await Promise.all([
-    getHomeDailyUpdatedWorkCount(),
-    getCachedAmateurDailyUpdatedWorkCount(day),
-  ]);
-  return regular + amateur;
+  const { data: regular, error } = await supabaseAdmin.rpc("get_work_daily_updated_count", { p_day: day });
+  if (error) throw error;
+  const amateur = await getCachedAmateurDailyUpdatedWorkCount(day);
+  return Number(regular ?? 0) + amateur;
 }
 
 export async function getHomeHeroDailyRecordLowCount() {
