@@ -62,10 +62,10 @@ function jstTodayDate() {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
-async function countAmateurDailyUpdatedWorks(day: string) {
+async function countAmateurDailyUpdatedWorks(day: string): Promise<number | null> {
   const { data, error } = await supabaseAdmin.rpc("get_fanza_amateur_daily_updated_count", { p_day: day });
   if (error) throw error;
-  return Number(data ?? 0);
+  return data == null ? null : Number(data);
 }
 
 async function countAmateurTodayRecordLowWorks(day: string) {
@@ -91,7 +91,8 @@ export async function getHomeHeroDailyUpdatedWorkCount() {
   const { data: regular, error } = await supabaseAdmin.rpc("get_work_daily_updated_count", { p_day: day });
   if (error) throw error;
   const amateur = await getCachedAmateurDailyUpdatedWorkCount(day);
-  return Number(regular ?? 0) + amateur;
+  if (regular == null || amateur == null) return null;
+  return Number(regular) + amateur;
 }
 
 export async function getHomeHeroDailyRecordLowCount() {
