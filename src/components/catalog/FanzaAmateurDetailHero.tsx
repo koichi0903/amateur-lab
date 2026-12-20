@@ -9,6 +9,7 @@ import FanzaAmateurAffiliateLink from "@/components/catalog/FanzaAmateurAffiliat
 import AmateurFavoriteButton from "@/components/favorites/AmateurFavoriteButton";
 import FanzaAmateurPriceAlertButton from "@/components/catalog/FanzaAmateurPriceAlertButton";
 import BuyerFirstPurchaseNote from "@/app/components/BuyerFirstPurchaseNote";
+import FanzaTvTrialAffiliateCta from "@/app/components/FanzaTvTrialAffiliateCta";
 import { isBuyTimingEligible } from "@/lib/buyTimingEligibility";
 import type { FanzaAmateurCatalogItem, FanzaAmateurPriceHistoryEntry } from "@/lib/dmm/fanzaAmateurCatalog";
 
@@ -242,12 +243,12 @@ export default function FanzaAmateurDetailHero({ item, fetchedAt, volume, offici
           {makers.map((maker) => <Link key={`maker-${maker}`} href={`/amateur/search?maker=${encodeURIComponent(maker)}`} className="max-w-full break-words rounded-full bg-green-100 px-3 py-1 text-sm font-semibold text-green-700">🏢 {maker}</Link>)}
           {genres.map((genre) => <Link key={`genre-${genre}`} href={`/amateur/search?genre=${encodeURIComponent(genre)}`} className="max-w-full break-words rounded-full bg-indigo-100 px-3 py-1 text-sm font-semibold text-indigo-700">🏷 {genre}</Link>)}
         </div>
-        <p className="mt-3 text-sm leading-6 text-slate-600">{lowestPrice != null ? `記録上の最安値（${activePriceType || "価格"}）：${lowestPrice.toLocaleString("ja-JP")}円。` : "価格履歴から最安値を確認できません。"}<br />作品コード：{item.content_id}</p>
-        <div className="mt-6 mb-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <p className="mt-3 text-sm leading-6 text-slate-600">{lowestPrice != null ? `記録上の最安値（${activePriceType || "価格"}）：${lowestPrice.toLocaleString("ja-JP")}円。` : "価格履歴から最安値を確認できません。"}<br /><span>品番：<strong className="text-slate-800">{item.content_id}</strong></span></p>
+        {activeHistory.length > 0 && chartData.length < 3 ? <p className="mt-6 mb-8 text-sm text-slate-600">価格の記録を始めたばかりです。</p> : <div className="mt-6 mb-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="mb-3 border-t pt-4"><h2 className="mb-3 text-lg font-bold">価格推移</h2><div className="flex flex-wrap gap-2">{priceTypes.map((type) => <button key={type} type="button" onClick={() => setSelectedPriceType(type)} className={`rounded-full border px-3 py-1 text-sm transition ${activePriceType === type ? "bg-pink-500 text-white" : "bg-pink-50 hover:bg-pink-100"}`}>{formatPriceType(type)}{parsePrice(deliveries.find((delivery) => delivery.type === type)?.price) != null ? ` ¥${parsePrice(deliveries.find((delivery) => delivery.type === type)?.price)!.toLocaleString("ja-JP")}` : " 価格未取得"}</button>)}</div></div>
-          {chartData.length > 0 ? <PriceChart data={chartData} /> : <p className="py-8 text-center text-sm text-slate-500">価格推移はまだありません。</p>}
+          {chartData.length >= 3 ? <PriceChart data={chartData} /> : <p className="py-8 text-center text-sm text-slate-500">価格推移はまだありません。</p>}
           <div className="text-xs text-slate-500">履歴 {activeHistory.length}点{chartHistory.length > activeHistory.length ? "・最新取得価格を含む" : ""}</div>
-        </div>
+        </div>}
         <div className="flex justify-end">
           <AmateurFavoriteButton contentId={item.content_id} iconOnly className="flex h-14 w-[72px] shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-2xl leading-none text-slate-600 transition hover:border-pink-200 hover:bg-pink-50" />
         </div>
@@ -256,6 +257,7 @@ export default function FanzaAmateurDetailHero({ item, fetchedAt, volume, offici
           {seriesList.map((series) => <Link key={`series-${series}`} href={`/amateur/search?q=${encodeURIComponent(series)}`} className="max-w-full break-words rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-700">▣ {series}</Link>)}
         </div>}
         {item.affiliateURL && <div className="mt-6 border-t border-slate-200 pt-5"><FanzaAmateurAffiliateLink href={item.affiliateURL} contentId={item.content_id} sourcePage="amateur_detail" price={selectedPlanPrice} label="FANZAで購入する" /></div>}
+        <FanzaTvTrialAffiliateCta />
       </div>
     </section>
   );

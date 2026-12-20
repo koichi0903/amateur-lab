@@ -45,16 +45,16 @@ export function getPriceSeries(history: PriceHistoryItem[]): PriceSeries[] {
 }
 
 export function getDefaultPriceSeriesKey(history: PriceHistoryItem[]) {
-  const defaultSale = [...history]
-    .filter((item) => item.sale_price != null && item.sale_price > 0)
-    .sort((a, b) => (a.sale_price ?? a.normal_price ?? 999999) - (b.sale_price ?? b.normal_price ?? 999999))[0];
-
-  if (defaultSale) {
-    return priceSeriesKey({ displayName: normalizeDisplayName(defaultSale.display_name), period: defaultSale.period ?? null });
+  const latestBySeries = new Map<string, { key: string; price: number; changedAt: number }>();
+  for (const item of history) {
+    const price = effectiveHistoryPrice(item);
+    const key = priceSeriesKey({ displayName: normalizeDisplayName(item.display_name), period: item.period ?? null });
+    const changedAt = parsePriceHistoryDate(item.changed_at).getTime();
+    if (price <= 0 || !Number.isFinite(changedAt)) continue;
+    const current = latestBySeries.get(key);
+    if (!current || changedAt > current.changedAt) latestBySeries.set(key, { key, price, changedAt });
   }
-
-  const firstSeries = getPriceSeries(history)[0];
-  return firstSeries ? priceSeriesKey(firstSeries) : "";
+  return [...latestBySeries.values()].sort((a, b) => a.price - b.price || a.key.localeCompare(b.key))[0]?.key ?? "";
 }
 
 export function getPriceSeriesSummary(history: PriceHistoryItem[], selectedKey: string) {
