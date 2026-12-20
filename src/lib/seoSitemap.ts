@@ -16,7 +16,6 @@ import { getFanzaAmateurActressIndex } from "@/lib/dmm/fanzaAmateurCatalog";
 import { getAmateurActressSitemapPaths as buildAmateurActressSitemapPaths } from "@/lib/amateurActressSitemap";
 import { getAmateurWorkPrice, getAmateurWorkSitemapPaths as buildAmateurWorkSitemapPaths, isAmateurWorkIndexable } from "@/lib/amateurWorkIndexability";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { getActressMakerHubSitemapEntries } from "@/lib/catalog/actressMakerHubs";
 
 export type SitemapEntry = {
   url: string;
@@ -461,13 +460,6 @@ export async function getCatalogSitemapEntries(): Promise<SitemapEntry[]> {
     priority: 0.7,
   })));
 
-  const actressMakerHubs = await getActressMakerHubSitemapEntries();
-  entries.push(...actressMakerHubs.map(({ href }) => ({
-    url: `${SITE_URL}${href}`,
-    changeFrequency: "weekly" as const,
-    priority: 0.6,
-  })));
-
   return [...new Map(entries.map((entry) => [entry.url, entry])).values()];
 }
 
@@ -557,7 +549,7 @@ const getCachedSitemapXml = unstable_cache(
       generatedAt: Date.now(),
     };
   },
-  ["seo-sitemap-rendered-xml-v8"],
+  ["seo-sitemap-rendered-xml-v9"],
   { revalidate: false, tags: ["seo-sitemap-rendered"] },
 );
 

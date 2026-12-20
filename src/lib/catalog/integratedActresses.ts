@@ -5,6 +5,16 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 const getCachedIntegratedActressStandardNames = unstable_cache(
   async () => {
+    const { data: rpcNames, error: rpcError } = await supabaseAdmin.rpc("get_integrated_actress_names");
+    if (!rpcError) {
+      return Array.isArray(rpcNames)
+        ? (rpcNames as unknown[]).filter((name): name is string => typeof name === "string")
+        : [];
+    }
+    if (rpcError.code !== "PGRST202") {
+      throw new Error(`Failed to load integrated actress names: ${rpcError.message}`);
+    }
+
     const names = new Set<string>();
     for (let offset = 0; ; offset += 1_000) {
       const { data, error } = await supabaseAdmin
