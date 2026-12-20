@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { NextFetchEvent } from "next/server";
 import { ADMIN_SESSION_COOKIE } from "@/lib/admin/requestAuth";
+import { classifyUserAgent } from "@/lib/uaBucket";
 
 const PUBLIC_API_PATHS = new Set([
   "/api/affiliate-click",
@@ -150,8 +152,52 @@ async function authenticatedAdminResponse(request: NextRequest) {
   return response;
 }
 
-export async function proxy(request: NextRequest) {
+function recordSampledUserAgent(request: NextRequest, event?: NextFetchEvent) {
+  try {
+    if (Math.random() >= 0.1) return;
+
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!supabaseUrl || !anonKey) return;
+
+    const requestPromise = fetch(
+      `${supabaseUrl.replace(/\/$/, "")}/rest/v1/rpc/increment_ua_counter`,
+      {
+        method: "POST",
+        headers: {
+          apikey: anonKey,
+          Authorization: `Bearer ${anonKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          p_bucket: classifyUserAgent(request.headers.get("user-agent")),
+        }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(1500),
+      },
+    );
+
+    if (event) {
+      event.waitUntil(requestPromise.then(() => undefined).catch(() => undefined));
+    } else {
+      void requestPromise.catch(() => undefined);
+    }
+  } catch {
+    // Measurement failures must never affect the normal proxy response.
+  }
+}
+
+export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   const { pathname } = request.nextUrl;
+  recordSampledUserAgent(request, event);
+
+  const handledByExistingProxy =
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/") ||
+    pathname.startsWith("/api/") ||
+    WORK_SOCIAL_IMAGE_PATH_PATTERN.test(pathname);
+  if (!handledByExistingProxy) return NextResponse.next();
+
   const isLoopbackRequest = ["localhost", "127.0.0.1"].includes(
     request.nextUrl.hostname,
   );
@@ -244,9 +290,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/admin/:path*",
-    "/api/:path*",
-    "/works/:id/opengraph-image",
-    "/works/:id/twitter-image",
+    "/((?!_next/static|_next/image|favicon\\.ico|.*\\.(?:avif|bmp|css|eot|gif|ico|jpeg|jpg|js|map|otf|png|svg|ttf|webmanifest|webp|woff|woff2)$).*)",
   ],
 };
