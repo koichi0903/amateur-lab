@@ -344,6 +344,17 @@ type CatalogLastModified = Record<EntityIndexKind, Record<string, string>> & {
   amateurMaker: Record<string, string>;
 };
 
+function isCatalogLastModified(value: unknown): value is CatalogLastModified {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  const kinds = ["actress", "genre", "maker", "series", "amateurGenre", "amateurMaker"] as const;
+  return kinds.every((kind) => {
+    const entries = record[kind];
+    return entries !== null && typeof entries === "object" && !Array.isArray(entries)
+      && Object.values(entries as Record<string, unknown>).every((date) => typeof date === "string");
+  });
+}
+
 function laterTimestamp(current: string | undefined, candidate: string | null | undefined): string | undefined {
   if (!candidate || !Number.isFinite(Date.parse(candidate))) return current;
   if (!current || Date.parse(candidate) > Date.parse(current)) return candidate;
@@ -355,8 +366,7 @@ function splitEntityNames(value: unknown): string[] {
   return value.split(/\s+\/\s+/).map((name) => name.trim()).filter(Boolean);
 }
 
-const getCatalogEntityLastModifiedByKind = unstable_cache(
-  async (): Promise<CatalogLastModified> => {
+async function getCatalogEntityLastModifiedByKindFallback(): Promise<CatalogLastModified> {
     const result: CatalogLastModified = {
       actress: {}, genre: {}, maker: {}, series: {}, amateurGenre: {}, amateurMaker: {},
     };
@@ -387,7 +397,7 @@ const getCatalogEntityLastModifiedByKind = unstable_cache(
     while (true) {
       const { data, error } = await supabaseAdmin
         .from("fanza_amateur_works")
-        .select("content_id,raw_item,fetched_at")
+        .select("content_id,iteminfo,fetched_at")
         .eq("is_listed", true)
         .is("missing_since", null)
         .order("content_id", { ascending: true })
@@ -396,8 +406,7 @@ const getCatalogEntityLastModifiedByKind = unstable_cache(
       const rows = data ?? [];
       for (const row of rows) {
         if (row.content_id && row.fetched_at) amateurFetchedByContentId.set(row.content_id as string, row.fetched_at as string);
-        const raw = row.raw_item && typeof row.raw_item === "object" ? row.raw_item as Record<string, unknown> : {};
-        const info = raw.iteminfo && typeof raw.iteminfo === "object" ? raw.iteminfo as Record<string, unknown> : {};
+        const info = row.iteminfo && typeof row.iteminfo === "object" ? row.iteminfo as Record<string, unknown> : {};
         const modified = row.fetched_at as string | null;
         for (const [key, output] of [["genre", "amateurGenre"], ["maker", "amateurMaker"]] as const) {
           const values = info[key];
@@ -451,8 +460,16 @@ const getCatalogEntityLastModifiedByKind = unstable_cache(
       profileOffset += PAGE_SIZE;
     }
     return result;
+}
+
+const getCatalogEntityLastModifiedByKind = unstable_cache(
+  async (): Promise<CatalogLastModified> => {
+    const { data, error } = await supabaseAdmin.rpc("get_catalog_entity_lastmod");
+    if (!error && isCatalogLastModified(data)) return data;
+    if (error && error.code !== "PGRST202") throw error;
+    return getCatalogEntityLastModifiedByKindFallback();
   },
-  ["seo-sitemap-catalog-lastmod-v4"],
+  ["seo-sitemap-catalog-lastmod-v5"],
   { revalidate: 21_600, tags: ["seo-sitemap-rendered", "fanza-amateur-catalog", "integrated-actress"] },
 );
 
