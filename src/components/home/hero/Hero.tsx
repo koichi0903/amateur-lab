@@ -27,6 +27,8 @@ export default function Hero({
   featuredWork?: FeaturedWork | null;
 }) {
   const isAmateur = activeCatalog === "amateur";
+  const showStats = trackedWorksCount != null && makerCount != null && dailyUpdatedWorkCount != null &&
+    (trackedWorksCount > 0 || makerCount > 0 || dailyUpdatedWorkCount > 0);
   const guideContent = (
     <div className="mt-4 grid gap-5 lg:grid-cols-2 lg:gap-10">
       <div className="flex items-center gap-3 text-base font-bold text-slate-700"><Heart size={19} className="shrink-0 text-pink-600" />気になった作品のハートをタップしてお気に入りに保存できます</div>
@@ -42,7 +44,6 @@ export default function Hero({
           <p className="mt-2 text-base leading-6 text-slate-600">素人作品だけを、レビュー・キャンペーン・新着の棚から探せます。</p>
           {mobileSummary}
           <div className="mt-4"><WorkCategorySwitch active="amateur" /></div>
-          <details className="mt-4 rounded-xl border border-slate-200 bg-white px-4 text-base text-slate-900"><summary className="min-h-11 cursor-pointer py-3 font-black">使い方ガイド</summary><div className="pb-4">{guideContent}</div></details>
         </div>
       </section>
     );
@@ -72,18 +73,16 @@ export default function Hero({
                 <h2 className="line-clamp-2 text-[15px] font-black leading-6 text-slate-900">{featuredWork.title}</h2>
               </div>
             </Link>
-          ) : (
-            <Link href="/deals/lowest-price" className="order-2 flex min-h-36 items-center justify-center rounded-2xl border border-slate-200 bg-white p-6 text-center text-base font-black text-slate-700 shadow-sm md:col-start-2 md:row-span-3 md:row-start-1">最安値の記録を見る →</Link>
-          )}
+          ) : null}
 
-          <div className="order-3 min-w-0 md:col-start-1 md:row-start-2">
+          {showStats ? <div className="order-3 min-w-0 md:col-start-1 md:row-start-2">
             <div className="grid min-w-0 grid-cols-3 items-center rounded-xl border border-slate-200 bg-slate-50 px-2 py-2">
             <div className="min-w-0 whitespace-nowrap text-center text-[11px] font-bold tracking-tight text-slate-600 sm:text-[13px]">記録中 <strong className="text-[13px] font-black tabular-nums tracking-tight text-slate-950 sm:text-lg">{trackedWorksCount == null ? "—" : trackedWorksCount.toLocaleString("ja-JP")}</strong>作品</div>
             <div className="min-w-0 whitespace-nowrap border-l border-slate-200 text-center text-[11px] font-bold tracking-tight text-slate-600 sm:text-[13px]">メーカー <strong className="text-[13px] font-black tabular-nums tracking-tight text-slate-950 sm:text-lg">{makerCount == null ? "—" : makerCount.toLocaleString("ja-JP")}</strong>社</div>
             <div className="min-w-0 whitespace-nowrap border-l border-slate-200 text-center text-[11px] font-bold tracking-tight text-emerald-800 sm:text-[13px]">本日更新 <strong className="text-[13px] font-black tabular-nums tracking-tight text-emerald-950 sm:text-lg">{dailyUpdatedWorkCount == null ? "—" : dailyUpdatedWorkCount.toLocaleString("ja-JP")}</strong>件</div>
             </div>
             <p className="mt-1 whitespace-nowrap text-[11px] leading-4 text-slate-500">※本日更新＝価格データが本日更新された作品数{dailyUpdatedWorkCount == null ? "" : `（${dailyUpdatedWorkCount.toLocaleString("ja-JP")}件）`}</p>
-          </div>
+          </div> : null}
 
           <div className="order-4 min-w-0 md:col-start-1 md:row-start-3">
             <div className="flex flex-wrap items-center gap-2">

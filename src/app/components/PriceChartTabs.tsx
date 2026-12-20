@@ -35,7 +35,7 @@ export default function PriceChartTabs({ history, selectedSeriesKey, onSelectedS
     <>
       <div className="mb-3 border-t pt-4">
         <h3 className="mb-3 text-lg font-bold">価格推移</h3>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1">
           {priceTypes.map((type) => {
             const key = priceSeriesKey(type);
             return (
@@ -44,9 +44,10 @@ export default function PriceChartTabs({ history, selectedSeriesKey, onSelectedS
                 type="button"
                 onClick={() => selectSeries(key)}
                 aria-pressed={selectedType === key}
-                className={`rounded-full border px-3 py-1 text-sm transition ${selectedType === key ? "bg-pink-500 text-white" : "bg-pink-50 hover:bg-pink-100"}`}
+                className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-3 py-1 text-sm transition ${selectedType === key ? "bg-pink-500 text-white" : "bg-pink-50 hover:bg-pink-100"}`}
               >
                 {formatDisplayName(type.displayName)}
+                {key === getDefaultPriceSeriesKey(history) && <span className="ml-1 rounded-full bg-white/90 px-1.5 text-[10px] font-black text-pink-700">最安</span>}
                 {type.period && (
                   <span className="ml-1 font-bold">[{type.period}]</span>
                 )}

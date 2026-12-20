@@ -26,6 +26,7 @@ import SaleCountdown from "@/components/home/SaleCountdown";
 import { useWorkDetailPurchasePrice } from "./WorkDetailPurchase";
 import BuyerFirstPurchaseNote from "./BuyerFirstPurchaseNote";
 import { isBuyTimingEligible } from "@/lib/buyTimingEligibility";
+import FanzaTvTrialAffiliateCta from "@/app/components/FanzaTvTrialAffiliateCta";
 
 type Props = {
   work: Work;
@@ -81,23 +82,7 @@ export default function WorkDetailHero({ work, sampleImages, sampleMovieUrl, off
   const [nativeSampleFailed, setNativeSampleFailed] = useState(false);
   const [officialSampleFailed, setOfficialSampleFailed] = useState(false);
   const { setPrice: setPurchasePrice } = useWorkDetailPurchasePrice();
-  const [selectedPriceSeriesKey, setSelectedPriceSeriesKey] = useState(() => {
-    const representativeSeries = displayPrice != null && displayPrice > 0
-      ? getPriceSeries(priceHistory).find((series) => {
-          const points = createChartData(priceHistory, series.displayName, series.period);
-          return points[points.length - 1]?.price === displayPrice;
-        })
-      : null;
-    const seoPilotSeries = defaultPriceSeries
-      ? getPriceSeries(priceHistory).find(
-          (series) =>
-            series.displayName === defaultPriceSeries.displayName &&
-            series.period === defaultPriceSeries.period,
-        )
-      : null;
-    const preferredSeries = representativeSeries ?? seoPilotSeries;
-    return preferredSeries ? priceSeriesKey(preferredSeries) : getDefaultPriceSeriesKey(priceHistory);
-  });
+  const [selectedPriceSeriesKey, setSelectedPriceSeriesKey] = useState(() => getDefaultPriceSeriesKey(priceHistory));
   const officialPlayerRef = useRef<HTMLDivElement>(null);
   const [officialPlayerSize, setOfficialPlayerSize] = useState({ width: 260, height: 167 });
   const showImage = selected !== "movie";
@@ -183,7 +168,7 @@ export default function WorkDetailHero({ work, sampleImages, sampleMovieUrl, off
       ? `${priceRecordIsStale ? "価格記録時点の価格" : "現在の代表価格"}：${displayPrice.toLocaleString("ja-JP")}円`
       : "代表価格は未取得です";
   const lowestStatus = selectedPriceSummary
-    ? `選択中の価格系列で、記録上の最安値は${selectedPriceSummary.lowestPrice.toLocaleString("ja-JP")}円です。`
+    ? `「${formatDisplayName(selectedPriceSummary.series.displayName)}${selectedPriceSummary.series.period ? `・${selectedPriceSummary.series.period}` : ""}」は現在${selectedPriceSummary.latest.price.toLocaleString("ja-JP")}円。記録最安${selectedPriceSummary.lowestPrice.toLocaleString("ja-JP")}円です。`
     : "価格履歴から最安値を確認できません。";
   const workSummary = [
     priceStatus,
@@ -194,7 +179,6 @@ export default function WorkDetailHero({ work, sampleImages, sampleMovieUrl, off
 
   return <section className="grid gap-2 lg:grid-cols-[minmax(0,1.08fr)_minmax(380px,0.92fr)] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-x-8 lg:gap-y-0">
     <div className="min-w-0 lg:col-start-2 lg:row-start-1">
-      <div className="mb-2 inline-flex rounded bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600 lg:hidden">{work.product_id}</div>
       <h1 className="work-detail-title text-[20px] font-black leading-[1.375] text-slate-950">{work.title}</h1>
     </div>
     <div className="min-w-0 border-y border-slate-200 py-3 lg:col-start-2 lg:row-start-2 lg:mt-5 lg:py-4">
@@ -203,7 +187,7 @@ export default function WorkDetailHero({ work, sampleImages, sampleMovieUrl, off
       {distanceTo90DayLow != null && <p className="mt-2 text-sm font-bold text-amber-800">記録上の最安値まで あと¥{distanceTo90DayLow.toLocaleString("ja-JP")}</p>}
       {work.affiliate_url && <AffiliateLink href={work.affiliate_url} workId={work.id} placement="detail-sidebar" sourcePage="direct" ariaLabel={work.title + "を表示中の系列価格でFANZA購入する"} className="mt-3 flex min-h-12 w-full items-center justify-center rounded-lg bg-pink-600 px-4 py-3 text-sm font-black text-white shadow-sm hover:bg-pink-700">FANZAで購入する{selectedSeriesPrice != null && selectedSeriesPrice > 0 ? ` ¥${selectedSeriesPrice.toLocaleString("ja-JP")}` : ""}</AffiliateLink>}
       <BuyerFirstPurchaseNote />
-      <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm text-slate-500"><span>発売日：<strong className="text-slate-800">{formatDate(work.release_date)}</strong></span>{durationLabel && <span>{durationLabel}</span>}<span>レビュー：<strong className="text-slate-800">★ {work.review_average > 0 ? work.review_average.toFixed(1) : "—"}（{work.review_count ?? 0}件）</strong></span></div>
+      <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm text-slate-500"><span>品番：<strong className="text-slate-800">{work.product_id || "未取得"}</strong></span><span>発売日：<strong className="text-slate-800">{formatDate(work.release_date)}</strong></span>{durationLabel && <span>{durationLabel}</span>}<span>レビュー：<strong className="text-slate-800">★ {work.review_average > 0 ? work.review_average.toFixed(1) : "—"}（{work.review_count ?? 0}件）</strong></span></div>
     </div>
     <div className="order-first min-w-0 lg:order-none lg:col-start-1 lg:row-span-3 lg:row-start-1">
       <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border bg-zinc-950 shadow-lg">
@@ -220,16 +204,16 @@ export default function WorkDetailHero({ work, sampleImages, sampleMovieUrl, off
 
     <div className="min-w-0 lg:col-start-2 lg:row-start-3">
       <p className="mt-3 whitespace-pre-line text-sm leading-6 text-slate-600">{workSummary}</p>
-      <div className="mt-6 mb-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        {priceHistory.length > 0 ? <>
+      {selectedPriceSummary && selectedPriceSummary.recordCount < 3 ? <p className="mt-6 mb-8 text-sm text-slate-600">価格の記録を始めたばかりです。</p> : <div className="mt-6 mb-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        {priceHistory.length >= 3 ? <>
           {selectedPriceSummary && <div className="mb-4 rounded-xl bg-slate-50 p-3 text-sm" aria-live="polite">
             <div className="mb-3 font-bold text-slate-800">
-              選択中：{formatDisplayName(selectedPriceSummary.series.displayName)}
-              {selectedPriceSummary.series.period ? `［${selectedPriceSummary.series.period}］` : ""}
+              購入方法：{formatDisplayName(selectedPriceSummary.series.displayName)}
+              {selectedPriceSummary.series.period ? `・${selectedPriceSummary.series.period}` : ""}（現在 ¥{selectedPriceSummary.latest.price.toLocaleString("ja-JP")}）
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
-                <div className="text-xs text-slate-500">この系列の最新記録価格</div>
+                <div className="text-xs text-slate-500">今の価格</div>
                 <div className="font-bold text-pink-700">¥{selectedPriceSummary.latest.price.toLocaleString("ja-JP")}
                   {selectedPriceSummary.latest.isSale && <span className="ml-1 text-xs font-medium text-red-600">セール記録</span>}
                 </div>
@@ -238,7 +222,7 @@ export default function WorkDetailHero({ work, sampleImages, sampleMovieUrl, off
                 {selectedPriceSummary.latest.item.sale_price != null && selectedPriceSummary.latest.item.normal_price != null && <div className="text-xs text-slate-500">通常価格 ¥{selectedPriceSummary.latest.item.normal_price.toLocaleString("ja-JP")}</div>}
               </div>
               <div>
-                <div className="text-xs text-slate-500">この系列の記録上の最安値</div>
+                <div className="text-xs text-slate-500">記録上の最安値</div>
                 <div className="font-bold text-slate-800">¥{selectedPriceSummary.lowestPrice.toLocaleString("ja-JP")}</div>
               </div>
               <div>
@@ -254,7 +238,8 @@ export default function WorkDetailHero({ work, sampleImages, sampleMovieUrl, off
             onSelectedSeriesChange={setSelectedPriceSeriesKey}
           />
         </> : <p className="py-8 text-center text-sm text-slate-500">価格推移はまだありません。</p>}
-      </div>
+      </div>}
+      <FanzaTvTrialAffiliateCta />
       <div className="flex items-stretch gap-2">
         {work.affiliate_url ? <AffiliateLink href={work.affiliate_url} workId={work.id} placement="detail-sidebar" sourcePage="direct" className="flex h-14 min-w-0 flex-1 items-center justify-center rounded-lg bg-pink-600 px-3 text-base font-bold text-white shadow-sm hover:bg-pink-700">FANZAで販売条件を見る</AffiliateLink> : <span className="flex h-14 min-w-0 flex-1 items-center justify-center rounded-lg bg-slate-100 px-3 text-base font-bold text-slate-400">FANZAリンク準備中</span>}
         <FavoriteButton workId={work.id} iconOnly className="flex h-14 w-[72px] shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-2xl leading-none text-slate-600 transition hover:border-pink-200 hover:bg-pink-50" />

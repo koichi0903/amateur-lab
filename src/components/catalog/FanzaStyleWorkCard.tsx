@@ -61,13 +61,20 @@ export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemLi
     lowPrice: insight.low90Price,
   } : null;
   const selectionListName = itemListName ?? sourcePage;
+  const historyPoints = chart?.points ?? [];
+  const recordedHistoryCount = historyPoints.filter((point) => !("isCurrent" in point && point.isCurrent)).length;
+  const historyHasPriceChange = new Set(historyPoints.map((point) => point.price)).size > 1;
+  const hasHistorySignal = recordedHistoryCount >= 3 && (
+    price === chart?.lowPrice || historyHasPriceChange
+  );
+  const showDecisionChart = showChart && Boolean(chart) && hasHistorySignal;
   const scheduledRelease = showScheduledRelease && isUnreleasedActressWork(work.release_date ?? work.product_release_date);
   return (
     <article className={`group flex h-full min-w-0 flex-col rounded-2xl border p-2.5 shadow-sm transition hover:-translate-y-1 ${dark ? "border-zinc-800 bg-zinc-900 hover:border-pink-500" : "border-slate-200 bg-white hover:border-pink-200 hover:shadow-lg"} ${compact ? "sm:p-2" : "sm:p-3"}`}>
       <div className="min-w-0">
-        <div className={`relative -mx-2.5 -mt-2.5 aspect-[4/3] overflow-hidden rounded-t-2xl sm:-mx-3 sm:-mt-3 ${dark ? "bg-zinc-950" : "bg-slate-100"}`}>
+        <div className={`relative -mx-2.5 -mt-2.5 aspect-square overflow-hidden rounded-t-2xl sm:-mx-3 sm:-mt-3 ${dark ? "bg-zinc-950" : "bg-slate-100"}`}>
           <TrackedWorkLink href={workDetailHref(work.id, sourcePage)} workId={work.id} title={work.title} itemListName={selectionListName} index={rank} className="absolute inset-0">
-            <WorkImage src={work.image_url} alt={work.title} sizes="(max-width: 640px) 45vw, (max-width: 1280px) 22vw, 240px" className="object-cover transition duration-300 group-hover:scale-105" />
+            <WorkImage src={work.image_url} alt={work.title} sizes="(max-width: 640px) 45vw, (max-width: 1280px) 22vw, 240px" className="h-full w-[200%] max-w-none object-cover object-left transition duration-300 group-hover:scale-105" />
           </TrackedWorkLink>
           <FavoriteButton workId={work.id} iconOnly className={`absolute bottom-2 right-2 z-10 flex h-7 w-7 items-center justify-center rounded-full text-lg leading-none shadow-sm transition ${dark ? "bg-zinc-800/90 text-zinc-200 hover:bg-zinc-700 hover:text-pink-400" : "bg-white/90 text-slate-700 hover:bg-white hover:text-pink-600"}`} />
           {rank != null && <span className={`absolute left-2 top-2 rounded-md bg-white/95 px-2 py-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-xs"} font-black text-slate-900 shadow-sm`}>{rank}位</span>}
@@ -102,7 +109,7 @@ export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemLi
         <p className="mt-0.5 font-bold">{price === recordedLow.price ? "現在価格は記録最安値" : price < recordedLow.price ? "現在価格が記録を更新" : `記録最安値との差 +¥${(price - recordedLow.price).toLocaleString("ja-JP")}`}</p>
       </div>}
       <div className={`mt-2 flex min-h-5 items-center justify-between ${homeLayout ? "text-[13px]" : "text-[11px]"} font-bold ${dark ? "text-zinc-500" : "text-slate-500"}`}><span className="text-amber-500">★ {work.review_average > 0 ? work.review_average.toFixed(1) : "-"}</span><span>({work.review_count ?? 0})</span></div>
-      {showChart && chart && <div className="mt-2 rounded-lg border border-slate-100 bg-slate-50 px-2 py-1"><MiniPriceHistoryChart {...chart} variant={homeLayout ? "main" : "compact"} /></div>}
+      {showDecisionChart && chart ? <div className="mt-2 rounded-lg border border-slate-100 bg-slate-50 px-2 py-1"><MiniPriceHistoryChart {...chart} variant={homeLayout ? "main" : "compact"} /></div> : showChart && chart && <p className="mt-2 rounded-lg bg-emerald-50 px-2 py-1.5 text-[11px] font-bold text-emerald-800">最安 ¥{chart.lowPrice.toLocaleString("ja-JP")} ・ {historyHasPriceChange ? "価格変動あり" : price === chart.lowPrice ? "現在価格が記録最安" : "価格変動なし"}</p>}
       <div className="mt-auto flex flex-col gap-1.5 pt-2"><>{work.affiliate_url ? <AffiliateLink href={work.affiliate_url} workId={work.id} placement="listing-card" sourcePage={sourcePage} className={`flex min-h-9 w-full items-center justify-center rounded-lg bg-pink-600 px-2 ${homeLayout ? "text-[13px]" : "text-[11px]"} font-black text-white hover:bg-pink-700`}>FANZAで見る</AffiliateLink> : <span className={`flex min-h-9 w-full items-center justify-center rounded-lg px-2 ${homeLayout ? "text-[13px]" : "text-[11px]"} font-black ${dark ? "bg-zinc-800 text-zinc-500" : "bg-slate-100 text-slate-400"}`}>FANZAで見る</span>}</><TrackedWorkLink href={workDetailHref(work.id, sourcePage)} workId={work.id} title={work.title} itemListName={selectionListName} index={rank} className={`flex min-h-8 w-full items-center justify-center rounded-lg border px-2 ${homeLayout ? "text-[13px]" : "text-[10px]"} font-black ${dark ? "border-zinc-700 text-zinc-300 hover:bg-zinc-800" : "border-pink-200 text-pink-700 hover:bg-pink-50"}`}>詳細を見る</TrackedWorkLink></div>
     </article>
   );

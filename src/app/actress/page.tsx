@@ -11,6 +11,7 @@ import {
 import { pageMetadata } from "@/lib/seo";
 import { getActressProfiles, type ActressProfile } from "@/lib/catalog/actressProfiles";
 import WorkCategorySwitch from "@/components/catalog/WorkCategorySwitch";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 export const revalidate = false;
 
@@ -104,6 +105,30 @@ export default async function ActressPage({ searchParams }: { searchParams: Prom
     const visibleProfiles = await getActressProfiles(visible.map((item) => item.name));
     for (const profile of visibleProfiles) profileByName.set(profile.name, profile);
   }
+  const visibleNames = new Set<string>(visible.map((item) => String(item.name)));
+  const saleSummaryByName = new Map<string, { count: number; lowestPrice: number }>();
+  for (let offset = 0; visibleNames.size > 0; offset += 1000) {
+    const { data, error } = await supabaseAdmin.from("works")
+      .select("id,actress,price,sale_price,sale_end_at")
+      .eq("is_on_sale", true)
+      .gt("sale_price", 0)
+      .order("id", { ascending: true })
+      .range(offset, offset + 999);
+    if (error) throw error;
+    for (const work of data ?? []) {
+      const end = work.sale_end_at ? Date.parse(work.sale_end_at) : Number.POSITIVE_INFINITY;
+      if (end <= Date.now() || Number(work.price) <= Number(work.sale_price)) continue;
+      const names: string[] = String(work.actress ?? "").split(/[,、/|・]+/).map((name: string) => name.trim());
+      for (const name of new Set(names)) {
+        if (!visibleNames.has(name)) continue;
+        const current = saleSummaryByName.get(name) ?? { count: 0, lowestPrice: Number.POSITIVE_INFINITY };
+        current.count += 1;
+        current.lowestPrice = Math.min(current.lowestPrice, Number(work.sale_price));
+        saleSummaryByName.set(name, current);
+      }
+    }
+    if (!data || data.length < 1000) break;
+  }
   const pageHref = (target: number) => {
     const next = new URLSearchParams();
     if (query) next.set("q", query);
@@ -121,8 +146,8 @@ export default async function ActressPage({ searchParams }: { searchParams: Prom
           <div className="mx-auto max-w-[1500px] px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
             <WorkCategorySwitch active="actress" />
             <div>
-              <div className="flex items-center gap-3"><UserRound size={24} /><h1 className="text-2xl font-black sm:text-3xl">FANZA女優検索・出演作品一覧</h1></div>
-              <p className="mt-2 text-sm text-sky-300">出演作品数やプロフィールを見ながら女優を探せます。</p>
+              <div className="flex min-w-0 items-center gap-3"><UserRound size={24} className="shrink-0 text-pink-700" /><h1 className="min-w-0 text-2xl font-black sm:text-3xl">FANZA女優検索・出演作品一覧</h1></div>
+              <p className="mt-2 text-sm text-slate-700">出演作品数やプロフィールを見ながら女優を探せます。</p>
             </div>
             <div className="mt-5 flex w-full max-w-xl items-center gap-3">
               <form action="/actress" className="flex h-12 min-w-0 flex-1 items-center rounded border border-slate-200 bg-slate-50 px-3">
@@ -169,11 +194,12 @@ export default async function ActressPage({ searchParams }: { searchParams: Prom
                     </div>
                     <div className="flex flex-1 flex-col px-1 pb-1 pt-1.5">
                       <h2 className="mt-0.5 truncate text-base font-black sm:text-lg">{item.name}</h2>
-                      <div className="mt-1 h-[4rem] space-y-0.5 overflow-hidden text-xs font-bold leading-4 text-slate-500">
+                      <div className="mt-1 min-h-[4rem] space-y-0.5 text-xs font-bold leading-4 text-slate-500">
                         {profile?.birthday && <p>{profile.birthday}</p>}
-                        {profile?.height_cm && <p>身長: {profile.height_cm}cm</p>}
-                        {(profile?.bust_cm || profile?.waist_cm || profile?.hip_cm || profile?.cup) && <p>B{profile.bust_cm ?? "-"} W{profile.waist_cm ?? "-"} H{profile.hip_cm ?? "-"}{profile?.cup ? ` ${profile.cup}カップ` : ""}</p>}
+                        {profile?.height_cm != null && <p>身長: {profile.height_cm}cm</p>}
+                        {(profile?.bust_cm != null || profile?.waist_cm != null || profile?.hip_cm != null || profile?.cup) && <p>{[profile?.bust_cm != null ? `B${profile.bust_cm}` : null, profile?.waist_cm != null ? `W${profile.waist_cm}` : null, profile?.hip_cm != null ? `H${profile.hip_cm}` : null, profile?.cup ? `${profile.cup}カップ` : null].filter(Boolean).join(" ")}</p>}
                       </div>
+                      {saleSummaryByName.has(item.name) && <p className="mt-1 text-xs font-black text-pink-700">セール中 {saleSummaryByName.get(item.name)!.count}本・最安 ¥{saleSummaryByName.get(item.name)!.lowestPrice.toLocaleString("ja-JP")}</p>}
                       <div className="mt-auto flex items-end justify-between gap-2 border-t border-slate-100 pt-2">
                         <div><p className="text-[10px] font-bold text-slate-400">登録作品数</p><p className="text-xl font-black text-pink-600">{item.count}<span className="ml-0.5 text-xs">作品</span></p></div>
                         <ArrowRight size={17} className="mb-1 text-pink-600" />

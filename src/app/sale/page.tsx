@@ -130,7 +130,7 @@ export default async function SalePage({ searchParams }: { searchParams: Promise
               <label className="w-[calc(100%-88px)] text-xs font-black text-slate-600 sm:w-[220px]">並び順<select name="sort" defaultValue={sort} className="mt-1 block h-11 w-full rounded border border-slate-200 bg-white px-3 text-sm font-bold"><option value="popular">人気順</option><option value="discount">割引率が高い順</option><option value="price">価格が安い順</option><option value="rating">レビュー評価順</option><option value="ending">終了が近い順</option></select></label>
               <label className="hidden w-full text-xs font-black text-slate-600 sm:block sm:w-[220px]">上限価格<select name="maxPrice" defaultValue={maxPrice ?? ""} className="mt-1 block h-11 w-full rounded border border-slate-200 bg-white px-3 text-sm font-bold"><option value="">指定なし</option><option value="500">500円以下</option><option value="1000">1,000円以下</option><option value="2000">2,000円以下</option></select></label>
               <label className="hidden w-full text-xs font-black text-slate-600 sm:block sm:w-[220px]">レビュー<select name="minRating" defaultValue={minRating ?? ""} className="mt-1 block h-11 w-full rounded border border-slate-200 bg-white px-3 text-sm font-bold"><option value="">指定なし</option><option value="3.5">3.5以上</option><option value="4">4.0以上</option><option value="4.5">4.5以上</option></select></label>
-              <button type="submit" className="h-11 shrink-0 rounded bg-slate-950 px-4 text-sm font-black text-white hover:bg-pink-600 sm:px-6">検索</button>
+              <button type="submit" className="h-11 shrink-0 rounded bg-slate-950 px-4 text-sm font-black text-white hover:bg-pink-600 sm:px-6">並び替える</button>
             </form>
           </div>
         </section>

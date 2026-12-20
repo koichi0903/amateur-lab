@@ -60,6 +60,10 @@ export default function FanzaAmateurTopCard({ card, showChart = true, showRank =
   const performers = item.confirmedPerformers ?? [];
   const releaseDate = (() => { const value = item.date?.slice(0, 10); const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})$/); return match ? `${match[1]}年${Number(match[2])}月${Number(match[3])}日` : value ?? ""; })();
   const scheduledRelease = showScheduledRelease && isUnreleasedActressWork(item.date);
+  const recordedHistory = card.priceHistory.filter((point) => !point.isCurrent);
+  const historyPrices = card.priceHistory.map((point) => point.price).filter((value) => value > 0);
+  const historyHasPriceChange = new Set(historyPrices).size > 1;
+  const hasHistorySignal = recordedHistory.length >= 3 && (currentPrice === card.lowestObservedPrice || historyHasPriceChange);
 
   return (
     <article className="group flex h-full min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm transition hover:-translate-y-1 hover:border-pink-200 hover:shadow-lg sm:p-3">
@@ -102,7 +106,7 @@ export default function FanzaAmateurTopCard({ card, showChart = true, showRank =
         {card.lowestObservedPrice != null ? <p className="mt-0.5 font-bold">¥{card.lowestObservedPrice.toLocaleString("ja-JP")} / {currentPrice === card.lowestObservedPrice ? "現在価格と同額" : currentPrice != null && currentPrice < card.lowestObservedPrice ? "記録を更新" : "現在価格との差 " + (currentPrice != null ? "¥" + (currentPrice - card.lowestObservedPrice).toLocaleString("ja-JP") : "未取得")}</p> : <p className="mt-0.5 font-bold">履歴未取得</p>}
       </div>}
       <div className={`mt-2 flex min-h-5 items-center justify-between ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[11px]"} font-bold text-slate-500`}><span className="text-amber-500">★ {item.reviewAverage != null && item.reviewAverage > 0 ? item.reviewAverage.toFixed(1) : "-"}</span><span>({item.review?.count ?? 0})</span></div>
-      {showChart && currentPrice != null && card.priceHistory.length > 0 && <div className="mt-2 rounded-lg border border-slate-100 bg-slate-50 px-2 py-1"><MiniPriceHistoryChart points={card.priceHistory} windowStartAt={card.priceWindowStartAt} windowEndAt={card.priceWindowEndAt} lowPrice={card.lowestObservedPrice ?? currentPrice} currentPrice={currentPrice} variant={homeLayout ? "main" : "compact"} /></div>}
+      {showChart && currentPrice != null && hasHistorySignal ? <div className="mt-2 rounded-lg border border-slate-100 bg-slate-50 px-2 py-1"><MiniPriceHistoryChart points={card.priceHistory} windowStartAt={card.priceWindowStartAt} windowEndAt={card.priceWindowEndAt} lowPrice={card.lowestObservedPrice ?? currentPrice} currentPrice={currentPrice} variant={homeLayout ? "main" : "compact"} /></div> : showChart && currentPrice != null && card.priceHistory.length > 0 && <p className="mt-2 rounded-lg bg-emerald-50 px-2 py-1.5 text-[11px] font-bold text-emerald-800">最安 {card.lowestObservedPrice != null ? `¥${card.lowestObservedPrice.toLocaleString("ja-JP")}` : "未取得"} ・ {historyHasPriceChange ? "価格変動あり" : currentPrice === card.lowestObservedPrice ? "現在価格が記録最安" : "価格変動なし"}</p>}
       <div className="mt-auto flex flex-col gap-1.5 pt-2">
         <a href={withHakkutsuSiteAffiliateId(item.affiliateURL)} target="_blank" rel="noopener noreferrer sponsored" className={`flex min-h-9 w-full items-center justify-center rounded-lg bg-pink-600 px-2 ${homeLayout ? "text-[13px]" : "text-[11px]"} font-black text-white hover:bg-pink-700`} onClick={() => trackFanzaAmateurAffiliateClick({ contentId: item.content_id, sourcePage, placement: "listing-card" })}>FANZAで見る</a>
         <Link href={`/amateur/${encodeURIComponent(item.content_id)}`} className={`flex min-h-8 w-full items-center justify-center rounded-lg border border-pink-200 px-2 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-[10px]"} font-black text-pink-700 hover:bg-pink-50`}>詳細を見る</Link>
