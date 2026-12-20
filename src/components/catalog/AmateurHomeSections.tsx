@@ -1,6 +1,7 @@
 import Link from "next/link";
 import FanzaAmateurTopCard from "@/components/catalog/FanzaAmateurTopCard";
 import type { FanzaAmateurHomeCard } from "@/lib/dmm/fanzaAmateurCatalog";
+import { Heart, Sparkles } from "lucide-react";
 
 function WorkShelf({
   eyebrow,
@@ -59,6 +60,15 @@ export default function AmateurHomeSections({
         <Link href="/amateur/search" className="mt-4 inline-flex min-h-12 items-center justify-center rounded-full bg-slate-950 px-8 text-sm font-black text-white transition hover:bg-pink-600">
           素人作品をすべて検索する
         </Link>
+      </section>
+      <section className="mx-auto mt-2 max-w-[1500px] px-4 pb-12 sm:px-6 lg:px-8">
+        <details className="rounded-xl border border-slate-200 bg-white px-4 text-base text-slate-900">
+          <summary className="min-h-11 cursor-pointer py-3 font-black">使い方ガイド</summary>
+          <div className="mt-2 grid gap-5 pb-4 lg:grid-cols-2 lg:gap-10">
+            <div className="flex items-center gap-3 text-base font-bold text-slate-700"><Heart size={19} className="shrink-0 text-pink-600" />気になった作品のハートをタップしてお気に入りに保存できます</div>
+            <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3 text-base font-bold text-slate-700"><Sparkles size={19} className="shrink-0 text-violet-600" /><span><strong>好み発掘</strong>がお気に入りを分析して、あなたの好みの作品をおすすめします</span></div><Link href="/amateur/personal-pick" className="shrink-0 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-black text-white transition hover:bg-violet-700">✦ 好みを発掘する</Link></div>
+          </div>
+        </details>
       </section>
     </>
   );
