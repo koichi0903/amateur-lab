@@ -2,6 +2,7 @@ import { config as loadEnv } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { chromium } from "playwright-core";
 import { resolve } from "node:path";
+import { extractLumpPaymentTerms } from "./myfansPlanComposition.mjs";
 
 loadEnv({ path: resolve(process.cwd(), ".env.local"), quiet: true });
 
@@ -108,6 +109,7 @@ async function extractProfileMetrics(page, profileText) {
       name: text.split(/[¥￥\n]/)[0].trim().slice(0, 120),
       displayed_price: price?.[0] ?? null,
       included_count: included ? Number((included[1] ?? included[2]).replaceAll(",", "")) : null,
+      ...extractLumpPaymentTerms(text),
       display_text: text.slice(0, 500),
     };
   });

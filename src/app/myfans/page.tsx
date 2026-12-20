@@ -5,7 +5,6 @@ import { ChristmasSaleShelf } from "./ChristmasSaleShelf";
 import { myfansPlanPriceRecord } from "@/lib/myfansPlanPrice";
 import {
   getMyfansPublicData,
-  latestAssets,
   latestCaptureRun,
   latestCreatorSnapshot,
   getMyfansChristmasSaleWorks,
@@ -41,6 +40,8 @@ function workAnchor(key: string) {
 
 function heroVideo(assets: MyfansPublicAsset[]) {
   const videos = assets.filter((asset) => asset.media_type === "video");
+  const horizontalFaceFirst = videos.find((asset) => asset.asset_key.endsWith("/mito-pv-01.mp4"));
+  if (horizontalFaceFirst) return horizontalFaceFirst;
   return videos.find((asset) => asset.asset_key.endsWith("/07-asa-fella.mp4")) ?? videos[0];
 }
 
@@ -76,8 +77,7 @@ export default async function MyfansPage() {
   const pickups = ["alain", "hentaicouplejp", "msr_466"]
     .map((handle) => data.creators.find((creator) => myfansHandle(creator).toLowerCase() === handle))
     .filter((creator): creator is MyfansPublicCreator => Boolean(creator));
-  const assets = pickups.flatMap((creator) => latestAssets(data, creator.id));
-  const video = heroVideo(assets);
+  const video = heroVideo(data.assets);
   const singleWorks = pricedCreatorWorks(data);
   const creatorPlanPrices = data.creators
     .map((creator) => myfansPlanPriceRecord(latestCreatorSnapshot(data, creator.id)))

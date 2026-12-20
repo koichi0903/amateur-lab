@@ -48,6 +48,22 @@ function planIncludedCount(snapshot: ReturnType<typeof latestCreatorSnapshot>) {
   return count ?? null;
 }
 
+function observedLumpPaymentPlans(snapshot: ReturnType<typeof latestCreatorSnapshot>) {
+  const value = snapshot?.plan_composition;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+  const plan = value as Record<string, unknown>;
+  if (!Array.isArray(plan.plans)) return [];
+  return plan.plans.flatMap((candidate) => {
+    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return [];
+    const item = candidate as Record<string, unknown>;
+    const months = item.lump_payment_period_months;
+    const total = item.lump_payment_total_amount;
+    if (typeof months !== "number" || !Number.isSafeInteger(months) || months <= 0
+      || typeof total !== "number" || !Number.isSafeInteger(total) || total < 0) return [];
+    return [{ name: typeof item.name === "string" && item.name.trim() ? item.name : "プラン", months, total }];
+  });
+}
+
 function getHeroAsset(assets: MyfansPublicAsset[], handle: string) {
   const videos = assets.filter((asset) => asset.media_type === "video");
   if (handle.toLowerCase() === "alain") {
@@ -159,6 +175,7 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
   const snapshot = latestCreatorSnapshot(data, creator.id);
   const planPrice = myfansPlanPriceRecord(snapshot);
   const includedCount = planIncludedCount(snapshot);
+  const lumpPaymentPlans = observedLumpPaymentPlans(snapshot);
   const singleSaleCount = creatorSingleSaleCount(snapshot);
   const capture = latestCaptureRun(data, creator.id);
   const { newest, popular } = latestCreatorWorkSections(data, creator.id);
@@ -181,6 +198,13 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
           {includedCount !== null && <article><span>プランで見られる本数</span><strong>{`${includedCount.toLocaleString("ja-JP")}本`}</strong><small>プラン表示に含まれる本数</small></article>}
           {singleSaleCount !== null && <article><span>単品販売の件数</span><strong>{singleSaleCount.toLocaleString("ja-JP")}件</strong><small>プロフィールの単品販売タブに表示された件数</small></article>}
         </div>
+      </section>}
+
+      {lumpPaymentPlans.length > 0 && <section className={styles.v4Section} aria-labelledby="lump-payment-title">
+        <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>ONE TIME PAYMENT</p><h2 id="lump-payment-title">一括払いの記録</h2></div></div>
+        <div className={styles.v4FactGrid}>{lumpPaymentPlans.map((item, index) => <article key={`${item.name}:${index}`}>
+          <span>{item.name}</span><strong>¥{item.total.toLocaleString("ja-JP")}</strong><small>{item.months}ヶ月分・記録された支払総額</small>
+        </article>)}</div>
       </section>}
 
       <section className={styles.v4Section}>
