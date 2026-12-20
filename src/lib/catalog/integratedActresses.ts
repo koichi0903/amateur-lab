@@ -3,21 +3,29 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
-export async function getIntegratedActressStandardNames() {
-  const names = new Set<string>();
-  for (let offset = 0; ; offset += 1_000) {
-    const { data, error } = await supabaseAdmin
-      .from("fanza_amateur_performer_matches")
-      .select("standard_actress_name")
-      .eq("verification_status", "confirmed")
-      .not("standard_actress_name", "is", null)
-      .order("standard_actress_name", { ascending: true })
-      .range(offset, offset + 999);
-    if (error) throw new Error(`統合女優名を読み込めませんでした: ${error.message}`);
-    for (const row of data ?? []) if (row.standard_actress_name) names.add(row.standard_actress_name);
-    if ((data ?? []).length < 1_000) break;
-  }
-  return [...names];
+const getCachedIntegratedActressStandardNames = unstable_cache(
+  async () => {
+    const names = new Set<string>();
+    for (let offset = 0; ; offset += 1_000) {
+      const { data, error } = await supabaseAdmin
+        .from("fanza_amateur_performer_matches")
+        .select("standard_actress_name")
+        .eq("verification_status", "confirmed")
+        .not("standard_actress_name", "is", null)
+        .order("standard_actress_name", { ascending: true })
+        .range(offset, offset + 999);
+      if (error) throw new Error(`邨ｱ蜷亥･ｳ蜆ｪ蜷阪ｒ隱ｭ縺ｿ霎ｼ繧√∪縺帙ｓ縺ｧ縺励◆: ${error.message}`);
+      for (const row of data ?? []) if (row.standard_actress_name) names.add(row.standard_actress_name);
+      if ((data ?? []).length < 1_000) break;
+    }
+    return [...names];
+  },
+  ["integrated-actress-standard-names-v1"],
+  { revalidate: 21_600, tags: ["integrated-actress"] },
+);
+
+export function getIntegratedActressStandardNames() {
+  return getCachedIntegratedActressStandardNames();
 }
 
 export type IntegratedActressSummary = {
@@ -55,7 +63,7 @@ const getCachedIntegratedActressSummary = unstable_cache(
       .eq("verification_status", "confirmed")
       .limit(1)
       .maybeSingle();
-    if (mappingError) throw new Error(`統合女優の対応付けを読み込めませんでした: ${mappingError.message}`);
+    if (mappingError) throw new Error(`邨ｱ蜷亥･ｳ蜆ｪ縺ｮ蟇ｾ蠢應ｻ倥￠繧定ｪｭ縺ｿ霎ｼ繧√∪縺帙ｓ縺ｧ縺励◆: ${mappingError.message}`);
     if (!mapping?.standard_actress_name) return null;
 
     let result = await supabaseAdmin.rpc("get_integrated_actress_summary", {
@@ -67,7 +75,7 @@ const getCachedIntegratedActressSummary = unstable_cache(
         p_actress_name: actressName,
       });
     }
-    if (result.error) throw new Error(`統合女優の集計を読み込めませんでした: ${result.error.message}`);
+    if (result.error) throw new Error(`邨ｱ蜷亥･ｳ蜆ｪ縺ｮ髮・ｨ医ｒ隱ｭ縺ｿ霎ｼ繧√∪縺帙ｓ縺ｧ縺励◆: ${result.error.message}`);
     return ((result.data ?? [])[0] ?? null) as IntegratedActressSummary | null;
   },
   ["integrated-actress-summary-v2"],
@@ -86,7 +94,7 @@ const getCachedIntegratedActressWorksPage = unstable_cache(
       p_offset: offset,
       p_limit: limit,
     });
-    if (error) throw new Error(`統合女優の作品一覧を読み込めませんでした: ${error.message}`);
+    if (error) throw new Error(`邨ｱ蜷亥･ｳ蜆ｪ縺ｮ菴懷刀荳隕ｧ繧定ｪｭ縺ｿ霎ｼ繧√∪縺帙ｓ縺ｧ縺励◆: ${error.message}`);
     return (data ?? []) as IntegratedActressWorkRow[];
   },
   ["integrated-actress-works-page-v1"],
@@ -112,7 +120,7 @@ export async function getIntegratedActressNames(performerNames: string[]) {
     .eq("verification_status", "confirmed")
     .not("standard_actress_name", "is", null)
     .in("performer_name", names);
-  if (error) throw new Error(`統合女優リンクを読み込めませんでした: ${error.message}`);
+  if (error) throw new Error(`邨ｱ蜷亥･ｳ蜆ｪ繝ｪ繝ｳ繧ｯ繧定ｪｭ縺ｿ霎ｼ繧√∪縺帙ｓ縺ｧ縺励◆: ${error.message}`);
   return [...new Set((data ?? []).map((row) => row.standard_actress_name).filter((name): name is string => Boolean(name)))];
 }
 
@@ -125,7 +133,7 @@ const getCachedActressProfileHrefMap = unstable_cache(
       .eq("verification_status", "confirmed")
       .not("standard_actress_name", "is", null)
       .in("performer_name", performerNames);
-    if (error) throw new Error(`統合女優リンクを読み込めませんでした: ${error.message}`);
+    if (error) throw new Error(`邨ｱ蜷亥･ｳ蜆ｪ繝ｪ繝ｳ繧ｯ繧定ｪｭ縺ｿ霎ｼ繧√∪縺帙ｓ縺ｧ縺励◆: ${error.message}`);
     const standardNamesByPerformer = new Map<string, Set<string>>();
     for (const row of data ?? []) {
       if (row.performer_name && row.standard_actress_name) {

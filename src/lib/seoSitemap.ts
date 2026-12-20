@@ -339,139 +339,11 @@ function latestWorkLastModified(work: SitemapWork): string | null {
   return candidates[0]?.value ?? null;
 }
 
-type CatalogLastModified = Record<EntityIndexKind, Record<string, string>> & {
-  amateurGenre: Record<string, string>;
-  amateurMaker: Record<string, string>;
-};
-
-function isCatalogLastModified(value: unknown): value is CatalogLastModified {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const record = value as Record<string, unknown>;
-  const kinds = ["actress", "genre", "maker", "series", "amateurGenre", "amateurMaker"] as const;
-  return kinds.every((kind) => {
-    const entries = record[kind];
-    return entries !== null && typeof entries === "object" && !Array.isArray(entries)
-      && Object.values(entries as Record<string, unknown>).every((date) => typeof date === "string");
-  });
-}
-
 function laterTimestamp(current: string | undefined, candidate: string | null | undefined): string | undefined {
   if (!candidate || !Number.isFinite(Date.parse(candidate))) return current;
   if (!current || Date.parse(candidate) > Date.parse(current)) return candidate;
   return current;
 }
-
-function splitEntityNames(value: unknown): string[] {
-  if (typeof value !== "string") return [];
-  return value.split(/\s+\/\s+/).map((name) => name.trim()).filter(Boolean);
-}
-
-async function getCatalogEntityLastModifiedByKindFallback(): Promise<CatalogLastModified> {
-    const result: CatalogLastModified = {
-      actress: {}, genre: {}, maker: {}, series: {}, amateurGenre: {}, amateurMaker: {},
-    };
-    let lastId = 0;
-    while (true) {
-      const { data, error } = await supabaseAdmin
-        .from("works")
-        .select("id,actress,genre,maker,series,created_at,updated_at")
-        .gt("id", lastId)
-        .order("id", { ascending: true })
-        .limit(PAGE_SIZE);
-      if (error) throw error;
-      const rows = data ?? [];
-      for (const row of rows) {
-        const modified = laterTimestamp(row.created_at as string | undefined, row.updated_at as string | undefined);
-        for (const kind of ["actress", "genre", "maker", "series"] as const) {
-          for (const name of splitEntityNames(row[kind])) {
-            result[kind][name] = laterTimestamp(result[kind][name], modified) ?? "";
-          }
-        }
-      }
-      if (rows.length < PAGE_SIZE) break;
-      lastId = Number(rows[rows.length - 1].id);
-    }
-
-    let amateurOffset = 0;
-    const amateurFetchedByContentId = new Map<string, string>();
-    while (true) {
-      const { data, error } = await supabaseAdmin
-        .from("fanza_amateur_works")
-        .select("content_id,iteminfo,fetched_at")
-        .eq("is_listed", true)
-        .is("missing_since", null)
-        .order("content_id", { ascending: true })
-        .range(amateurOffset, amateurOffset + PAGE_SIZE - 1);
-      if (error) throw error;
-      const rows = data ?? [];
-      for (const row of rows) {
-        if (row.content_id && row.fetched_at) amateurFetchedByContentId.set(row.content_id as string, row.fetched_at as string);
-        const info = row.iteminfo && typeof row.iteminfo === "object" ? row.iteminfo as Record<string, unknown> : {};
-        const modified = row.fetched_at as string | null;
-        for (const [key, output] of [["genre", "amateurGenre"], ["maker", "amateurMaker"]] as const) {
-          const values = info[key];
-          const names = Array.isArray(values)
-            ? values.flatMap((item) => item && typeof item === "object" && "name" in item ? [String(item.name)] : [])
-            : [];
-          for (const name of names) {
-            result[output][name] = laterTimestamp(result[output][name], modified) ?? "";
-          }
-        }
-      }
-      if (rows.length < PAGE_SIZE) break;
-      amateurOffset += PAGE_SIZE;
-    }
-
-    let performerOffset = 0;
-    while (true) {
-      const { data, error } = await supabaseAdmin
-        .from("fanza_amateur_performer_matches")
-        .select("content_id,standard_actress_name")
-        .eq("verification_status", "confirmed")
-        .not("standard_actress_name", "is", null)
-        .order("content_id", { ascending: true })
-        .order("standard_actress_name", { ascending: true })
-        .range(performerOffset, performerOffset + PAGE_SIZE - 1);
-      if (error) throw error;
-      const rows = data ?? [];
-      for (const row of rows) {
-        const name = row.standard_actress_name as string;
-        const fetchedAt = amateurFetchedByContentId.get(row.content_id as string);
-        result.actress[name] = laterTimestamp(result.actress[name], fetchedAt) ?? "";
-      }
-      if (rows.length < PAGE_SIZE) break;
-      performerOffset += PAGE_SIZE;
-    }
-
-    let profileOffset = 0;
-    while (true) {
-      const { data, error } = await supabaseAdmin
-        .from("actress_profiles")
-        .select("name,updated_at")
-        .order("name", { ascending: true })
-        .range(profileOffset, profileOffset + PAGE_SIZE - 1);
-      if (error) throw error;
-      const rows = data ?? [];
-      for (const row of rows) {
-        const name = row.name as string;
-        result.actress[name] = laterTimestamp(result.actress[name], row.updated_at as string) ?? "";
-      }
-      if (rows.length < PAGE_SIZE) break;
-      profileOffset += PAGE_SIZE;
-    }
-    return result;
-}
-
-const getCatalogEntityLastModifiedByKind = unstable_cache(
-  async (): Promise<CatalogLastModified> => {
-    const { data, error } = await supabaseAdmin.rpc("get_catalog_entity_lastmod");
-    if (!error && isCatalogLastModified(data)) return data;
-    if (error && error.code !== "PGRST202") throw error;
-    return getCatalogEntityLastModifiedByKindFallback();
-  },
-  ["seo-sitemap-catalog-lastmod-v5"],
-  { revalidate: 21_600, tags: ["seo-sitemap-rendered", "fanza-amateur-catalog", "integrated-actress"] },
-);
 
 const getAmateurActressLastModified = unstable_cache(
   async (performerNames: string[]): Promise<Record<string, string>> => {
@@ -551,10 +423,8 @@ export async function getWorkSitemapEntries(
 export async function getCatalogSitemapEntries(): Promise<SitemapEntry[]> {
   const kinds: EntityIndexKind[] = ["actress", "genre", "maker", "series"];
   const entries: SitemapEntry[] = [];
-  const lastModifiedByKind = await getCatalogEntityLastModifiedByKind();
 
-  // These calls share one cached RPC result. Keeping them sequential also avoids
-  // duplicate database requests when the cache is cold.
+  // Keep these calls sequential to limit concurrent database requests on a cold cache.
   for (const kind of kinds) {
     const summaries = await getEntityIndexSummaries(kind);
     entries.push(
@@ -562,7 +432,6 @@ export async function getCatalogSitemapEntries(): Promise<SitemapEntry[]> {
         .filter((summary) => isEntityIndexable(kind, summary))
         .map((summary) => ({
           url: `${SITE_URL}/${kind}/${encodeURIComponent(summary.name)}`,
-          lastModified: lastModifiedByKind[kind][summary.name] || null,
           changeFrequency: "weekly" as const,
           priority: 0.7,
         })),
@@ -579,7 +448,6 @@ export async function getCatalogSitemapEntries(): Promise<SitemapEntry[]> {
         .filter((entity) => entity.count >= 24)
         .map((entity) => ({
           url: `${SITE_URL}/amateur/${kind}/${encodeURIComponent(entity.name)}`,
-          lastModified: lastModifiedByKind[kind === "genre" ? "amateurGenre" : "amateurMaker"][entity.name] || null,
           changeFrequency: "weekly" as const,
           priority: 0.7,
         })),
@@ -589,7 +457,6 @@ export async function getCatalogSitemapEntries(): Promise<SitemapEntry[]> {
   const integratedActressNames = await getIntegratedActressStandardNames().catch(() => []);
   entries.push(...integratedActressNames.map((name) => ({
     url: `${SITE_URL}/actress/${encodeURIComponent(name)}`,
-    lastModified: lastModifiedByKind.actress[name] || null,
     changeFrequency: "weekly" as const,
     priority: 0.7,
   })));
@@ -690,7 +557,7 @@ const getCachedSitemapXml = unstable_cache(
       generatedAt: Date.now(),
     };
   },
-  ["seo-sitemap-rendered-xml-v7-entity-lastmod"],
+  ["seo-sitemap-rendered-xml-v8"],
   { revalidate: false, tags: ["seo-sitemap-rendered"] },
 );
 
