@@ -19,6 +19,8 @@ const PUBLIC_API_PATHS = new Set([
 ]);
 const LOCAL_UPDATE_API_PATHS = new Set([
   "/api/admin/browser-health",
+  "/api/admin/fill-sample-movie",
+  "/api/admin/jobs",
   "/api/admin/server-health",
   "/api/admin/local-playwright-update",
   "/api/actress-profile-update",
