@@ -101,6 +101,49 @@ test("TOP price signals group same creator titles and prefer the recorded price 
   assert.equal(signals[0].signal, "price_drop");
 });
 
+test("TOP confirms only a three day drop and uses the earliest recorded price", () => {
+  const creator = { id: 27, display_name: "Creator", myfans_url: "https://myfans.jp/creator", affiliate_profile_url: "", genre: "", is_active: true, roster_role: null };
+  const work = (key: string, date: string, price: number, id: number) => ({
+    id, creator_id: 27, external_work_key: key, title: key, snapshot_date: date, work_url: "", price,
+    is_on_sale: false, view_count: null, likes_count: null, saves_count: null, field_notes: null, capture_status: "success" as const,
+  });
+  const signals = priceAndSaleSignals({
+    creators: [creator], creatorSnapshots: [],
+    captureRuns: [{ creator_id: 27, snapshot_date: "2026-12-21", status: "success", discovered_works: 2, recorded_works: 2, observed_at: "2026-12-21T12:00:00Z" }],
+    workAffiliateLinks: [], gachaSnapshots: [], assets: [], workSnapshots: [
+      work("confirmed", "2026-12-19", 5000, 1), work("confirmed", "2026-12-20", 4200, 2), work("confirmed", "2026-12-21", 4200, 3),
+      work("one-day-only", "2026-12-19", 5000, 4), work("one-day-only", "2026-12-20", 4200, 5),
+    ],
+  });
+  assert.equal(signals.length, 1);
+  assert.equal(signals[0].external_work_key, "confirmed");
+  assert.equal(signals[0].previousPrice, 5000);
+  assert.equal(signals[0].price, 4200);
+  assert.equal(signals[0].previousPrice! - signals[0].price!, 800);
+});
+
+test("TOP chooses the newest non-failed run and ignores rows after its date", () => {
+  const creator = { id: 27, display_name: "Creator", myfans_url: "https://myfans.jp/creator", affiliate_profile_url: "", genre: "", is_active: true, roster_role: null };
+  const work = (date: string, price: number, id: number) => ({
+    id, creator_id: 27, external_work_key: "work", title: "work", snapshot_date: date, work_url: "", price,
+    is_on_sale: false, view_count: null, likes_count: null, saves_count: null, field_notes: null, capture_status: "success" as const,
+  });
+  const signals = priceAndSaleSignals({
+    creators: [creator], creatorSnapshots: [],
+    captureRuns: [
+      { creator_id: 27, snapshot_date: "2026-12-21", status: "failed", discovered_works: 0, recorded_works: 0, observed_at: "2026-12-21T23:00:00Z" },
+      { creator_id: 27, snapshot_date: "2026-12-21", status: "partial", discovered_works: 1, recorded_works: 1, observed_at: "2026-12-21T20:00:00Z" },
+      { creator_id: 27, snapshot_date: "2026-12-20", status: "success", discovered_works: 1, recorded_works: 1, observed_at: "2026-12-20T20:00:00Z" },
+    ],
+    workAffiliateLinks: [], gachaSnapshots: [], assets: [], workSnapshots: [
+      work("2026-12-19", 5000, 1), work("2026-12-20", 4200, 2), work("2026-12-21", 4200, 3), work("2026-12-22", 100, 4),
+    ],
+  });
+  assert.equal(signals.length, 1);
+  assert.equal(signals[0].previousPrice, 5000);
+  assert.equal(signals[0].price, 4200);
+});
+
 test("sale campaign dates select Christmas and year-end shelf periods without reusing Christmas items", () => {
   assert.equal(activeMyfansSaleCampaign(new Date("2026-12-22T08:59:00Z")), "christmas");
   assert.equal(activeMyfansSaleCampaign(new Date("2026-12-28T09:00:00Z")), "yearEnd");

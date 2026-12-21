@@ -215,6 +215,26 @@ async function readWorkSnapshots(creatorIds: number[], snapshotDateFloor?: strin
   }
 }
 
+async function readPriceHistory90Days(creatorIds: number[]) {
+  const floor = new Date();
+  floor.setUTCDate(floor.getUTCDate() - 90);
+  const rows: MyfansWorkSnapshot[] = [];
+  for (let start = 0; ; start += PAGE_SIZE) {
+    const { data, error } = await supabaseAdmin
+      .from("myfans_public_work_daily_snapshots")
+      .select("id,snapshot_date,creator_id,external_work_key,title,work_url,price,is_on_sale,view_count,likes_count,saves_count,field_notes,capture_status")
+      .in("creator_id", creatorIds)
+      .not("price", "is", null)
+      .gte("snapshot_date", floor.toISOString().slice(0, 10))
+      .order("snapshot_date", { ascending: false })
+      .order("id", { ascending: true })
+      .range(start, start + PAGE_SIZE - 1);
+    if (error) throw new Error(`myfans work price history could not be read: ${error.message}`);
+    rows.push(...((data ?? []) as MyfansWorkSnapshot[]));
+    if (!data || data.length < PAGE_SIZE) return rows;
+  }
+}
+
 export async function getMyfansChristmasSaleWorks(): Promise<MyfansChristmasSaleWork[]> {
   const linksResult = await supabaseAdmin.from("myfans_work_affiliate_links")
     .select("post_id,creator_id,affiliate_url");
@@ -415,10 +435,12 @@ export async function getMyfansPublicData(options: { creatorHandle?: string } = 
   }
   const captureRuns = (runResult.data ?? []) as MyfansCaptureRun[];
   const latestSuccessfulRunDates = creatorIds
-    .map((creatorId) => captureRuns.find((run) => run.creator_id === creatorId && run.status !== "failed")?.snapshot_date)
+    .map((creatorId) => latestSuccessfulCaptureRun(captureRuns, creatorId)?.snapshot_date)
     .filter((date): date is string => Boolean(date))
     .sort();
-  const workSnapshots = await readWorkSnapshots(creatorIds, options.creatorHandle ? undefined : latestSuccessfulRunDates[0]);
+  const generalWorkSnapshots = await readWorkSnapshots(creatorIds, options.creatorHandle ? undefined : latestSuccessfulRunDates[0]);
+  const priceHistorySnapshots = options.creatorHandle ? [] : await readPriceHistory90Days(creatorIds);
+  const workSnapshots = [...new Map([...generalWorkSnapshots, ...priceHistorySnapshots].map((row) => [row.id, row])).values()];
   const gachaResult = await supabaseAdmin.from("myfans_public_gacha_daily_snapshots")
     .select("snapshot_date,creator_id,price,included_work_count")
     .in("creator_id", creatorIds).order("snapshot_date", { ascending: false });
@@ -609,8 +631,14 @@ export function creatorSingleSaleCount(snapshot: MyfansCreatorSnapshot | undefin
   return typeof count === "number" && Number.isSafeInteger(count) && count >= 0 ? count : null;
 }
 
+function latestSuccessfulCaptureRun(runs: readonly MyfansCaptureRun[], creatorId: number) {
+  return runs.filter((row) => row.creator_id === creatorId && row.status !== "failed")
+    .sort((a, b) => b.snapshot_date.localeCompare(a.snapshot_date) || b.observed_at.localeCompare(a.observed_at))[0];
+}
+
 export function latestCaptureRun(data: MyfansPublicData, creatorId: number) {
-  return data.captureRuns.find((row) => row.creator_id === creatorId);
+  return [...data.captureRuns].filter((row) => row.creator_id === creatorId)
+    .sort((a, b) => b.snapshot_date.localeCompare(a.snapshot_date) || b.observed_at.localeCompare(a.observed_at))[0];
 }
 
 export function latestCreatorWorkSections(data: MyfansPublicData, creatorId: number) {
@@ -681,29 +709,44 @@ export function myfansVideoPoster(asset: MyfansPublicAsset, allAssets: MyfansPub
     && candidate.asset_key.endsWith(`/${posterFilename}`))?.public_url;
 }
 
+function confirmedPriceDrop(history: readonly MyfansWorkSnapshot[]) {
+  const byDate = new Map<string, MyfansWorkSnapshot>();
+  for (const row of [...history].sort((a, b) => a.snapshot_date.localeCompare(b.snapshot_date) || a.id - b.id)) {
+    if (row.capture_status !== "failed" && row.price !== null && row.price > 0 && row.title.trim()) byDate.set(row.snapshot_date, row);
+  }
+  const dailyHistory = [...byDate.values()];
+  const first = dailyHistory[0];
+  const latest = dailyHistory.at(-1);
+  const previous = dailyHistory.at(-2);
+  if (!first || !latest || !previous || latest.price === null || first.price === null || previous.price === null) return null;
+  if (latest.price >= first.price || previous.price !== latest.price || previous.price >= first.price) return null;
+  return { title: latest.title, oldPrice: first.price, newPrice: latest.price, recordDate: latest.snapshot_date, external_work_key: latest.external_work_key };
+}
+
 export function priceAndSaleSignals(data: MyfansPublicData) {
   const byWork = new Map<string, MyfansWorkSnapshot[]>();
   const currentRunByCreator = new Map<number, MyfansCaptureRun>();
-  for (const run of data.captureRuns) {
-    if (!currentRunByCreator.has(run.creator_id)) currentRunByCreator.set(run.creator_id, run);
+  for (const creatorId of new Set(data.captureRuns.map((run) => run.creator_id))) {
+    const run = latestSuccessfulCaptureRun(data.captureRuns, creatorId);
+    if (run) currentRunByCreator.set(creatorId, run);
   }
   for (const row of data.workSnapshots) {
     const run = currentRunByCreator.get(row.creator_id);
-    if (!run || run.status === "failed" || row.snapshot_date > run.snapshot_date) continue;
-    const history = byWork.get(row.external_work_key) ?? [];
+    if (!run || row.snapshot_date > run.snapshot_date) continue;
+    const key = `${row.creator_id}:${row.external_work_key}`;
+    const history = byWork.get(key) ?? [];
     history.push(row);
-    byWork.set(row.external_work_key, history);
+    byWork.set(key, history);
   }
   const signals: Array<MyfansWorkSnapshot & { signal: "sale" | "price_drop"; previousPrice?: number }> = [];
   for (const history of byWork.values()) {
-    history.sort((a, b) => a.snapshot_date.localeCompare(b.snapshot_date));
-    const current = history.at(-1);
+    history.sort((a, b) => a.snapshot_date.localeCompare(b.snapshot_date) || a.id - b.id);
+    const current = [...history].reverse().find((row) => row.price !== null && row.capture_status !== "failed");
     if (!current || current.capture_status === "failed") continue;
     if (current.is_on_sale === true && current.price !== null) signals.push({ ...current, signal: "sale" });
-    if (history.length < 2 || current.price === null) continue;
-    const previousPrice = [...history.slice(0, -1)].reverse().find((row) => row.price !== null && row.price !== current.price)?.price;
-    if (previousPrice !== undefined && previousPrice !== null && current.price < previousPrice) {
-      signals.push({ ...current, signal: "price_drop", previousPrice });
+    const drop = confirmedPriceDrop(history);
+    if (drop && current.price !== null) {
+      signals.push({ ...current, title: drop.title, snapshot_date: drop.recordDate, signal: "price_drop", previousPrice: drop.oldPrice });
     }
   }
   const signalsByWork = new Map<string, (typeof signals)[number]>();
@@ -735,16 +778,8 @@ export function confirmedWorkPriceDrops(data: MyfansPublicData, creatorId: numbe
   }
   const drops: Array<{ title: string; oldPrice: number; newPrice: number; recordDate: string; external_work_key: string }> = [];
   for (const history of byWork.values()) {
-    history.sort((a, b) => a.snapshot_date.localeCompare(b.snapshot_date) || a.id - b.id);
-    const byDate = new Map<string, MyfansWorkSnapshot>();
-    for (const row of history) byDate.set(row.snapshot_date, row);
-    const dailyHistory = [...byDate.values()];
-    const first = dailyHistory[0];
-    const latest = dailyHistory.at(-1);
-    const previous = dailyHistory.at(-2);
-    if (!first || !latest || !previous || first.price === null || latest.price === null || previous.price === null) continue;
-    if (latest.price >= first.price || previous.price !== latest.price || previous.price >= first.price) continue;
-    drops.push({ title: latest.title, oldPrice: first.price, newPrice: latest.price, recordDate: latest.snapshot_date, external_work_key: latest.external_work_key });
+    const drop = confirmedPriceDrop(history);
+    if (drop) drops.push(drop);
   }
   return drops.sort((a, b) => b.recordDate.localeCompare(a.recordDate));
 }
