@@ -16,11 +16,14 @@ import {
   myfansVideoPoster,
   pricedCreatorWorks,
   creatorSingleSaleCount,
+  confirmedWorkPriceDrops,
+  myfansDisplayWorkTitle,
   type MyfansPublicAsset,
   type MyfansPublicCreator,
   type MyfansWorkAffiliateLink,
   type MyfansWorkSnapshot,
 } from "@/lib/myfansPublic";
+import { knownPlanTiersForCreator } from "@/lib/myfansKnownPlanTiers";
 
 export const revalidate = false;
 
@@ -99,8 +102,8 @@ function CreatorHero({ creator, handle, asset, allAssets, planPrice }: {
       <p className={styles.v4Lead}>作品のプレビューと、確認できたプラン情報をまとめています。</p>
       <div className={styles.v4PriceCallout}>
         <span>記録されたプラン価格</span>
-        <strong>{planPrice?.label ?? "公式ページで確認"}</strong>
-        <small>{planPrice?.note ? `${planPrice.note} ・ ` : ""}記録日：{dateLabel(planPrice?.snapshotDate)} ・ 最新条件は加入前に公式ページでご確認ください。</small>
+      <strong>{planPrice?.label ?? "価格記録なし"}</strong>
+      <small>{planPrice?.note ? `${planPrice.note} ・ ` : ""}記録日：{dateLabel(planPrice?.snapshotDate)}</small>
       </div>
     </div>
   </section>;
@@ -115,10 +118,10 @@ function WorkCard({ work, creator, links, badge }: {
   return <article className={styles.v4WorkCard} id={workAnchor(work.external_work_key)}>
     <div className={styles.v4WorkBody}>
       <span className={styles.v4WorkBadge}>{badge}</span>
-      <h3>{work.title}</h3>
+      <h3>{myfansDisplayWorkTitle(work.title)}</h3>
       {work.price !== null && <p>単品 {`¥${work.price.toLocaleString("ja-JP")}`}</p>}
       <a href={myfansRecentWorkUrl(creator, work, links)} target="_blank" rel="nofollow sponsored noopener noreferrer">
-        公式の作品ページを見る ↗
+        作品ページへ ↗
       </a>
     </div>
   </article>;
@@ -135,7 +138,7 @@ function WorkGrid({ title, works, creator, links, badge }: {
   return <section className={styles.v4Section}>
     <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>WORKS</p><h2>{title}</h2></div><span>{works.length}件を掲載</span></div>
     {works.length ? <div className={styles.v4WorkGrid}>{works.map((work) => <WorkCard key={work.external_work_key} work={work} creator={creator} links={links} badge={badge} />)}</div>
-      : <p className={styles.chartEmpty}>掲載できる作品記録がありません。記録がない場合は公式ページでご確認ください。</p>}
+      : <p className={styles.chartEmpty}>掲載できる作品記録は現在ありません。</p>}
   </section>;
 }
 
@@ -143,8 +146,7 @@ function OfficialCta({ profileUrl }: { profileUrl: string | null }) {
   if (!profileUrl) return <div className={styles.v4CtaBand}><p>公式プロフィールへの案内はありません。</p></div>;
   return <div className={styles.v4CtaBand}>
     <a href={profileUrl} target="_blank" rel="nofollow sponsored noopener noreferrer">myfansでプランを見る ↗</a>
-    <p>PR ・ 購入画面でプラン内容と合計額をご確認ください。</p>
-    <div className={styles.v4Warning}>無料体験や追加オプションのチェック欄がある場合は、内容と課金条件を確認してから購入してください。</div>
+    <p>PR ・ プランページへ</p>
   </div>;
 }
 
@@ -183,8 +185,11 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
   const heroAsset = getHeroAsset(assets, handle);
   const profileUrl = handle.toLowerCase() === "runa_06" ? null : myfansAffiliateProfileUrl(creator);
   const singleWorks = pricedCreatorWorks(data, creator.id);
-  const singleSample = newest.find((work) => work.price !== null) ?? popular.find((work) => work.price !== null) ?? singleWorks[0];
   const gacha = latestGachaSnapshot(data, creator.id);
+  const singlePrices = singleWorks.map((work) => work.price).filter((price): price is number => price !== null && price > 0);
+  const singlePriceRange = singlePrices.length ? { min: Math.min(...singlePrices), max: Math.max(...singlePrices) } : null;
+  const knownTiers = knownPlanTiersForCreator(creator.id);
+  const confirmedDrops = confirmedWorkPriceDrops(data, creator.id);
 
   return <main className={`${styles.page} ${styles.v4Page}`}>
     <SiteHeader />
@@ -207,11 +212,40 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
         </article>)}</div>
       </section>}
 
+      {knownTiers?.observedPlans && <section className={styles.v4Section} aria-labelledby="plan-tiers-title">
+        <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>PLAN PRICE TIERS</p><h2 id="plan-tiers-title">期間ごとのプラン価格</h2></div><span>実測日：{knownTiers.recordedAt}</span></div>
+        {knownTiers.observedPlans.map((plan) => <article className={styles.v4ObservedPlan} key={plan.name}>
+          <h3>{plan.name} <small>（{plan.includedCount.toLocaleString("ja-JP")}件を含む）</small></h3>
+          <div className={styles.v4TierTable}>
+            <div className={styles.v4TierHead}><span>期間</span><span>表示月額</span><span>支払い額</span></div>
+            {plan.tiers.map((tier) => <div className={styles.v4TierRow} key={tier.months}>
+              <span>{tier.months}ヶ月{tier.discount ? `（${tier.discount}）` : ""}</span>
+              <strong>¥{tier.monthlyPrice.toLocaleString("ja-JP")}/月</strong>
+              <span>{tier.paymentMonthly !== null && <span>¥{tier.paymentMonthly.toLocaleString("ja-JP")}/月</span>}{tier.paymentTotal !== null && <small>一括 ¥{tier.paymentTotal.toLocaleString("ja-JP")}</small>}</span>
+            </div>)}
+          </div>
+        </article>)}
+      </section>}
+
+      {knownTiers && !knownTiers.observedPlans && <section className={styles.v4Section} aria-labelledby="plan-tiers-title">
+        <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>PLAN PRICE TIERS</p><h2 id="plan-tiers-title">{knownTiers.planName}・期間ごとの価格</h2></div><span>記録日：2026年12月14日</span></div>
+        <div className={styles.v4TierTable}>
+          <div className={styles.v4TierHead}><span>期間</span><span>月あたり</span><span>手数料10%込み支払総額</span></div>
+          {knownTiers.tiers?.map((tier) => <div className={styles.v4TierRow} key={tier.months}>
+            <span>{tier.months}ヶ月{tier.discountPercent ? `（${tier.discountPercent}%OFF）` : ""}</span>
+            <strong>¥{tier.monthlyAmount.toLocaleString("ja-JP")}/月</strong>
+            <span>¥{Math.round(tier.monthlyAmount * tier.months * (1 + knownTiers.cardFeePercent! / 100)).toLocaleString("ja-JP")}</span>
+          </div>)}
+        </div>
+        <p className={styles.v4TierEffective}>1ヶ月プランの実質額：<strong>¥{Math.round(knownTiers.monthlyBaseAmount! * (1 + knownTiers.cardFeePercent! / 100)).toLocaleString("ja-JP")}/月</strong>（カード決済・手数料10%込み）</p>
+        <p className={styles.v4TierNote}>{knownTiers.increaseMonth}から月額は¥{knownTiers.monthlyBaseAmount!.toLocaleString("ja-JP")}から¥{knownTiers.increaseTo!.toLocaleString("ja-JP")}へ値上げ予定です。既存加入者は加入時の価格で継続できます。</p>
+      </section>}
+
       <section className={styles.v4Section}>
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>WAYS TO JOIN</p><h2>単品とプラン、2つの入り方</h2></div></div>
         <div className={styles.v4Ways}>
-          <article><h3>単品で試す</h3><strong>{singleSample?.price != null ? `¥${singleSample.price.toLocaleString("ja-JP")}` : "作品ごとに購入"}</strong><p>{singleSample ? `「${singleSample.title}」の単品価格記録。` : "作品ごとの価格と販売状況は、公式ページでご確認ください。"}</p></article>
-          <article><h3>プランで見る</h3><strong>複数の作品をまとめて見る</strong><p>上部に記録価格を表示しています。加入前に対象作品と閲覧条件をご確認ください。</p></article>
+          <article><h3>単品で試す</h3><strong>{singlePriceRange ? `¥${singlePriceRange.min.toLocaleString("ja-JP")}〜¥${singlePriceRange.max.toLocaleString("ja-JP")}` : "価格記録なし"}</strong><p>{singlePriceRange ? `記録済み単品${singleWorks.length}件の価格範囲。` : "作品単品の価格記録はありません。"}</p></article>
+          <article><h3>プランで見る</h3><strong>{includedCount !== null ? `${includedCount.toLocaleString("ja-JP")}件を含むプラン` : (planPrice?.label ?? "プラン価格記録なし")}</strong><p>{includedCount !== null ? "プラン記録の収録件数です。単品購入は作品ごとに別料金です。" : "記録されたプラン価格を上に掲載しています。"}</p></article>
         </div>
       </section>
 
@@ -222,8 +256,14 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
       {singleWorks.length > 0 && <section className={styles.v4Section}>
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>SINGLE ITEMS</p><h2>単品作品の価格</h2></div><span>{singleWorks.length}件</span></div>
         <div className={styles.v4WorkGrid}>{singleWorks.map((work) => <article className={styles.v4WorkCard} key={`${work.creator_id}:${work.external_work_key}`}>
-          <div className={styles.v4WorkBody}><span className={styles.v4WorkBadge}>単品</span><h3>{work.title}</h3><strong>¥{work.price!.toLocaleString("ja-JP")}</strong><small>価格記録日：{dateLabel(work.snapshot_date)}</small>
+          <div className={styles.v4WorkBody}><span className={styles.v4WorkBadge}>単品</span><h3>{myfansDisplayWorkTitle(work.title)}</h3><strong>¥{work.price!.toLocaleString("ja-JP")}</strong><small>価格記録日：{dateLabel(work.snapshot_date)}</small>
             <a href={myfansRecentWorkUrl(creator, work, data.workAffiliateLinks)} target="_blank" rel="nofollow sponsored noopener noreferrer">作品ページを見る ↗</a></div>
+        </article>)}</div>
+      </section>}
+      {confirmedDrops.length > 0 && <section className={styles.v4Section} aria-labelledby="work-price-drops-title">
+        <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>WORK PRICE HISTORY</p><h2 id="work-price-drops-title">作品の値下げ記録</h2></div></div>
+        <div className={styles.v4DropList}>{confirmedDrops.map((drop) => <article key={drop.external_work_key}>
+          <h3>{myfansDisplayWorkTitle(drop.title)}</h3><strong>¥{drop.oldPrice.toLocaleString("ja-JP")} → ¥{drop.newPrice.toLocaleString("ja-JP")}</strong><small>記録日：{dateLabel(drop.recordDate)}</small>
         </article>)}</div>
       </section>}
       {gacha && <section className={styles.v4Section}>
@@ -234,15 +274,16 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
       <section className={styles.v4Section}>
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>BEFORE JOINING</p><h2>加入前に確認したいこと</h2></div></div>
         <div className={styles.v4Faq}>
-          <article><h3>月々の支払い額</h3><p>表示価格に手数料や追加料金が加わる場合があります。購入確認画面で合計を確認してください。</p></article>
-          <article><h3>プレミアムなどの追加契約</h3><p>無料体験や追加オプションの有無、料金、課金開始日を購入画面で確認してください。</p></article>
-          <article><h3>解約後に見られる期間</h3><p>プランと支払い方法によって条件が異なる場合があります。公式ページの説明を確認してください。</p></article>
+          <article><h3>月々の支払い額</h3><p>{knownTiers?.observedPlans ? "階段欄には表示価格と確認できた支払い額を掲載しています。" : <>カード決済の実質額は表示価格の110%です。{knownTiers?.monthlyBaseAmount ? `1ヶ月¥${knownTiers.monthlyBaseAmount.toLocaleString("ja-JP")}なら¥${Math.round(knownTiers.monthlyBaseAmount * 1.1).toLocaleString("ja-JP")}/月。` : "上部の記録価格に10%を加えた金額です。"}</>}</p></article>
+          <article><h3>見られる範囲</h3><p>{includedCount !== null ? `記録上${includedCount.toLocaleString("ja-JP")}件がプラン対象です。` : "プラン対象件数はこのページの記録にありません。"}単品作品は各カードに価格を表示しています。</p></article>
+          <article><h3>解約後の閲覧</h3><p>{knownTiers?.increaseMonth ? "既存加入者は加入時価格で継続できます。" : "解約後に作品を閲覧できる期間の記録はありません。"}解約後の閲覧可否は未確認です。</p></article>
         </div>
       </section>
+      <p className={styles.v4PremiumCaution}>myfansプレミアム無料体験は、付けたままだと2週間後に年額¥19,800が自動課金されます。</p>
       <OfficialCta profileUrl={profileUrl} />
       <footer className={styles.v4Footer}>
         <p>作品データの記録日：{dateLabel(capture?.snapshot_date)}。作品の公開日は確認できた場合のみ表示します。</p>
-        <p>掲載情報は記録時点のものです。最新の価格と条件はmyfans公式ページでご確認ください。</p>
+        <p>掲載価格と件数は各記録日現在の情報です。カード決済には購入手数料10%が加算されます。</p>
         <p>#PR ／ 発掘LAB</p>
       </footer>
       <Link href="/myfans" className={styles.backLink}>← クリエイター一覧へ</Link>

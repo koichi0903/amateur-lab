@@ -315,6 +315,24 @@
 .v4Faq article { padding: 13px; border: 1px solid var(--mf-line); border-radius: 9px; background: #fdfcfd; }
 .v4Faq h3 { margin: 0; font-size: 13px; }
 .v4Faq p { margin: 5px 0 0; color: #55515a; font-size: 11px; line-height: 1.7; }
+.v4TierTable { overflow: hidden; border: 1px solid var(--mf-line); border-radius: 10px; }
+.v4TierHead, .v4TierRow { display: grid; grid-template-columns: minmax(70px, .75fr) minmax(105px, .9fr) minmax(170px, 1.35fr); gap: 10px; align-items: center; padding: 11px 13px; }
+.v4TierHead { color: #605a64; background: #f7f5f8; font-size: 11px; font-weight: 800; }
+.v4TierRow { border-top: 1px solid var(--mf-line); font-size: 13px; }
+.v4TierRow strong, .v4TierEffective strong { color: #a91b4e; }
+.v4TierEffective { margin: 13px 0 0; font-size: 14px; }
+.v4TierNote { margin: 8px 0 0; color: #514a54; font-size: 12px; line-height: 1.7; }
+.v4ObservedPlan { margin-top: 14px; }
+.v4ObservedPlan > h3 { margin: 0 0 8px; font-size: 14px; }
+.v4ObservedPlan > h3 small { color: var(--mf-muted); font-size: 11px; font-weight: 600; }
+.v4ObservedPlan .v4TierRow > span:last-child { display: grid; gap: 3px; }
+.v4ObservedPlan .v4TierRow > span:last-child small { color: var(--mf-muted); font-size: 11px; }
+.v4DropList { display: grid; gap: 9px; }
+.v4DropList article { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 12px; border: 1px solid #ecd6df; border-radius: 9px; }
+.v4DropList h3 { min-width: 0; margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.v4DropList strong { color: #a91b4e; font-size: 13px; white-space: nowrap; }
+.v4DropList small { color: var(--mf-muted); font-size: 10px; white-space: nowrap; }
+.v4PremiumCaution { margin: 12px 0 0; color: #65530c; font-size: 11px; line-height: 1.7; }
 .v4Footer { margin-top: 16px; color: var(--mf-muted); font-size: 10px; line-height: 1.7; }
 .v4Footer p { margin: 3px 0; }
 .v4TopPage { background: #f4f4f7; }
@@ -350,9 +368,12 @@
 .christmasSaleCard p { margin: 0; color: var(--mf-muted); font-size: 12px; }
 .christmasSaleCard strong { color: #a91b4e; font-size: 20px; }
 .christmasSaleCard a { justify-self: start; color: #a71d4b; font-size: 12px; font-weight: 800; text-decoration: none; }
+.salePeriod { margin: 5px 0 0; color: #514a54; font-size: 12px; line-height: 1.6; font-weight: 700; }
 .christmasSaleEmpty { margin: 0; padding: 16px; border: 1px dashed #c9c3ce; border-radius: 9px; color: #57515c; background: #faf9fb; text-align: center; font-size: 13px; }
 .signalCard h3 a { color: inherit; text-decoration: none; }
 .signalCard h3 a:hover { color: var(--mf-pink); }
+.v4TopShelfSlots article { min-width: 0; overflow: hidden; }
+.v4TopShelfSlots strong { overflow-wrap: anywhere; word-break: break-word; }
 
 @media (max-width: 760px) {
   .v4Wrap, .v4TopWrap { width: min(100% - 28px, 600px); }
@@ -363,11 +384,15 @@
   .v4HeroBody h1, .v4TopHeroBody h1 { font-size: 25px; }
   .v4Section, .v4TopSection { padding: 16px; }
   .v4FactGrid, .v4Faq { grid-template-columns: 1fr; }
+  .v4TierHead, .v4TierRow { grid-template-columns: minmax(58px, .65fr) minmax(90px, .8fr) minmax(120px, 1.2fr); gap: 5px; padding: 9px 7px; font-size: 10px; }
+  .v4TierHead { font-size: 9px; }
   .v4WorkGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .v4PickupGrid { grid-template-columns: 1fr; }
   .christmasSaleGrid { grid-template-columns: 1fr; }
   .v4CreatorGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .v4TopChecks { grid-template-columns: 1fr; }
+  .v4DropList article { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .v4DropList strong, .v4DropList small { white-space: normal; }
 }
 
 @media (max-width: 380px) {
