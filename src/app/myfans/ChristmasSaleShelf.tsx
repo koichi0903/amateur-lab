@@ -1,8 +1,9 @@
-import type { MyfansChristmasSaleWork } from "@/lib/myfansPublic";
+import { myfansDisplayWorkTitle, type MyfansChristmasSaleWork, type activeMyfansSaleCampaign } from "@/lib/myfansPublic";
 
 type ChristmasSaleShelfProps = {
   works: MyfansChristmasSaleWork[];
   visible: boolean;
+  campaign: ReturnType<typeof activeMyfansSaleCampaign>;
   classes: {
     section: string;
     heading: string;
@@ -10,17 +11,20 @@ type ChristmasSaleShelfProps = {
     grid: string;
     card: string;
     empty: string;
+    period: string;
   };
 };
 
-export function ChristmasSaleShelf({ works, visible, classes }: ChristmasSaleShelfProps) {
+export function ChristmasSaleShelf({ works, visible, campaign, classes }: ChristmasSaleShelfProps) {
   if (!visible) return null;
 
   return <section className={classes.section} aria-labelledby="christmas-sale-title">
-    <div className={classes.heading}><div><p className={classes.eyebrow}>LIMITED SALE</p><h2 id="christmas-sale-title">クリスマス限定・1本100円</h2></div></div>
+    <div className={classes.heading}><div><p className={classes.eyebrow}>LIMITED SALE</p><h2 id="christmas-sale-title">{campaign === "yearEnd" ? "年末セール・1本100円" : "クリスマス限定・1本100円"}</h2>
+      <p className={classes.period}>{campaign === "yearEnd" ? "期間：2026-12-28 18:00〜2027-01-03 23:59" : "第1弾は2026-12-22 17:59まで／棚の掲載は2026-12-25まで"}</p>
+    </div></div>
     {works.length > 0
       ? <div className={classes.grid}>{works.map((work) => <article className={classes.card} key={work.post_id}>
-        <h3>{work.title}</h3>
+        <h3>{myfansDisplayWorkTitle(work.title)}</h3>
         <p>{work.creator_name}</p>
         <strong>¥100</strong>
         <a href={work.affiliate_url} target="_blank" rel="nofollow sponsored noopener noreferrer">作品ページを見る ↗</a>

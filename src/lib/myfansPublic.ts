@@ -87,22 +87,46 @@ export type MyfansChristmasSaleWork = {
   affiliate_url: string;
 };
 
-const MYFANS_CHRISTMAS_FIRST_WAVE_POST_ID = "027f6f1e-f647-47d4-a801-c31a33901507";
-const MYFANS_CHRISTMAS_FIRST_WAVE_END = new Date("2026-12-22T17:59:59.999+09:00").getTime();
-const MYFANS_CHRISTMAS_SALE_END = new Date("2026-12-25T23:59:59.999+09:00").getTime();
+export const MYFANS_SALE_WINDOWS = {
+  christmas: {
+    startsAt: "2026-12-21T00:00:00+09:00",
+    firstWavePostId: "027f6f1e-f647-47d4-a801-c31a33901507",
+    firstWaveEndsAt: "2026-12-22T17:59:59+09:00",
+    shelfEndsAt: "2026-12-25T23:59:59+09:00",
+  },
+  yearEnd: {
+    startsAt: "2026-12-28T18:00:00+09:00",
+    endsAt: "2027-01-03T23:59:00+09:00",
+  },
+} as const;
+
+function timestamp(value: string) { return new Date(value).getTime(); }
+
+export function activeMyfansSaleCampaign(now: Date = new Date()) {
+  const time = now.getTime();
+  const christmas = MYFANS_SALE_WINDOWS.christmas;
+  const yearEnd = MYFANS_SALE_WINDOWS.yearEnd;
+  if (time >= timestamp(christmas.startsAt) && time <= timestamp(christmas.shelfEndsAt)) return "christmas" as const;
+  if (time >= timestamp(yearEnd.startsAt) && time <= timestamp(yearEnd.endsAt)) return "yearEnd" as const;
+  return null;
+}
 
 export function isMyfansChristmasSaleShelfVisible(now: Date = new Date()) {
-  return now.getTime() <= MYFANS_CHRISTMAS_SALE_END;
+  return activeMyfansSaleCampaign(now) !== null;
 }
 
 export function isMyfansChristmasSaleWorkVisible(postId: string, now: Date = new Date()) {
   const timestamp = now.getTime();
-  return timestamp <= MYFANS_CHRISTMAS_SALE_END
-    && (postId !== MYFANS_CHRISTMAS_FIRST_WAVE_POST_ID || timestamp <= MYFANS_CHRISTMAS_FIRST_WAVE_END);
+  const campaign = activeMyfansSaleCampaign(now);
+  if (!campaign) return false;
+  if (campaign === "yearEnd") return false;
+  return timestamp <= new Date(MYFANS_SALE_WINDOWS.christmas.shelfEndsAt).getTime()
+    && (postId !== MYFANS_SALE_WINDOWS.christmas.firstWavePostId
+      || timestamp <= new Date(MYFANS_SALE_WINDOWS.christmas.firstWaveEndsAt).getTime());
 }
 
 export function visibleMyfansChristmasSaleWorks(works: MyfansChristmasSaleWork[], now: Date = new Date()) {
-  return isMyfansChristmasSaleShelfVisible(now)
+  return activeMyfansSaleCampaign(now) === "christmas"
     ? works.filter((work) => isMyfansChristmasSaleWorkVisible(work.post_id, now))
     : [];
 }
@@ -288,7 +312,7 @@ export async function getMyfansPublicData(options: { creatorHandle?: string } = 
     .map((creatorId) => captureRuns.find((run) => run.creator_id === creatorId && run.status !== "failed")?.snapshot_date)
     .filter((date): date is string => Boolean(date))
     .sort();
-  const workSnapshots = await readWorkSnapshots(creatorIds, latestSuccessfulRunDates[0]);
+  const workSnapshots = await readWorkSnapshots(creatorIds, options.creatorHandle ? undefined : latestSuccessfulRunDates[0]);
   const gachaResult = await supabaseAdmin.from("myfans_public_gacha_daily_snapshots")
     .select("snapshot_date,creator_id,price,included_work_count")
     .in("creator_id", creatorIds).order("snapshot_date", { ascending: false });
@@ -319,6 +343,15 @@ export function myfansHandle(creator: MyfansPublicCreator) {
   } catch {
     return String(creator.id);
   }
+}
+
+export function myfansDisplayWorkTitle(title: string) {
+  return title
+    .replace(/https?:\/\/[^\s<>「」『』]+/gi, "")
+    .replace(/https?\s*:\s*(?:\/\s*)?/gi, "")
+    .replace(/\s*\|\s*/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 }
 
 export function myfansAffiliateProfileUrl(creator: MyfansPublicCreator) {
@@ -524,6 +557,30 @@ export function priceAndSaleSignals(data: MyfansPublicData) {
     }
   }
   return signals.sort((a, b) => b.snapshot_date.localeCompare(a.snapshot_date)).slice(0, 12);
+}
+
+export function confirmedWorkPriceDrops(data: MyfansPublicData, creatorId: number) {
+  const byWork = new Map<string, MyfansWorkSnapshot[]>();
+  for (const row of data.workSnapshots) {
+    if (row.creator_id !== creatorId || row.capture_status === "failed" || row.price === null || row.price <= 0 || !row.title.trim()) continue;
+    const history = byWork.get(row.external_work_key) ?? [];
+    history.push(row);
+    byWork.set(row.external_work_key, history);
+  }
+  const drops: Array<{ title: string; oldPrice: number; newPrice: number; recordDate: string; external_work_key: string }> = [];
+  for (const history of byWork.values()) {
+    history.sort((a, b) => a.snapshot_date.localeCompare(b.snapshot_date) || a.id - b.id);
+    const byDate = new Map<string, MyfansWorkSnapshot>();
+    for (const row of history) byDate.set(row.snapshot_date, row);
+    const dailyHistory = [...byDate.values()];
+    const first = dailyHistory[0];
+    const latest = dailyHistory.at(-1);
+    const previous = dailyHistory.at(-2);
+    if (!first || !latest || !previous || first.price === null || latest.price === null || previous.price === null) continue;
+    if (latest.price >= first.price || previous.price !== latest.price || previous.price >= first.price) continue;
+    drops.push({ title: latest.title, oldPrice: first.price, newPrice: latest.price, recordDate: latest.snapshot_date, external_work_key: latest.external_work_key });
+  }
+  return drops.sort((a, b) => b.recordDate.localeCompare(a.recordDate));
 }
 
 export function numericPlanPrice(label: string) {

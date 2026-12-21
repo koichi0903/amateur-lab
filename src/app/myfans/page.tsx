@@ -12,6 +12,8 @@ import {
   myfansRecentWorkUrl,
   myfansVideoPoster,
   isMyfansChristmasSaleShelfVisible,
+  activeMyfansSaleCampaign,
+  myfansDisplayWorkTitle,
   visibleMyfansChristmasSaleWorks,
   pricedCreatorWorks,
   priceAndSaleSignals,
@@ -73,6 +75,7 @@ export default async function MyfansPage() {
   ]);
   const now = new Date();
   const visibleChristmasSaleWorksList = visibleMyfansChristmasSaleWorks(christmasSaleWorks, now);
+  const saleCampaign = activeMyfansSaleCampaign(now);
   const showChristmasSaleShelf = isMyfansChristmasSaleShelfVisible(now);
   const pickups = ["alain", "hentaicouplejp", "msr_466"]
     .map((handle) => data.creators.find((creator) => myfansHandle(creator).toLowerCase() === handle))
@@ -111,11 +114,11 @@ export default async function MyfansPage() {
         <div className={styles.v4TopHeroBody}>
           <p className={styles.eyebrow}>MYFANS CREATOR GUIDE</p>
           <h1 id="myfans-title">myfansのクリエイターを、作品とプランの記録から探す。</h1>
-          <p>プレビューと確認できたプラン情報を掲載しています。加入前に、公式ページで最新の価格・対象作品・追加契約の条件をご確認ください。</p>
+          <p>掲載する金額はプラン・作品の記録価格です。カード決済は表示額に購入手数料10%が加わります。アランの月額¥4,980は手数料込み¥5,478です。</p>
           <div className={styles.v4TopChecks}>
-            <article><strong>実際の支払い額</strong><span>手数料を含む合計は購入画面で確認</span></article>
-            <article><strong>プランの閲覧範囲</strong><span>対象作品と加入直後の範囲を確認</span></article>
-            <article><strong>追加契約の条件</strong><span>無料体験と課金開始日を確認</span></article>
+            <article><strong>実際の支払い額</strong><span>アランの12ヶ月は月¥2,988、手数料込み総額¥39,442。</span></article>
+            <article><strong>プランの閲覧範囲</strong><span>アラン「いつもの家」は記録上681件。個別ページに本数を表示。</span></article>
+            <article><strong>追加契約</strong><span>プレミアム無料体験を付けたままだと2週間後に年額¥19,800が自動課金。</span></article>
           </div>
         </div>
       </section>
@@ -127,6 +130,7 @@ export default async function MyfansPage() {
 
       <ChristmasSaleShelf
         visible={showChristmasSaleShelf}
+        campaign={saleCampaign}
         works={visibleChristmasSaleWorksList}
         classes={{
           section: styles.v4TopSection,
@@ -135,6 +139,7 @@ export default async function MyfansPage() {
           grid: styles.christmasSaleGrid,
           card: styles.christmasSaleCard,
           empty: styles.christmasSaleEmpty,
+          period: styles.salePeriod,
         }}
       />
 
@@ -144,7 +149,7 @@ export default async function MyfansPage() {
           const creator = data.creators.find((item) => item.id === work.creator_id);
           if (!creator) return null;
           return <article key={`${work.creator_id}:${work.external_work_key}`}>
-            <span>{creator.display_name}</span><strong>{work.title}</strong><small>¥{work.price!.toLocaleString("ja-JP")} ・ {dateLabel(work.snapshot_date)}</small>
+            <span>{creator.display_name}</span><strong>{myfansDisplayWorkTitle(work.title)}</strong><small>¥{work.price!.toLocaleString("ja-JP")} ・ {dateLabel(work.snapshot_date)}</small>
             <a href={myfansRecentWorkUrl(creator, work, data.workAffiliateLinks)} target="_blank" rel="nofollow sponsored noopener noreferrer">作品ページを見る ↗</a>
           </article>;
         })}</div>
@@ -174,20 +179,12 @@ export default async function MyfansPage() {
             <p>{creator.display_name} ・ {dateLabel(signal.snapshot_date)}</p>
             {signal.price !== null && <strong>¥{signal.price.toLocaleString("ja-JP")}</strong>}
             {signal.previousPrice !== undefined && <small>前回 ¥{signal.previousPrice.toLocaleString("ja-JP")} から</small>}
-            <a href={myfansRecentWorkUrl(creator, signal, data.workAffiliateLinks)} target="_blank" rel="nofollow sponsored noopener noreferrer">作品ページで条件を確認 ↗</a>
+            <a href={myfansRecentWorkUrl(creator, signal, data.workAffiliateLinks)} target="_blank" rel="nofollow sponsored noopener noreferrer">作品ページへ ↗</a>
           </article>;
         })}</div>
       </section>}
 
-      <section className={styles.v4TopSection}>
-        <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>BEFORE JOINING</p><h2>加入前に確認すること</h2></div></div>
-        <div className={styles.v4TopChecks}>
-          <article><strong>月々の合計</strong><span>手数料や追加料金を購入画面で確認</span></article>
-          <article><strong>見られる作品</strong><span>対象範囲と加入直後の閲覧条件を確認</span></article>
-          <article><strong>無料体験・解約</strong><span>課金開始日と視聴できる期間を確認</span></article>
-        </div>
-      </section>
-      <footer className={styles.v4Footer}><p>掲載情報は記録時点のものです。購入・加入前にmyfans公式ページで最新条件をご確認ください。</p><p>#PR ／ 発掘LAB</p></footer>
+      <footer className={styles.v4Footer}><p>掲載価格と件数は各記録日現在の情報です。カード決済には購入手数料10%が加算されます。</p><p>#PR ／ 発掘LAB</p></footer>
     </div>
   </main>;
 }
