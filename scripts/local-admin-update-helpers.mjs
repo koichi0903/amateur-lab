@@ -8,6 +8,8 @@ export function summarizeResponseBody(body, maxLength = 240) {
   return text.length > maxLength ? `${text.slice(0, maxLength)}…` : text;
 }
 
+export const READINESS_ATTEMPT_TIMEOUT_MS = 45_000;
+
 export function describeReadinessFailure({ phase, status, body, error, timeoutMs }) {
   const details = [`phase=${phase}`];
   if (status != null) details.push(`HTTP ${status}`);
@@ -27,10 +29,16 @@ function getReadinessRequestErrorDetail(error) {
   ].filter(Boolean).join(" ");
 }
 
-export async function requestReadinessAttempt({ targetUrl, remainingMs, fetchImpl = fetch }) {
+export async function requestReadinessAttempt({
+  targetUrl,
+  remainingMs,
+  maxAttemptMs = READINESS_ATTEMPT_TIMEOUT_MS,
+  fetchImpl = fetch,
+  timeoutSignalImpl = AbortSignal.timeout,
+}) {
   try {
     const response = await fetchImpl(targetUrl, {
-      signal: AbortSignal.timeout(remainingMs),
+      signal: timeoutSignalImpl(Math.max(1, Math.min(remainingMs, maxAttemptMs))),
     });
     const body = await response.text();
     return {

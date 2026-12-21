@@ -19,6 +19,7 @@ import {
   isSuccessfulTaskResponse,
   parseScheduledTaskResponse,
   requestReadinessAttempt,
+  READINESS_ATTEMPT_TIMEOUT_MS,
   requestScheduledTaskResult,
   reportScheduledTaskError,
   reportScheduledTaskSequence,
@@ -79,6 +80,38 @@ test("preserves readiness request error and cause codes", async () => {
     kind: "request-error",
     errorDetail: "TypeError code=ERR_REQUEST causeCode=ECONNRESET connection reset",
   });
+});
+
+test("caps readiness requests and retries after a failed attempt", async () => {
+  const timeouts = [];
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls += 1;
+    if (calls === 1) throw new Error("server is still starting");
+    return { ok: true, status: 200, text: async () => "ready" };
+  };
+  const timeoutSignalImpl = (timeoutMs) => {
+    timeouts.push(timeoutMs);
+    return AbortSignal.timeout(60_000);
+  };
+
+  const first = await requestReadinessAttempt({
+    targetUrl: "http://127.0.0.1:3000/health",
+    remainingMs: 600_000,
+    fetchImpl,
+    timeoutSignalImpl,
+  });
+  const second = await requestReadinessAttempt({
+    targetUrl: "http://127.0.0.1:3000/health",
+    remainingMs: 599_000,
+    fetchImpl,
+    timeoutSignalImpl,
+  });
+
+  assert.equal(READINESS_ATTEMPT_TIMEOUT_MS, 45_000);
+  assert.deepEqual(timeouts, [45_000, 45_000]);
+  assert.equal(first.kind, "request-error");
+  assert.deepEqual(second, { kind: "ready", status: 200, body: "ready" });
 });
 
 test("keeps ranking and score eligible after a non-fatal ended-sale warning", () => {

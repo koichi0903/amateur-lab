@@ -522,8 +522,6 @@ async function run(taskName) {
         );
       }
       const attemptStartedAt = Date.now();
-      // Let a cold first request use the remaining readiness budget instead of
-      // repeatedly aborting it with a shorter per-request timeout.
       const remainingMs = Math.max(1, deadline - Date.now());
       const result = await requestReadinessAttempt({ targetUrl, remainingMs });
       const elapsedMs = Date.now() - attemptStartedAt;
@@ -705,7 +703,7 @@ async function run(taskName) {
   try {
     console.log(`[local-update] localhost:${port} を使用します。`);
     await reportProgress("更新用サーバーの応答を確認中");
-    await waitForHttpReady("/api/admin/server-health", "server", 180_000);
+    await waitForHttpReady("/api/admin/server-health", "server", 600_000);
     await waitForHttpReady("/api/admin/browser-health", "browser", 60_000);
     const taskNames = getScheduledTaskNames(taskName, ALL_TASKS, TASK_GROUPS);
     await reportProgress("更新サーバーの起動確認が完了。各更新工程を開始します");
