@@ -55,6 +55,7 @@ async function recoverHomeData<T>(
   request: Promise<T>,
   fallback: T,
   deadlineAt = performance.now() + HOME_DATA_TIMEOUT_MS,
+  onUnavailable?: () => void,
 ): Promise<T> {
   const remainingMs = Math.max(0, deadlineAt - performance.now());
   let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -66,6 +67,7 @@ async function recoverHomeData<T>(
       }),
     ]);
   } catch (error) {
+    onUnavailable?.();
     const message = homeErrorMessage(error);
     console.warn(`[home] ${label} is temporarily unavailable: ${message}`);
     return fallback;
@@ -75,6 +77,7 @@ async function recoverHomeData<T>(
 }
 
 export default async function Home() {
+  const unavailableHomeSections = new Set<string>();
   // eslint-disable-next-line react-hooks/purity -- request-local deadline for optional server data.
   const dataDeadlineAt = performance.now() + HOME_DATA_TIMEOUT_MS;
   // eslint-disable-next-line react-hooks/purity -- separate request-local deadline for the actress sale query.
@@ -83,7 +86,7 @@ export default async function Home() {
   const activeCampaign = getActiveSaleValueCampaign(now);
   const [rankingResult, saleResult, actressSaleWorks, amateurCampaignResult, newResult, vrRankingResult] =
     await Promise.all([
-      recoverHomeData("ranking", getHomeRanking(), [], dataDeadlineAt),
+      recoverHomeData("ranking", getHomeRanking(), [], dataDeadlineAt, () => unavailableHomeSections.add("ranking")),
       recoverHomeData("sale", (async () => supabase
         .from("works")
         .select("id,product_id,title,image_url,actress,genre,maker,series,price,sale_price,list_price,discount_rate,review_average,review_count,sale_end_at,affiliate_url")
@@ -92,9 +95,9 @@ export default async function Home() {
         .not("title", "ilike", "%VR%")
         .order("realtime_rank", { ascending: true, nullsFirst: false })
         .order("review_count", { ascending: false, nullsFirst: false })
-        .limit(20))(), { success: true, data: [], error: null, count: 0, status: 200, statusText: "OK" }, dataDeadlineAt),
+        .limit(20))(), { success: true, data: [], error: null, count: 0, status: 200, statusText: "OK" }, dataDeadlineAt, () => unavailableHomeSections.add("sale")),
       recoverHomeData("actress sale", getHomeActressSaleWorks(), [], actressSaleDeadlineAt),
-      recoverHomeData("amateur sections", getFanzaAmateurHomeSections(), { popular: [], campaign: [], latest: [], totalCount: 0 }, dataDeadlineAt),
+      recoverHomeData("amateur sections", getFanzaAmateurHomeSections(), { popular: [], campaign: [], latest: [], totalCount: 0 }, dataDeadlineAt, () => unavailableHomeSections.add("amateur")),
       recoverHomeData("new", (async () => supabase
         .from("works")
         .select("id,product_id,title,image_url,actress,genre,maker,score,price,sale_price,list_price,discount_rate,review_average,review_count,release_date,sale_end_at,affiliate_url")
@@ -102,12 +105,12 @@ export default async function Home() {
         .or(NON_VR_GENRE_OR_FILTER)
         .not("title", "ilike", "%VR%")
         .order("release_date", { ascending: false, nullsFirst: false })
-        .limit(12))(), { success: true, data: [], error: null, count: 0, status: 200, statusText: "OK" }, dataDeadlineAt),
+        .limit(12))(), { success: true, data: [], error: null, count: 0, status: 200, statusText: "OK" }, dataDeadlineAt, () => unavailableHomeSections.add("new")),
       recoverHomeData("vr ranking", (async () => supabase
         .from("works")
         .select("id,product_id,title,image_url,actress,genre,maker,series,price,sale_price,list_price,discount_rate,review_average,review_count,ranking,realtime_rank,previous_realtime_rank,sale_end_at,affiliate_url")
         .or("genre.ilike.%VR%,title.ilike.%VR%,genre.ilike.%ＶＲ%,title.ilike.%ＶＲ%")
-        .limit(HOME_WORK_FETCH_LIMIT))(), { success: true, data: [], error: null, count: 0, status: 200, statusText: "OK" }, dataDeadlineAt),
+        .limit(HOME_WORK_FETCH_LIMIT))(), { success: true, data: [], error: null, count: 0, status: 200, statusText: "OK" }, dataDeadlineAt, () => unavailableHomeSections.add("vr")),
     ]);
 
   const normalizeWork = (work: Work): Work => normalizeAffiliateUrlsForSite(work);
@@ -129,6 +132,7 @@ export default async function Home() {
     ),
     [],
     dataDeadlineAt,
+    () => unavailableHomeSections.add("price-history"),
   );
   const topCardPriceInsights = normalizeAffiliateUrlsForSite(topCardPriceInsightsRaw);
   const topCardPriceInsightsById = new Map(topCardPriceInsights.map((work) => [work.id, work]));
@@ -167,9 +171,19 @@ export default async function Home() {
   const trackedWorksCount = homeStats?.total_works != null && amateurCampaignResult.totalCount > 0
     ? homeStats.total_works + amateurCampaignResult.totalCount
     : null;
-  const featuredWork = topCardPriceInsights
+  const featuredInsightWork = topCardPriceInsights
     .filter((work) => !reservedWorkIds.has(work.id))
     .sort((a, b) => b.buyScore - a.buyScore || a.id - b.id)[0] ?? null;
+  const fallbackFeaturedWork = [...rankingWorks, ...saleWorks, ...newWorks, ...vrWorks]
+    .find((work) => work.image_url) ?? null;
+  const featuredWork = featuredInsightWork ?? (fallbackFeaturedWork ? {
+    id: fallbackFeaturedWork.id,
+    title: fallbackFeaturedWork.title,
+    image_url: fallbackFeaturedWork.image_url,
+    currentPrice: fallbackFeaturedWork.sale_price > 0 && fallbackFeaturedWork.sale_price < fallbackFeaturedWork.price
+      ? fallbackFeaturedWork.sale_price
+      : fallbackFeaturedWork.price,
+  } : null);
   const makerByWorkId = new Map(saleWorks.map((work) => [work.id, work.maker]));
   const saleCycleWorks = topCardPriceInsights
     .filter((work) => makerByWorkId.has(work.id))
@@ -182,6 +196,7 @@ export default async function Home() {
           trackedWorksCount={trackedWorksCount}
           dailyUpdatedWorkCount={homePriceSignals.dailyUpdatedWorkCount}
           makerCount={makerCount}
+          activeCampaign={activeCampaign}
           featuredWork={featuredWork}
           salePreviewWorks={saleWorks.filter((work) => work.price > 0 && work.sale_price > 0 && work.sale_price < work.price).slice(0, 3)}
           newUserEntry={<div className="mt-4 flex flex-wrap gap-2"><Link href="/guide/first-purchase" className="inline-flex min-h-10 items-center rounded-full border border-slate-200 bg-white px-4 text-sm font-black text-slate-900 transition hover:border-pink-300 hover:text-pink-700">初めての方へ：買い方ガイド</Link><Link href="#fanza-tv-trial" className="inline-flex min-h-10 items-center rounded-full bg-pink-600 px-4 text-sm font-black text-white transition hover:bg-pink-700">FANZA TV無料お試し</Link></div>}
@@ -191,7 +206,7 @@ export default async function Home() {
           {ACTRESS_DIRECTORY_ROWS.map((row) => <Link key={row.id} href={`/actress-index/${row.id}`} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-bold text-slate-700 transition hover:border-pink-300 hover:text-pink-600">{row.label}</Link>)}
         </nav>
         <div className="mx-auto max-w-[1200px] px-4 py-3 sm:px-6 lg:px-8"><HomeWorkTabs /></div>
-        <PriceInsightSections activeCampaign={activeCampaign} regularCandidates={topCardPriceInsights} regularRows={{ lowestUpdates, priceDrops, buyTiming }} amateurCards={[...amateurCampaignResult.popular, ...amateurCampaignResult.campaign, ...amateurCampaignResult.latest].map(normalizeAmateurCard)} />
+        <PriceInsightSections activeCampaign={activeCampaign} regularCandidates={topCardPriceInsights} regularRows={{ lowestUpdates, priceDrops, buyTiming }} amateurCards={[...amateurCampaignResult.popular, ...amateurCampaignResult.campaign, ...amateurCampaignResult.latest].map(normalizeAmateurCard)} priceHistoryUnavailable={unavailableHomeSections.has("price-history")} amateurSectionsUnavailable={unavailableHomeSections.has("amateur")} />
         <TabConditionalSection hideOnAmateur><ManufacturerSaleCycleSection works={saleCycleWorks} /></TabConditionalSection>
         <HomeActressSaleSection works={actressSaleWorks} />
         <FanzaTvTrialAffiliateCta />
@@ -204,6 +219,8 @@ export default async function Home() {
           amateurPopularCards={amateurPopularCards}
           vrWorks={vrWorks}
           priceInsights={topCardPriceInsights}
+          amateurSectionsUnavailable={unavailableHomeSections.has("amateur")}
+          sectionDataUnavailable={["ranking", "sale", "amateur", "new", "vr"].some((key) => unavailableHomeSections.has(key))}
         />
         <p className="mx-auto max-w-[1200px] px-4 pb-6 text-[13px] leading-5 text-slate-500">FANZA作品の価格を記録し、買い時を数字で確かめられる価格履歴サイトです。現在価格・過去の記録最安値・価格推移を同じ画面で比べられます。</p>
         </HomeCatalogFilterProvider>

@@ -15,7 +15,7 @@ export default function FanzaTvTrialAffiliateCta() {
             <h3 className="mt-2 text-xl font-black text-slate-950">FANZA TV無料お試し</h3>
             <p className="mt-4 text-base leading-7 text-slate-700">対象作品・利用条件・無料期間は、FANZA公式ページでご確認ください。</p>
           </div>
-          <div className="h-[250px] w-[300px] justify-self-center overflow-hidden">
+          <div className="justify-self-center">
             <GuideAffiliateCtaTracker guideSlug="first-purchase" ctaId="fanza-tv-trial-banner" ctaKey="fanza-tv-trial-banner">
               <DmmAffiliateBanner />
             </GuideAffiliateCtaTracker>

@@ -47,6 +47,7 @@ export default function SwipeFeed({ initialPage }: { initialPage: FeedPage }) {
   const [hasMore, setHasMore] = useState(initialPage.hasMore);
   const [loadError, setLoadError] = useState(false);
   const [fallbackIds, setFallbackIds] = useState<Set<number>>(() => new Set());
+  const [playingIds, setPlayingIds] = useState<Set<number>>(() => new Set());
   const [audioMuted, setAudioMuted] = useState(true);
   const audioMutedRef = useRef(true);
   const fallbackIdsRef = useRef(fallbackIds);
@@ -165,6 +166,7 @@ export default function SwipeFeed({ initialPage }: { initialPage: FeedPage }) {
           return (
             <article className={styles.card} data-feed-index={index} key={work.id}>
               <div className={styles.videoFrame}>
+                {work.image_url && <div className={styles.posterBackdrop} aria-hidden="true" style={{ backgroundImage: `url("${work.image_url.replaceAll('"', '\\"')}")` }} />}
                 <video
                   ref={(element) => { videoRefs.current[index] = element; }}
                   src={work.sample_movie_url}
@@ -178,6 +180,7 @@ export default function SwipeFeed({ initialPage }: { initialPage: FeedPage }) {
                     setFallbackIds((current) => new Set(current).add(work.id));
                   }}
                   onPlaying={() => {
+                    setPlayingIds((current) => new Set(current).add(work.id));
                     setFallbackIds((current) => {
                       if (!current.has(work.id)) return current;
                       const next = new Set(current);
@@ -189,6 +192,7 @@ export default function SwipeFeed({ initialPage }: { initialPage: FeedPage }) {
                   style={{ display: failed ? "none" : "block" }}
                   aria-label={`${work.title} のサンプル動画`}
                 />
+                {!failed && !playingIds.has(work.id) && work.image_url && <img className={styles.posterStill} src={work.image_url} alt="" aria-hidden="true" />}
                 {failed && (
                   <div className={styles.fallback}>
                     {work.image_url && <img src={work.image_url} alt="公式ジャケット画像" />}

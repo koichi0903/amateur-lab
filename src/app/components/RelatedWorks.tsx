@@ -1,13 +1,13 @@
 import FanzaStyleWorkCard from "@/components/catalog/FanzaStyleWorkCard";
 import type { Work } from "@/types/work";
+import type { HomePriceInsightWork } from "@/lib/getHomePriceInsights";
 
 type Props = {
   works: Work[] | null;
+  insightsByWorkId?: ReadonlyMap<number, HomePriceInsightWork>;
 };
 
-export default function RelatedWorks({
-  works,
-}: Props) {
+export default function RelatedWorks({ works, insightsByWorkId }: Props) {
   if (!works || works.length === 0) {
     return null;
   }
@@ -19,7 +19,7 @@ export default function RelatedWorks({
         <h2 className="text-2xl font-black text-zinc-900">関連作品</h2>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-        {works.slice(0, 12).map((work) => <FanzaStyleWorkCard key={work.id} work={work} sourcePage="direct" showChart={false} />)}
+        {works.slice(0, 12).map((work) => <FanzaStyleWorkCard key={work.id} work={work} sourcePage="direct" showChart={false} insight={insightsByWorkId?.get(work.id)} />)}
       </div>
     </section>
   );

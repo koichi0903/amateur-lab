@@ -110,7 +110,7 @@ function CatalogSection({
 }
 
 export default function HomeWorkCatalog({
-  saleWorks, amateurCampaignCards, newWorks, amateurLatestCards, rankingWorks, amateurPopularCards, vrWorks, priceInsights,
+  saleWorks, amateurCampaignCards, newWorks, amateurLatestCards, rankingWorks, amateurPopularCards, vrWorks, priceInsights, amateurSectionsUnavailable = false, sectionDataUnavailable = false,
 }: {
   saleWorks: Work[];
   amateurCampaignCards: FanzaAmateurHomeCard[];
@@ -120,6 +120,8 @@ export default function HomeWorkCatalog({
   amateurPopularCards: FanzaAmateurHomeCard[];
   vrWorks: Work[];
   priceInsights: HomePriceInsightWork[];
+  amateurSectionsUnavailable?: boolean;
+  sectionDataUnavailable?: boolean;
 }) {
   const { filter } = useHomeCatalogFilter();
   const priceInsightsByWorkId = new Map(priceInsights.map((work) => [work.id, work]));
@@ -138,6 +140,8 @@ export default function HomeWorkCatalog({
       <div className="bg-slate-900 py-3">
         <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8"><p className="text-base font-black tracking-wide text-white">{filter === "all" ? "すべての作品" : filter === "fanza" ? "FANZA作品" : "素人作品"}</p></div>
       </div>
+      {sectionDataUnavailable && <p role="status" className="mx-auto max-w-[1200px] px-4 py-3 text-sm font-bold text-amber-800">作品棚の一部を読み込めませんでした。時間をおいて再度ご確認ください。</p>}
+      {amateurSectionsUnavailable && <p role="status" className="mx-auto max-w-[1200px] px-4 py-3 text-sm font-bold text-amber-800">一部の素人作品データを読み込めませんでした。時間をおいて再度ご確認ください。</p>}
       <CatalogSection title="セールの人気順" eyebrow="SALE RANKING" links={allLinks("/sale?sort=popular", "/amateur/sale")} entries={saleEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-sale" showRecordedLow />
       <CatalogSection title="新着作品" eyebrow="NEW RELEASES" links={allLinks("/new", "/amateur/search")} entries={newestEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-new" hideChart tone="white" />
       <CatalogSection title="注目ランキング" eyebrow="RANKING" links={allLinks("/ranking", "/amateur/search?sort=rank")} entries={rankingEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-ranking" tone="white" />

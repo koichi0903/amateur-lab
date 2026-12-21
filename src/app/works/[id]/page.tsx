@@ -26,6 +26,7 @@ import MobilePurchaseBar from "@/app/components/MobilePurchaseBar";
 import FanzaStyleWorkCard from "@/components/catalog/FanzaStyleWorkCard";
 import { parseDatabaseDate } from "@/lib/dateTime";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { buildInsightsForWorks, type HomePriceInsightWork } from "@/lib/getHomePriceInsights";
 
 
 function currentTimeMs() {
@@ -407,6 +408,10 @@ export default async function WorkDetailPage(
     mainMaker,
   );
   const relatedWorks = normalizeAffiliateUrlsForSite(relatedWorksRaw ?? []);
+  const relatedInsights = await buildInsightsForWorks(relatedWorks as unknown as HomePriceInsightWork[], new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString(), { requireBuyTimingSignal: false }).catch((error: unknown) => {
+    console.warn("[work-detail] related price histories unavailable", error); return [];
+  });
+  const relatedInsightsByWorkId = new Map(relatedInsights.map((insight) => [insight.id, insight]));
 
   const purchaseAlternatives = (relatedWorks ?? []).filter((candidate) => {
     const saleEnd = parseDatabaseDate(candidate.sale_end_at)?.getTime();
@@ -496,7 +501,7 @@ export default async function WorkDetailPage(
 
       {work.affiliate_url && <WorkDetailPurchaseCta workId={work.id} href={work.affiliate_url} />}
 
-      <RelatedWorks works={relatedWorks.filter((candidate) => !purchaseAlternativeIds.has(candidate.id))} />
+      <RelatedWorks works={relatedWorks.filter((candidate) => !purchaseAlternativeIds.has(candidate.id))} insightsByWorkId={relatedInsightsByWorkId} />
       </WorkDetailPurchaseProvider>
 
     </div>

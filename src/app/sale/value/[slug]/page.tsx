@@ -17,7 +17,7 @@ import CampaignStatus from "./CampaignStatus";
 export const revalidate = 900;
 
 const PAGE_SIZE = 24;
-const RANKING_EXPLANATION = "現在価格と同じ販売形式・視聴期間の過去90日間の記録最安値を比較し、乖離率（現在価格 − 記録最安値）÷ 記録最安値が小さい順に並べます。比較できる履歴がない作品は最後に表示します。価格は取得時点の記録です。";
+const RANKING_EXPLANATION = "記録最安値に近い作品から表示します。同じ販売形式・視聴期間の過去90日間の記録を比べ、履歴が確認できない作品は後半に表示します。価格は取得時点の記録です。";
 const CAMPAIGN_COLUMNS = "id,product_id,title,image_url,actress,genre,maker,series,price,sale_price,list_price,discount_rate,score,review_average,review_count,sale_end_at,sample_movie_url,is_bottom_price,ranking,realtime_rank,affiliate_url,updated_at";
 
 type CampaignWork = Pick<Work, "id" | "product_id" | "title" | "image_url" | "actress" | "genre" | "maker" | "series" | "price" | "sale_price" | "list_price" | "discount_rate" | "score" | "review_average" | "review_count" | "sale_end_at" | "sample_movie_url" | "is_bottom_price" | "ranking" | "realtime_rank" | "affiliate_url"> & { updated_at: string | null };
