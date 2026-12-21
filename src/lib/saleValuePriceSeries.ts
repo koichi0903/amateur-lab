@@ -23,6 +23,7 @@ type CatalogPrice = {
 export type SaleValueComparison = {
   currentPrice: number;
   isSale: boolean;
+  latestPriceRecordAt: string | null;
   recordedLow: number | null;
   difference: number | null;
   seriesLabel: string | null;
@@ -50,7 +51,8 @@ export function compareSaleValue(
   const activePrice = positive(sale) && sale < work.price &&
     (!work.sale_end_at || (saleEnd != null && saleEnd > now)) ? sale : null;
   const currentPrice = activePrice ?? work.price;
-  const fallback = { currentPrice, isSale: activePrice !== null, recordedLow: null, difference: null, seriesLabel: null, chart: null };
+  const latestPriceRecordAt = history.reduce<string | null>((latest, row) => !latest || row.changed_at > latest ? row.changed_at : latest, null);
+  const fallback = { currentPrice, isSale: activePrice !== null, latestPriceRecordAt, recordedLow: null, difference: null, seriesLabel: null, chart: null };
   if (!positive(currentPrice)) return fallback;
 
   // Catalog price represents the cheapest regular offer. Match the exact current

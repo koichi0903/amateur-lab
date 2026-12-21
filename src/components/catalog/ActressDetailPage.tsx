@@ -103,6 +103,15 @@ export async function ActressDetailPage({ actressName, currentPage }: { actressN
     : summary?.count ?? ((currentPage - 1) * ENTITY_PAGE_SIZE + works.length);
   const totalPages = Math.max(1, Math.ceil(totalCount / ENTITY_PAGE_SIZE));
   const topWork = works[0] ?? contextWorks[0];
+  const actressSaleWorks = [...new Map([...works, ...contextWorks].map((work) => [work.id, work])).values()]
+    .filter((work) => work.sale_price > 0 && work.price > work.sale_price &&
+      (!work.sale_end_at || (Date.parse(work.sale_end_at) > Date.now())))
+    .sort((a, b) => a.sale_price - b.sale_price || b.discount_rate - a.discount_rate)
+    .slice(0, 4);
+  const actressLowestSalePrice = actressSaleWorks.reduce<number | null>(
+    (lowest, work) => lowest == null ? work.sale_price : Math.min(lowest, work.sale_price),
+    null,
+  );
   const highCostCandidates = [...contextWorks].filter((work) => priceOf(work) > 0);
   const highCostWorks = sortReleasedActressWorksFirst(
     highCostCandidates,
@@ -164,6 +173,15 @@ export async function ActressDetailPage({ actressName, currentPage }: { actressN
       </div>
       <p className="mt-3 border-t border-slate-100 pt-3 text-sm leading-6 text-slate-600 sm:mt-5 sm:pt-4">出演作品は全{totalCount.toLocaleString("ja-JP")}作品。最新作品や価格・レビュー情報を見ながら、作品を比較できます。</p>
     </section>
+    {currentPage === 1 && actressSaleWorks.length > 0 && <section aria-labelledby="actress-sale-shelf" className="mt-4 rounded-xl border border-rose-200 bg-white p-3 shadow-sm sm:mt-6 sm:p-5">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <div><p className="text-xs font-black tracking-wide text-rose-700">CURRENT SALES</p><h2 id="actress-sale-shelf" className="mt-1 text-lg font-black">セール中の出演作品</h2></div>
+        <p className="text-sm font-black text-rose-700">セール中 {Number(integratedSummary?.sale_work_count ?? actressSaleWorks.length).toLocaleString("ja-JP")}本・最安 ¥{actressLowestSalePrice?.toLocaleString("ja-JP")}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {actressSaleWorks.map((work) => <FanzaStyleWorkCard key={`sale-${work.id}`} work={work} sourcePage="actress" showChart={false} />)}
+      </div>
+    </section>}
     {integratedSummary && <IntegratedActressSection actressName={actressName} />}
     {currentPage === 1 && <ActressMakerHubLinks actressName={actressName} />}
     {isPriceHistoryPilot && <section aria-labelledby="actress-price-history" className="mt-6 rounded-xl border border-amber-200 bg-white p-4 shadow-sm sm:p-6">

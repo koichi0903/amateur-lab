@@ -183,6 +183,7 @@ export default async function Home() {
           dailyUpdatedWorkCount={homePriceSignals.dailyUpdatedWorkCount}
           makerCount={makerCount}
           featuredWork={featuredWork}
+          salePreviewWorks={saleWorks.filter((work) => work.price > 0 && work.sale_price > 0 && work.sale_price < work.price).slice(0, 3)}
           newUserEntry={<div className="mt-4 flex flex-wrap gap-2"><Link href="/guide/first-purchase" className="inline-flex min-h-10 items-center rounded-full border border-slate-200 bg-white px-4 text-sm font-black text-slate-900 transition hover:border-pink-300 hover:text-pink-700">初めての方へ：買い方ガイド</Link><Link href="#fanza-tv-trial" className="inline-flex min-h-10 items-center rounded-full bg-pink-600 px-4 text-sm font-black text-white transition hover:bg-pink-700">FANZA TV無料お試し</Link></div>}
         />
         <nav aria-label="女優名の五十音索引" className="mx-auto mt-4 flex max-w-[1200px] flex-wrap items-center gap-2 px-4 sm:px-6 lg:px-8">

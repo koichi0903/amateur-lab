@@ -8,6 +8,7 @@ import WorkCategorySwitch from "@/components/catalog/WorkCategorySwitch";
 import HomeSignalBadge from "@/components/home/HomeSignalBadge";
 
 type FeaturedWork = { id: number; title: string; image_url: string | null; currentPrice: number; badge?: string };
+type SalePreviewWork = Pick<FeaturedWork, "id" | "title" | "image_url"> & { price: number; sale_price: number; discount_rate: number };
 
 function yen(value: number | null | undefined) {
   return value && value > 0 ? `¥${value.toLocaleString("ja-JP")}` : "価格確認中";
@@ -16,6 +17,7 @@ function yen(value: number | null | undefined) {
 export default function Hero({
   activeCatalog = "fanza", mobileSummary, newUserEntry,
   trackedWorksCount, makerCount, dailyUpdatedWorkCount = null, featuredWork = null,
+  salePreviewWorks = [],
 }: {
   activeCatalog?: "fanza" | "amateur";
   activeCampaign?: SaleValueCampaign | null;
@@ -25,10 +27,14 @@ export default function Hero({
   makerCount?: number | null;
   dailyUpdatedWorkCount?: number | null;
   featuredWork?: FeaturedWork | null;
+  salePreviewWorks?: SalePreviewWork[];
 }) {
   const isAmateur = activeCatalog === "amateur";
-  const showStats = trackedWorksCount != null && makerCount != null && dailyUpdatedWorkCount != null &&
-    (trackedWorksCount > 0 || makerCount > 0 || dailyUpdatedWorkCount > 0);
+  const visibleStats = [
+    trackedWorksCount != null && trackedWorksCount > 0 ? { label: "記録中", value: trackedWorksCount.toLocaleString("ja-JP"), suffix: "作品" } : null,
+    makerCount != null && makerCount > 0 ? { label: "メーカー", value: makerCount.toLocaleString("ja-JP"), suffix: "社" } : null,
+    dailyUpdatedWorkCount != null && dailyUpdatedWorkCount > 0 ? { label: "本日更新", value: dailyUpdatedWorkCount.toLocaleString("ja-JP"), suffix: "件" } : null,
+  ].filter((stat): stat is { label: string; value: string; suffix: string } => stat !== null);
   const guideContent = (
     <div className="mt-4 grid gap-5 lg:grid-cols-2 lg:gap-10">
       <div className="flex items-center gap-3 text-base font-bold text-slate-700"><Heart size={19} className="shrink-0 text-pink-600" />気になった作品のハートをタップしてお気に入りに保存できます</div>
@@ -58,8 +64,27 @@ export default function Hero({
             <h1 className="mt-2 text-[clamp(30px,8vw,36px)] font-black leading-[1.08] tracking-tight text-slate-950 md:text-4xl">価格履歴で、今買うか待つかを判断。</h1>
           </div>
 
+          {salePreviewWorks.length > 0 && <div className="order-2 min-w-0 md:col-start-1 md:row-start-2">
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <p className="text-xs font-black text-rose-700">開催中セールの作品</p>
+              <Link href="/sale" className="text-xs font-bold text-slate-600 hover:text-pink-700">セール一覧 →</Link>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {salePreviewWorks.slice(0, 3).map((work) => {
+                const discount = work.discount_rate > 0 ? Math.round(work.discount_rate) : Math.round((1 - work.sale_price / work.price) * 100);
+                return <Link key={work.id} href={`/works/${work.id}`} className="group min-w-0 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+                  {work.image_url ? <img src={work.image_url} alt={work.title} className="h-20 w-full object-cover object-right sm:h-24" /> : <div className="h-20 bg-slate-100 sm:h-24" />}
+                  <div className="px-2 py-1.5">
+                    <p className="line-clamp-1 text-[10px] font-bold text-slate-700">{work.title}</p>
+                    <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1 text-xs font-black"><span className="text-rose-700">¥{work.sale_price.toLocaleString("ja-JP")}</span><span className="text-[10px] text-rose-700">{discount}%OFF</span></p>
+                  </div>
+                </Link>;
+              })}
+            </div>
+          </div>}
+
           {featuredWork ? (
-            <Link href={`/works/${featuredWork.id}`} className="group order-2 min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md transition hover:border-pink-300 hover:shadow-lg md:col-start-2 md:row-span-3 md:row-start-1">
+            <Link href={`/works/${featuredWork.id}`} className="group order-3 min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md transition hover:border-pink-300 hover:shadow-lg md:col-start-2 md:row-span-3 md:row-start-1">
               <div className="relative overflow-hidden bg-slate-950">
                 {featuredWork.image_url ? (
                   <img src={featuredWork.image_url} alt={featuredWork.title} className="block h-auto max-h-[340px] w-full object-contain md:max-h-none" />
@@ -75,16 +100,13 @@ export default function Hero({
             </Link>
           ) : null}
 
-          {showStats ? <div className="order-3 min-w-0 md:col-start-1 md:row-start-2">
+          {visibleStats.length > 0 ? <div className="order-4 min-w-0 md:col-start-1 md:row-start-3">
             <div className="grid min-w-0 grid-cols-3 items-center rounded-xl border border-slate-200 bg-slate-50 px-2 py-2">
-            <div className="min-w-0 whitespace-nowrap text-center text-[11px] font-bold tracking-tight text-slate-600 sm:text-[13px]">記録中 <strong className="text-[13px] font-black tabular-nums tracking-tight text-slate-950 sm:text-lg">{trackedWorksCount == null ? "—" : trackedWorksCount.toLocaleString("ja-JP")}</strong>作品</div>
-            <div className="min-w-0 whitespace-nowrap border-l border-slate-200 text-center text-[11px] font-bold tracking-tight text-slate-600 sm:text-[13px]">メーカー <strong className="text-[13px] font-black tabular-nums tracking-tight text-slate-950 sm:text-lg">{makerCount == null ? "—" : makerCount.toLocaleString("ja-JP")}</strong>社</div>
-            <div className="min-w-0 whitespace-nowrap border-l border-slate-200 text-center text-[11px] font-bold tracking-tight text-emerald-800 sm:text-[13px]">本日更新 <strong className="text-[13px] font-black tabular-nums tracking-tight text-emerald-950 sm:text-lg">{dailyUpdatedWorkCount == null ? "—" : dailyUpdatedWorkCount.toLocaleString("ja-JP")}</strong>件</div>
+              {visibleStats.map((stat, index) => <div key={stat.label} className={`min-w-0 whitespace-nowrap text-center text-[11px] font-bold tracking-tight text-slate-600 sm:text-[13px] ${index > 0 ? "border-l border-slate-200" : ""}`}>{stat.label} <strong className="text-[13px] font-black tabular-nums tracking-tight text-slate-950 sm:text-lg">{stat.value}</strong>{stat.suffix}</div>)}
             </div>
-            <p className="mt-1 whitespace-nowrap text-[11px] leading-4 text-slate-500">※本日更新＝価格データが本日更新された作品数{dailyUpdatedWorkCount == null ? "" : `（${dailyUpdatedWorkCount.toLocaleString("ja-JP")}件）`}</p>
           </div> : null}
 
-          <div className="order-4 min-w-0 md:col-start-1 md:row-start-3">
+          <div className="order-5 min-w-0 md:col-start-1 md:row-start-4">
             <div className="flex flex-wrap items-center gap-2">
               <Link href="/feed" className="inline-flex min-h-11 items-center rounded-full bg-slate-950 px-4 text-sm font-black text-white transition hover:bg-pink-600">FANZA最安値フィード →</Link>
               {newUserEntry}

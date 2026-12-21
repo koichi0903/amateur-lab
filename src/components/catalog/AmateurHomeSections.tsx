@@ -3,6 +3,11 @@ import FanzaAmateurTopCard from "@/components/catalog/FanzaAmateurTopCard";
 import type { FanzaAmateurHomeCard } from "@/lib/dmm/fanzaAmateurCatalog";
 import { Heart, Sparkles } from "lucide-react";
 
+function priceFromText(value?: string | null) {
+  const digits = value?.match(/[0-9]+/)?.[0];
+  return digits ? Number(digits) : null;
+}
+
 function WorkShelf({
   eyebrow,
   title,
@@ -50,8 +55,23 @@ export default function AmateurHomeSections({
     totalCount: number;
   };
 }) {
+  const salePrices = sections.campaign.flatMap(({ item }) => item.currentPrice != null && item.currentPrice > 0 ? [item.currentPrice] : []);
+  const discounts = sections.campaign.flatMap(({ item }) => {
+    const currentPrice = item.currentPrice;
+    const listPrice = priceFromText(item.prices?.list_price);
+    return currentPrice != null && listPrice != null && listPrice > currentPrice
+      ? [Math.round((1 - currentPrice / listPrice) * 100)]
+      : [];
+  });
   return (
     <>
+      {sections.campaign.length > 0 && <section aria-label="セール棚の集計" className="mx-auto mt-3 max-w-[1500px] px-4 sm:px-6 lg:px-8">
+        <dl className="grid grid-cols-2 gap-2 rounded-xl border border-rose-200 bg-white p-3 sm:grid-cols-3">
+          <div className="rounded-lg bg-rose-50 p-3"><dt className="text-xs font-bold text-rose-700">セール棚掲載</dt><dd className="mt-1 text-lg font-black">{sections.campaign.length}本</dd></div>
+          {discounts.length > 0 && <div className="rounded-lg bg-slate-50 p-3"><dt className="text-xs font-bold text-slate-500">最大割引</dt><dd className="mt-1 text-lg font-black">{Math.max(...discounts)}%OFF</dd></div>}
+          {salePrices.length > 0 && <div className="rounded-lg bg-slate-50 p-3"><dt className="text-xs font-bold text-slate-500">最安</dt><dd className="mt-1 text-lg font-black">¥{Math.min(...salePrices).toLocaleString("ja-JP")}</dd></div>}
+        </dl>
+      </section>}
       <WorkShelf eyebrow="POPULAR RANKING" title="人気順" href="/amateur/search?sort=rank" cards={sections.popular} emptyText="人気作品を取得できませんでした。" />
       <WorkShelf eyebrow="SALE RANKING" title="セールの人気順" href="/amateur/sale" cards={sections.campaign} emptyText="現在、APIで確認できるセール作品はありません。" />
       <WorkShelf eyebrow="NEW RELEASES" title="新着作品" href="/amateur/search" cards={sections.latest} emptyText="現在表示できる新着作品はありません。" />

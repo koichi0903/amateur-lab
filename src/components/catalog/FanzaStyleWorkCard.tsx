@@ -49,7 +49,7 @@ export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemLi
   const saleNotExpired = !work.sale_end_at || (saleEndAt != null && saleEndAt > Date.now());
   const isSale = valueComparison?.isSale ?? (work.sale_price > 0 && work.price > work.sale_price && saleNotExpired);
   const price = valueComparison?.currentPrice ?? (isSale ? work.sale_price : work.price);
-  const latestPriceRecordAt = insight?.priceHistory.reduce<string | null>((latest, point) => !latest || point.changedAt > latest ? point.changedAt : latest, null) ?? null;
+  const latestPriceRecordAt = valueComparison?.latestPriceRecordAt ?? insight?.priceHistory.reduce<string | null>((latest, point) => !latest || point.changedAt > latest ? point.changedAt : latest, null) ?? null;
   const priceRecordDate = latestPriceRecordAt ? recordDateLabel(latestPriceRecordAt) : null;
   const priceRecordIsStale = latestPriceRecordAt != null && Date.now() - Date.parse(latestPriceRecordAt) > 30 * 24 * 60 * 60 * 1000;
   const discountRate = valueComparison && isSale ? Math.round((1 - price / work.price) * 100) : discountRateOf(work);
@@ -74,7 +74,7 @@ export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemLi
       <div className="min-w-0">
         <div className={`relative -mx-2.5 -mt-2.5 aspect-square overflow-hidden rounded-t-2xl sm:-mx-3 sm:-mt-3 ${dark ? "bg-zinc-950" : "bg-slate-100"}`}>
           <TrackedWorkLink href={workDetailHref(work.id, sourcePage)} workId={work.id} title={work.title} itemListName={selectionListName} index={rank} className="absolute inset-0">
-            <WorkImage src={work.image_url} alt={work.title} sizes="(max-width: 640px) 45vw, (max-width: 1280px) 22vw, 240px" className="h-full w-[200%] max-w-none object-cover object-left transition duration-300 group-hover:scale-105" />
+            <WorkImage src={work.image_url} alt={work.title} sizes="(max-width: 640px) 45vw, (max-width: 1280px) 22vw, 240px" className="h-full w-[200%] max-w-none -translate-x-1/2 object-cover object-right transition duration-300 group-hover:scale-105" />
           </TrackedWorkLink>
           <FavoriteButton workId={work.id} iconOnly className={`absolute bottom-2 right-2 z-10 flex h-7 w-7 items-center justify-center rounded-full text-lg leading-none shadow-sm transition ${dark ? "bg-zinc-800/90 text-zinc-200 hover:bg-zinc-700 hover:text-pink-400" : "bg-white/90 text-slate-700 hover:bg-white hover:text-pink-600"}`} />
           {rank != null && <span className={`absolute left-2 top-2 rounded-md bg-white/95 px-2 py-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-xs"} font-black text-slate-900 shadow-sm`}>{rank}位</span>}
