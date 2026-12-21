@@ -87,6 +87,18 @@ export type MyfansChristmasSaleWork = {
   affiliate_url: string;
 };
 
+export type MyfansYearEndSaleWork = {
+  post_id: string;
+  title: string;
+  creator_name: string;
+  regular_price: number;
+  sale_price: number;
+  record_low: number;
+  is_record_low: boolean;
+  snapshot_date: string;
+  affiliate_url: string;
+};
+
 export const MYFANS_SALE_WINDOWS = {
   christmas: {
     startsAt: "2026-12-21T00:00:00+09:00",
@@ -252,6 +264,99 @@ export async function getMyfansChristmasSaleWorks(): Promise<MyfansChristmasSale
       affiliate_url: link.affiliate_url,
     }];
   }).sort((a, b) => b.snapshot_date.localeCompare(a.snapshot_date));
+}
+
+export function selectMyfansYearEndSaleWorks(
+  data: Pick<MyfansPublicData, "creators" | "workSnapshots" | "workAffiliateLinks">,
+  asOf: Date = new Date(),
+  saleStartsAt: string = MYFANS_SALE_WINDOWS.yearEnd.startsAt,
+): MyfansYearEndSaleWork[] {
+  const cutoff = timestamp(saleStartsAt);
+  const asOfTime = asOf.getTime();
+  const creators = new Map(data.creators.filter((creator) => creator.is_active
+    && !MYFANS_PUBLIC_EXCLUDED_HANDLES.has(myfansHandle(creator).toLowerCase())).map((creator) => [creator.id, creator]));
+  const links = new Map(data.workAffiliateLinks
+    .filter((link) => link.post_id.trim() && link.affiliate_url.trim())
+    .map((link) => [`${link.creator_id}:${link.post_id}`, link]));
+  const histories = new Map<string, MyfansWorkSnapshot[]>();
+  for (const row of data.workSnapshots) {
+    if (row.capture_status === "failed") continue;
+    if (timestamp(row.snapshot_date) > asOfTime) continue;
+    const key = `${row.creator_id}:${row.external_work_key}`;
+    const history = histories.get(key) ?? [];
+    history.push(row);
+    histories.set(key, history);
+  }
+
+  const selected: MyfansYearEndSaleWork[] = [];
+  for (const [key, history] of histories) {
+    const [creatorIdText, ...postIdParts] = key.split(":");
+    const creatorId = Number(creatorIdText);
+    const postId = postIdParts.join(":");
+    const link = links.get(key);
+    const creator = creators.get(creatorId);
+    if (!link || !creator) continue;
+    history.sort((a, b) => timestamp(a.snapshot_date) - timestamp(b.snapshot_date) || a.id - b.id);
+    const beforeSale = history.filter((row) => timestamp(row.snapshot_date) < cutoff);
+    const regular = beforeSale.at(-1);
+    const latest = history.at(-1);
+    if (!regular || !latest || regular.price === null || latest.price === null
+      || !Number.isFinite(regular.price) || !Number.isFinite(latest.price)
+      || regular.price < 0 || latest.price < 0 || latest.price >= regular.price) continue;
+    const recordedPrices = history.map((row) => row.price).filter((price): price is number => price !== null && Number.isFinite(price) && price >= 0);
+    if (!recordedPrices.length) continue;
+    const recordLow = Math.min(...recordedPrices);
+    selected.push({
+      post_id: postId,
+      title: latest.title,
+      creator_name: creator.display_name,
+      regular_price: regular.price,
+      sale_price: latest.price,
+      record_low: recordLow,
+      is_record_low: latest.price === recordLow,
+      snapshot_date: latest.snapshot_date,
+      affiliate_url: link.affiliate_url,
+    });
+  }
+  return selected.sort((a, b) => b.snapshot_date.localeCompare(a.snapshot_date) || a.post_id.localeCompare(b.post_id));
+}
+
+export async function getMyfansYearEndSaleWorks(asOf: Date = new Date()): Promise<MyfansYearEndSaleWork[]> {
+  const linksResult = await supabaseAdmin.from("myfans_work_affiliate_links").select("post_id,creator_id,affiliate_url");
+  if (linksResult.error) {
+    if (linksResult.error.code === "PGRST205") return [];
+    throw new Error(`myfans work affiliate links could not be read: ${linksResult.error.message}`);
+  }
+  const links = ((linksResult.data ?? []) as MyfansWorkAffiliateLink[]).filter((link) => link.post_id.trim() && link.affiliate_url.trim());
+  if (!links.length) return [];
+  const creatorIds = [...new Set(links.map((link) => link.creator_id))];
+  const postIds = [...new Set(links.map((link) => link.post_id))];
+  const [creatorsResult, snapshots] = await Promise.all([
+    supabaseAdmin.from("myfans_creators")
+      .select("id,display_name,myfans_url,affiliate_profile_url,genre,is_active,roster_role")
+      .in("id", creatorIds).eq("is_active", true),
+    readLinkedWorkSnapshots(creatorIds, postIds),
+  ]);
+  if (creatorsResult.error) throw new Error(`myfansクリエイターを読み込めません: ${creatorsResult.error.message}`);
+  return selectMyfansYearEndSaleWorks({
+    creators: (creatorsResult.data ?? []) as MyfansPublicCreator[],
+    workSnapshots: snapshots,
+    workAffiliateLinks: links,
+  }, asOf);
+}
+
+async function readLinkedWorkSnapshots(creatorIds: number[], postIds: string[]) {
+  const rows: MyfansWorkSnapshot[] = [];
+  for (let start = 0; ; start += PAGE_SIZE) {
+    const { data, error } = await supabaseAdmin.from("myfans_public_work_daily_snapshots")
+      .select("id,snapshot_date,creator_id,external_work_key,title,work_url,price,is_on_sale,view_count,likes_count,saves_count,field_notes,capture_status")
+      .in("creator_id", creatorIds).in("external_work_key", postIds)
+      .order("snapshot_date", { ascending: false }).order("id", { ascending: false })
+      .range(start, start + PAGE_SIZE - 1);
+    if (error) throw new Error(`myfans作品記録を読み込めません: ${error.message}`);
+    rows.push(...((data ?? []) as MyfansWorkSnapshot[]));
+    if (!data || data.length < PAGE_SIZE) return rows;
+  }
 }
 
 export async function getMyfansPublicData(options: { creatorHandle?: string } = {}): Promise<MyfansPublicData> {

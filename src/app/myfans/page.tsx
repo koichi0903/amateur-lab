@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import styles from "./myfans.module.css";
+import { myfansLocalPreviewData } from "@/lib/myfansLocalPreview";
 import { ChristmasSaleShelf } from "./ChristmasSaleShelf";
 import { myfansPlanPriceRecord } from "@/lib/myfansPlanPrice";
 import {
@@ -8,6 +9,7 @@ import {
   latestCaptureRun,
   latestCreatorSnapshot,
   getMyfansChristmasSaleWorks,
+  getMyfansYearEndSaleWorks,
   myfansHandle,
   myfansRecentWorkUrl,
   myfansVideoPoster,
@@ -19,6 +21,7 @@ import {
   priceAndSaleSignals,
   type MyfansPublicAsset,
   type MyfansPublicCreator,
+  type MyfansYearEndSaleWork,
 } from "@/lib/myfansPublic";
 
 export const revalidate = 300;
@@ -68,15 +71,44 @@ function CreatorTile({ creator, data, pickup = false }: {
   </article>;
 }
 
-export default async function MyfansPage() {
-  const [data, christmasSaleWorks] = await Promise.all([
-    getMyfansPublicData(),
-    getMyfansChristmasSaleWorks(),
-  ]);
-  const now = new Date();
+const LOCAL_YEAR_END_PREVIEW_WORKS: MyfansYearEndSaleWork[] = [
+  {
+    post_id: "027f6f1e-f647-47d4-a801-c31a33901507",
+    title: "【完全顔出し】タトゥーばちばちのスゴいおっぱいのお姉さんにまた会ってきました、、 相変わらずのスゴい",
+    creator_name: "えむ。",
+    regular_price: 4980,
+    sale_price: 100,
+    record_low: 100,
+    is_record_low: true,
+    snapshot_date: "2026-12-20T15:00:00.000Z",
+    affiliate_url: "https://mfco.link/r/B8tT6qDKW37ZhpDhnU8mRsxr",
+  },
+  {
+    post_id: "9ad03021-c4d1-4091-9b93-23949e6c6577",
+    title: "えっちなバニーサンタででかちんお兄さんいじめようと思ったら、意識無くなるまでやり返されちゃった、、🎅",
+    creator_name: "ミル",
+    regular_price: 5000,
+    sale_price: 100,
+    record_low: 100,
+    is_record_low: true,
+    snapshot_date: "2026-12-20T15:00:00.000Z",
+    affiliate_url: "https://mfco.link/r/6ibSbSigC4o2z3YSP8TXsPEY",
+  },
+];
+
+export default async function MyfansPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const query = await searchParams;
+  const previewYearEnd = process.env.NODE_ENV === "development" && query.__localYearEndPreview === "christmas-verified";
+  const [data, christmasSaleWorks] = previewYearEnd
+    ? [myfansLocalPreviewData(), []]
+    : await Promise.all([getMyfansPublicData(), getMyfansChristmasSaleWorks()]);
+  const now = previewYearEnd ? new Date("2026-12-29T12:00:00+09:00") : new Date();
   const visibleChristmasSaleWorksList = visibleMyfansChristmasSaleWorks(christmasSaleWorks, now);
   const saleCampaign = activeMyfansSaleCampaign(now);
   const showChristmasSaleShelf = isMyfansChristmasSaleShelfVisible(now);
+  const yearEndSaleWorks = saleCampaign === "yearEnd"
+    ? (previewYearEnd ? LOCAL_YEAR_END_PREVIEW_WORKS : await getMyfansYearEndSaleWorks(now))
+    : [];
   const pickups = ["alain", "hentaicouplejp", "msr_466"]
     .map((handle) => data.creators.find((creator) => myfansHandle(creator).toLowerCase() === handle))
     .filter((creator): creator is MyfansPublicCreator => Boolean(creator));
@@ -131,7 +163,7 @@ export default async function MyfansPage() {
       <ChristmasSaleShelf
         visible={showChristmasSaleShelf}
         campaign={saleCampaign}
-        works={visibleChristmasSaleWorksList}
+        works={saleCampaign === "yearEnd" ? yearEndSaleWorks : visibleChristmasSaleWorksList}
         classes={{
           section: styles.v4TopSection,
           heading: styles.v4SectionHead,
@@ -140,6 +172,7 @@ export default async function MyfansPage() {
           card: styles.christmasSaleCard,
           empty: styles.christmasSaleEmpty,
           period: styles.salePeriod,
+          prices: styles.yearEndPrices,
         }}
       />
 

@@ -24,10 +24,11 @@ import {
   type MyfansWorkSnapshot,
 } from "@/lib/myfansPublic";
 import { knownPlanTiersForCreator } from "@/lib/myfansKnownPlanTiers";
+import { myfansLocalPreviewData } from "@/lib/myfansLocalPreview";
 
 export const revalidate = false;
 
-type PageProps = { params: Promise<{ id: string }> };
+type PageProps = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 function dateLabel(value: string | null | undefined) {
   if (!value) return "記録なし";
@@ -69,6 +70,9 @@ function observedLumpPaymentPlans(snapshot: ReturnType<typeof latestCreatorSnaps
 
 function getHeroAsset(assets: MyfansPublicAsset[], handle: string) {
   const videos = assets.filter((asset) => asset.media_type === "video");
+  if (handle.toLowerCase() === "airi_yanooo") {
+    return videos.find((asset) => asset.asset_key.endsWith("/yano-karaoke-hero.mp4")) ?? videos[0];
+  }
   if (handle.toLowerCase() === "alain") {
     return videos.find((asset) => asset.asset_key.endsWith("/07-asa-fella.mp4")) ?? videos[0];
   }
@@ -150,16 +154,20 @@ function OfficialCta({ profileUrl }: { profileUrl: string | null }) {
   </div>;
 }
 
-async function findCreator(id: string) {
+async function findCreator(id: string, localPreview = false) {
   const handle = decodeURIComponent(id);
-  const data = await getMyfansPublicData({ creatorHandle: handle });
+  const data = localPreview
+    ? myfansLocalPreviewData()
+    : await getMyfansPublicData({ creatorHandle: handle });
   const creator = data.creators.find((item) => myfansHandle(item).toLowerCase() === handle.toLowerCase());
   return { data, creator };
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  const { creator } = await findCreator(id);
+  const query = await searchParams;
+  const localPreview = process.env.NODE_ENV === "development" && query.__localPreview === "1";
+  const { creator } = await findCreator(id, localPreview);
   if (!creator) return { title: "クリエイター | 発掘LAB" };
   return {
     title: `${creator.display_name}のプランと作品 | 発掘LAB`,
@@ -168,9 +176,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function MyfansCreatorPage({ params }: PageProps) {
+export default async function MyfansCreatorPage({ params, searchParams }: PageProps) {
   const { id } = await params;
-  const { data, creator } = await findCreator(id);
+  const query = await searchParams;
+  const localPreview = process.env.NODE_ENV === "development" && query.__localPreview === "1";
+  const { data, creator } = await findCreator(id, localPreview);
   if (!creator) notFound();
 
   const handle = myfansHandle(creator);

@@ -367,6 +367,9 @@
 .christmasSaleCard h3 { margin: 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
 .christmasSaleCard p { margin: 0; color: var(--mf-muted); font-size: 12px; }
 .christmasSaleCard strong { color: #a91b4e; font-size: 20px; }
+.yearEndPrices { display: grid; gap: 4px; }
+.yearEndPrices p { color: #514a54; font-size: 11px; }
+.yearEndPrices strong { font-size: 18px; line-height: 1.35; }
 .christmasSaleCard a { justify-self: start; color: #a71d4b; font-size: 12px; font-weight: 800; text-decoration: none; }
 .salePeriod { margin: 5px 0 0; color: #514a54; font-size: 12px; line-height: 1.6; font-weight: 700; }
 .christmasSaleEmpty { margin: 0; padding: 16px; border: 1px dashed #c9c3ce; border-radius: 9px; color: #57515c; background: #faf9fb; text-align: center; font-size: 13px; }

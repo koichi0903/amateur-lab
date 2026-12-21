@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { activeMyfansSaleCampaign, confirmedWorkPriceDrops, myfansDisplayWorkTitle, planData, visibleMyfansChristmasSaleWorks } from "./myfansPublic.ts";
+import { activeMyfansSaleCampaign, confirmedWorkPriceDrops, myfansDisplayWorkTitle, planData, selectMyfansYearEndSaleWorks, visibleMyfansChristmasSaleWorks } from "./myfansPublic.ts";
 
 test("planData reads the recommended price and included count from current nested snapshots", () => {
   const plan = planData({
@@ -45,4 +45,57 @@ test("sale campaign dates select Christmas and year-end shelf periods without re
   assert.equal(activeMyfansSaleCampaign(new Date("2026-12-28T09:00:00Z")), "yearEnd");
   assert.equal(activeMyfansSaleCampaign(new Date("2027-01-04T00:00:00+09:00")), null);
   assert.deepEqual(visibleMyfansChristmasSaleWorks([], new Date("2026-12-28T18:00:00+09:00")), []);
+});
+
+test("year-end selector compares the last pre-window recorded price with the latest price and keeps the all-time low", () => {
+  const creators = [
+    { id: 23, display_name: "えむ。", myfans_url: "https://myfans.jp/em", affiliate_profile_url: "", genre: "", is_active: true, roster_role: null },
+    { id: 24, display_name: "人妻あやか", myfans_url: "https://myfans.jp/ayaka", affiliate_profile_url: "", genre: "", is_active: true, roster_role: null },
+  ];
+  const links = [
+    { post_id: "drop", creator_id: 23, affiliate_url: "https://example.test/drop" },
+    { post_id: "null-latest", creator_id: 24, affiliate_url: "https://example.test/null" },
+    { post_id: "no-link", creator_id: 23, affiliate_url: "" },
+  ];
+  const base = { creator_id: 23, external_work_key: "drop", title: "作品", work_url: "", is_on_sale: null, view_count: null, likes_count: null, saves_count: null, field_notes: null, capture_status: "partial" as const };
+  const row = (id: number, external_work_key: string, creator_id: number, snapshot_date: string, price: number | null) => ({ ...base, id, external_work_key, creator_id, snapshot_date, price });
+  const selected = selectMyfansYearEndSaleWorks({ creators, workAffiliateLinks: links, workSnapshots: [
+    row(1, "drop", 23, "2026-12-15T15:00:00.000Z", 4980),
+    row(2, "drop", 23, "2026-12-28T08:59:59.000Z", 4980),
+    row(3, "drop", 23, "2026-12-28T09:00:00.000Z", 300),
+    row(4, "drop", 23, "2026-12-29T15:00:00.000Z", 100),
+    row(5, "drop", 23, "2026-12-30T15:00:00.000Z", 120),
+    row(6, "null-latest", 24, "2026-12-15T15:00:00.000Z", 5000),
+    row(7, "null-latest", 24, "2026-12-19T15:00:00.000Z", 100),
+    row(8, "null-latest", 24, "2026-12-20T15:00:00.000Z", null),
+    row(9, "no-link", 23, "2026-12-15T15:00:00.000Z", 5000),
+    row(10, "no-link", 23, "2026-12-20T15:00:00.000Z", 100),
+  ] }, new Date("2027-01-01T00:00:00+09:00"));
+  assert.deepEqual(selected.map(({ regular_price, sale_price, record_low, is_record_low }) => ({ regular_price, sale_price, record_low, is_record_low })), [
+    { regular_price: 4980, sale_price: 120, record_low: 100, is_record_low: false },
+  ]);
+  assert.deepEqual(selectMyfansYearEndSaleWorks({ creators, workAffiliateLinks: links, workSnapshots: [row(1, "drop", 23, "2026-12-15T15:00:00.000Z", 4980), row(2, "drop", 23, "2026-12-29T15:00:00.000Z", 100)] }, new Date("2026-12-28T17:59:59+09:00")), []);
+});
+
+test("Christmas sale data backtest selects the two ¥100 price drops and excludes the null-price work", () => {
+  const creatorNames = ["えむ。", "ミル", "人妻あやか"];
+  const creators = creatorNames.map((display_name, index) => ({ id: index + 23, display_name, myfans_url: `https://myfans.jp/${index}`, affiliate_profile_url: "", genre: "", is_active: true, roster_role: null }));
+  const postIds = ["027f6f1e-f647-47d4-a801-c31a33901507", "9ad03021-c4d1-4091-9b93-23949e6c6577", "f9e86b0e-523e-441f-82ca-ed7bab50c842"];
+  const workAffiliateLinks = postIds.map((post_id, index) => ({ post_id, creator_id: index + 23, affiliate_url: `https://example.test/${index}` }));
+  const base = { creator_id: 23, external_work_key: postIds[0], title: "作品", work_url: "", is_on_sale: null, view_count: null, likes_count: null, saves_count: null, field_notes: null, capture_status: "partial" as const };
+  const workSnapshots = [
+    { ...base, id: 1, snapshot_date: "2026-12-15T15:00:00.000Z", price: 4980 },
+    { ...base, id: 2, snapshot_date: "2026-12-20T15:00:00.000Z", price: 100 },
+    { ...base, creator_id: 24, external_work_key: postIds[1], id: 3, snapshot_date: "2026-12-15T15:00:00.000Z", price: 5000 },
+    { ...base, creator_id: 24, external_work_key: postIds[1], id: 4, snapshot_date: "2026-12-20T15:00:00.000Z", price: 100 },
+    { ...base, creator_id: 25, external_work_key: postIds[2], id: 5, snapshot_date: "2026-12-15T15:00:00.000Z", price: 5000 },
+    { ...base, creator_id: 25, external_work_key: postIds[2], id: 6, snapshot_date: "2026-12-16T15:00:00.000Z", price: null },
+    { ...base, creator_id: 25, external_work_key: postIds[2], id: 7, snapshot_date: "2026-12-17T15:00:00.000Z", price: null },
+    { ...base, creator_id: 25, external_work_key: postIds[2], id: 8, snapshot_date: "2026-12-20T15:00:00.000Z", price: null },
+  ];
+  const selected = selectMyfansYearEndSaleWorks({ creators, workAffiliateLinks, workSnapshots }, new Date("2026-12-21T00:00:00+09:00"), "2026-12-18T00:00:00+09:00");
+  assert.deepEqual(selected.map((work) => [work.post_id, work.regular_price, work.sale_price, work.record_low]), [
+    [postIds[0], 4980, 100, 100],
+    [postIds[1], 5000, 100, 100],
+  ]);
 });
