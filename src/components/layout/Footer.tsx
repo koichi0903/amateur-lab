@@ -29,7 +29,7 @@ export default function Footer() {
             <div className="mt-5 flex flex-col gap-4 rounded-2xl border border-pink-400/20 bg-pink-400/10 p-4 text-sm leading-7 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="font-black text-pink-300">広告・アフィリエイトについて</p>
-                <p className="mt-1 text-slate-300">当サイトはFANZA(DMM)のアフィリエイトプログラムに参加しています。</p>
+                <p className="mt-1 text-slate-300">当サイトはFANZA(DMM)およびmyfansのアフィリエイトプログラムに参加しています。</p>
               </div>
               <a href="https://affiliate.dmm.com/api/" target="_blank" rel="nofollow sponsored noopener noreferrer" className="shrink-0 opacity-90 transition hover:opacity-100">
                 <img src="https://p.dmm.co.jp/p/affiliate/web_service/r18_135_17.gif" width="135" height="17" alt="WEB SERVICE BY FANZA" />

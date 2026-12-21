@@ -67,6 +67,7 @@ const MYFANS_VIDEO_POSTER_BY_FILENAME: Readonly<Record<string, string>> = {
 const MYFANS_LOCAL_VIDEO_POSTER_BY_FILENAME: Readonly<Record<string, string>> = {
   "07-asa-fella.mp4": "/myfans-posters/alain-07-asa-fella.jpg",
   "yano-pv-01.mp4": "/myfans-posters/airi_yanooo-representative.jpg",
+  "x-2085688754220777564.mp4": "https://xxecjhacumeimkcasutj.supabase.co/storage/v1/object/public/myfans-public-media/hentaicouplejp/cd49cb22e0e2e8d22f92c8f4aac58b9888bc14b3b6d28d4ae4766422029480a9/maichan-hero-poster.jpg",
   "mito-pv-01.mp4": "/myfans-posters/mitoakane-representative.jpg",
   "x-2128435549103100025-site.mp4": "/myfans-posters/msr_466-representative.jpg",
   "x-2128435549103100025-web.mp4": "/myfans-posters/msr_466-representative.jpg",
@@ -454,9 +455,53 @@ export function myfansDisplayWorkTitle(title: string) {
   return title
     .replace(/https?:\/\/[^\s<>「」『』]+/gi, "")
     .replace(/https?\s*:\s*(?:\/\s*)?/gi, "")
+    .replace(/[◆◇■□●○]{1,}\s*[―ー─━—-]{2,}\s*[◆◇■□●○]{1,}/g, " ")
+    .replace(/[―ー─━—-]{4,}/g, " ")
     .replace(/\s*\|\s*/g, " ")
     .replace(/\s{2,}/g, " ")
     .trim();
+}
+
+export function selectMyfansSingleWorkShelf<T extends { creator_id: number; snapshot_date: string }>(
+  works: readonly T[],
+  limit = 24,
+  perCreatorLimit = 3,
+) {
+  const byCreator = new Map<number, T[]>();
+  for (const work of works) {
+    const creatorWorks = byCreator.get(work.creator_id) ?? [];
+    creatorWorks.push(work);
+    byCreator.set(work.creator_id, creatorWorks);
+  }
+  const rankedCreators = [...byCreator.entries()]
+    .map(([creatorId, creatorWorks]) => ({ creatorId, creatorWorks: [...creatorWorks].sort((a, b) => b.snapshot_date.localeCompare(a.snapshot_date)) }))
+    .sort((a, b) => (b.creatorWorks[0]?.snapshot_date ?? "").localeCompare(a.creatorWorks[0]?.snapshot_date ?? "") || a.creatorId - b.creatorId);
+  const selected: T[] = [];
+  for (let index = 0; selected.length < limit; index += 1) {
+    let added = false;
+    for (const { creatorWorks } of rankedCreators) {
+      const candidate = creatorWorks[index];
+      if (index < perCreatorLimit && candidate && selected.length < limit) {
+        selected.push(candidate);
+        added = true;
+      }
+    }
+    if (!added) break;
+  }
+  return selected;
+}
+
+export function groupMyfansSeriesWorks(works: readonly MyfansWorkSnapshot[]) {
+  const groups = new Map<string, MyfansWorkSnapshot[]>();
+  for (const work of works) {
+    const title = myfansDisplayWorkTitle(work.title).toLocaleLowerCase("ja-JP");
+    const key = title || work.external_work_key;
+    groups.set(key, [...(groups.get(key) ?? []), work]);
+  }
+  return [...groups.values()].map((items) => ({
+    representative: items[0],
+    works: items,
+  }));
 }
 
 export function myfansAffiliateProfileUrl(creator: MyfansPublicCreator) {
@@ -644,7 +689,7 @@ export function priceAndSaleSignals(data: MyfansPublicData) {
   }
   for (const row of data.workSnapshots) {
     const run = currentRunByCreator.get(row.creator_id);
-    if (!run || run.status === "failed" || row.snapshot_date !== run.snapshot_date) continue;
+    if (!run || run.status === "failed" || row.snapshot_date > run.snapshot_date) continue;
     const history = byWork.get(row.external_work_key) ?? [];
     history.push(row);
     byWork.set(row.external_work_key, history);
@@ -656,12 +701,28 @@ export function priceAndSaleSignals(data: MyfansPublicData) {
     if (!current || current.capture_status === "failed") continue;
     if (current.is_on_sale === true && current.price !== null) signals.push({ ...current, signal: "sale" });
     if (history.length < 2 || current.price === null) continue;
-    const previousPrice = [...history.slice(0, -1)].reverse().find((row) => row.price !== null)?.price;
+    const previousPrice = [...history.slice(0, -1)].reverse().find((row) => row.price !== null && row.price !== current.price)?.price;
     if (previousPrice !== undefined && previousPrice !== null && current.price < previousPrice) {
       signals.push({ ...current, signal: "price_drop", previousPrice });
     }
   }
-  return signals.sort((a, b) => b.snapshot_date.localeCompare(a.snapshot_date)).slice(0, 12);
+  const signalsByWork = new Map<string, (typeof signals)[number]>();
+  for (const signal of signals.sort((a, b) => b.snapshot_date.localeCompare(a.snapshot_date))) {
+    const key = `${signal.creator_id}:${signal.external_work_key}`;
+    const previous = signalsByWork.get(key);
+    if (!previous || signal.signal === "price_drop") signalsByWork.set(key, signal);
+  }
+  const byTitle = new Map<string, (typeof signals)[number]>();
+  for (const signal of signalsByWork.values()) {
+    const key = `${signal.creator_id}:${myfansDisplayWorkTitle(signal.title).toLocaleLowerCase("ja-JP")}`;
+    const previous = byTitle.get(key);
+    if (!previous || (signal.signal === "price_drop" && previous.signal !== "price_drop")
+      || (signal.signal === previous.signal && signal.snapshot_date > previous.snapshot_date)) {
+      byTitle.set(key, signal);
+    }
+  }
+  return [...byTitle.values()].sort((a, b) => Number(b.signal === "price_drop") - Number(a.signal === "price_drop")
+    || b.snapshot_date.localeCompare(a.snapshot_date)).slice(0, 12);
 }
 
 export function confirmedWorkPriceDrops(data: MyfansPublicData, creatorId: number) {

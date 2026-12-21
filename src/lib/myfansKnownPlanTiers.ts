@@ -15,7 +15,7 @@ export type MyfansObservedPlanTier = {
 export type MyfansObservedPlan = {
   name: string;
   baseMonthly: number;
-  includedCount: number;
+  includedCount?: number;
   tiers: readonly MyfansObservedPlanTier[];
 };
 
@@ -40,6 +40,17 @@ export const MYFANS_KNOWN_PLAN_TIERS: readonly MyfansKnownPlanTiers[] = [
     planName: "いつもの家",
     monthlyBaseAmount: 4980,
     cardFeePercent: 10,
+    recordedAt: "2026-12-14",
+    observedPlans: [{
+      name: "いつもの家",
+      baseMonthly: 4980,
+      tiers: [
+        { months: 1, monthlyPrice: 4980, paymentMonthly: 5478, paymentTotal: null },
+        { months: 3, monthlyPrice: 3984, paymentMonthly: null, paymentTotal: null, discount: "20%OFF" },
+        { months: 6, monthlyPrice: 3486, paymentMonthly: null, paymentTotal: null, discount: "30%OFF" },
+        { months: 12, monthlyPrice: 2988, paymentMonthly: null, paymentTotal: 39442, discount: "40%OFF" },
+      ],
+    }],
     tiers: [
       { months: 1, monthlyAmount: 4980, discountPercent: 0 },
       { months: 3, monthlyAmount: 3984, discountPercent: 20 },

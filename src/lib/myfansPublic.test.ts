@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { activeMyfansSaleCampaign, confirmedWorkPriceDrops, myfansDisplayWorkTitle, planData, selectMyfansYearEndSaleWorks, visibleMyfansChristmasSaleWorks } from "./myfansPublic.ts";
+import { activeMyfansSaleCampaign, confirmedWorkPriceDrops, groupMyfansSeriesWorks, myfansDisplayWorkTitle, planData, priceAndSaleSignals, selectMyfansSingleWorkShelf, selectMyfansYearEndSaleWorks, visibleMyfansChristmasSaleWorks } from "./myfansPublic.ts";
 
 test("planData reads the recommended price and included count from current nested snapshots", () => {
   const plan = planData({
@@ -29,6 +29,41 @@ test("work titles strip URL fragments from the public label only", () => {
   assert.equal(myfansDisplayWorkTitle("作品 https: |"), "作品");
 });
 
+test("work titles remove decorative divider rules", () => {
+  assert.equal(myfansDisplayWorkTitle("最新作 ◆――◆ 特別編"), "最新作 特別編");
+});
+
+test("single work shelf rotates creators and caps their visible share", () => {
+  const works = Array.from({ length: 20 }, (_, index) => ({
+    creator_id: index < 12 ? 23 : index < 16 ? 24 : 25,
+    snapshot_date: `2026-12-${String(20 + (index % 2)).padStart(2, "0")}`,
+    external_work_key: String(index),
+    title: String(index),
+    work_url: "",
+    price: 1000,
+    is_on_sale: false,
+    view_count: null,
+    likes_count: null,
+    saves_count: null,
+    field_notes: null,
+    capture_status: "success" as const,
+    id: index,
+  }));
+  const selected = selectMyfansSingleWorkShelf(works, 12, 2);
+  assert.equal(selected.length, 6);
+  assert.deepEqual(selected.reduce<Record<number, number>>((counts, work) => ({ ...counts, [work.creator_id]: (counts[work.creator_id] ?? 0) + 1 }), {}), { 23: 2, 24: 2, 25: 2 });
+});
+
+test("series grouping retains each individual work link", () => {
+  const base = { creator_id: 434, title: "同じ作品タイトル", snapshot_date: "2026-12-21", work_url: "", price: 1200, is_on_sale: null, view_count: null, likes_count: null, saves_count: null, field_notes: null, capture_status: "success" as const };
+  const grouped = groupMyfansSeriesWorks([
+    { ...base, id: 1, external_work_key: "part-1" },
+    { ...base, id: 2, external_work_key: "part-2" },
+  ]);
+  assert.equal(grouped.length, 1);
+  assert.deepEqual(grouped[0].works.map((work) => work.external_work_key), ["part-1", "part-2"]);
+});
+
 test("work price drops require a lower price to persist on two distinct latest dates", () => {
   const base = { creator_id: 27, external_work_key: "work-1", title: "作品", work_url: "", is_on_sale: null, view_count: null, likes_count: null, saves_count: null, field_notes: null, capture_status: "success" as const };
   const create = (snapshot_date: string, price: number, id: number) => ({ ...base, snapshot_date, price, id });
@@ -38,6 +73,32 @@ test("work price drops require a lower price to persist on two distinct latest d
   assert.deepEqual(confirmedWorkPriceDrops(data, 27), [{ title: "作品", oldPrice: 2000, newPrice: 1500, recordDate: "2026-12-03", external_work_key: "work-1" }]);
   data.workSnapshots[2] = create("2026-12-03", 1600, 3);
   assert.deepEqual(confirmedWorkPriceDrops(data, 27), []);
+});
+
+test("TOP price signals group same creator titles and prefer the recorded price drop with previous price", () => {
+  const creator = { id: 27, display_name: "アラン", myfans_url: "", affiliate_profile_url: "", genre: "", is_active: true, roster_role: null };
+  const work = (external_work_key: string, title: string, date: string, price: number, id: number) => ({
+    id, creator_id: 27, external_work_key, title, snapshot_date: date, work_url: "", price,
+    is_on_sale: price < 5000, view_count: null, likes_count: null, saves_count: null, field_notes: null, capture_status: "success" as const,
+  });
+  const signals = priceAndSaleSignals({
+    creators: [creator], creatorSnapshots: [],
+    captureRuns: [{ creator_id: 27, snapshot_date: "2026-12-21", status: "success", discovered_works: 2, recorded_works: 2, observed_at: "2026-12-21T00:00:00Z" }],
+    workAffiliateLinks: [], gachaSnapshots: [], assets: [], workSnapshots: [
+      work("stable", "同じ表示タイトル", "2026-12-21", 4200, 1),
+      work("drop", "同じ表示タイトル", "2026-12-19", 5000, 2),
+      work("drop", "同じ表示タイトル", "2026-12-20", 4200, 3),
+      work("drop", "同じ表示タイトル", "2026-12-21", 4200, 4),
+      ...Array.from({ length: 12 }, (_, index) => work(`sale-${index}`, `別タイトル${index}`, "2026-12-21", 1200, index + 5)),
+    ],
+  });
+  assert.equal(signals.length, 12);
+  const groupedTitleSignals = signals.filter((signal) => signal.title === "同じ表示タイトル");
+  assert.equal(groupedTitleSignals.length, 1);
+  assert.equal(groupedTitleSignals[0].signal, "price_drop");
+  assert.equal(groupedTitleSignals[0].previousPrice, 5000);
+  assert.equal(groupedTitleSignals[0].price, 4200);
+  assert.equal(signals[0].signal, "price_drop");
 });
 
 test("sale campaign dates select Christmas and year-end shelf periods without reusing Christmas items", () => {

@@ -10,6 +10,7 @@ import {
   latestCreatorSnapshot,
   getMyfansChristmasSaleWorks,
   getMyfansYearEndSaleWorks,
+  selectMyfansSingleWorkShelf,
   myfansHandle,
   myfansRecentWorkUrl,
   myfansVideoPoster,
@@ -41,6 +42,17 @@ function dateLabel(value: string | null | undefined) {
 
 function workAnchor(key: string) {
   return `work-${encodeURIComponent(key).replaceAll("%", "-")}`;
+}
+
+function creatorPoster(creatorId: number) {
+  const posters: Record<number, string> = {
+    27: "/myfans-posters/alain-07-asa-fella.jpg",
+    194: "/myfans-posters/msr_466-representative.jpg",
+    198: "https://xxecjhacumeimkcasutj.supabase.co/storage/v1/object/public/myfans-public-media/hentaicouplejp/cd49cb22e0e2e8d22f92c8f4aac58b9888bc14b3b6d28d4ae4766422029480a9/maichan-hero-poster.jpg",
+    429: "/myfans-posters/airi_yanooo-representative.jpg",
+    434: "/myfans-posters/mitoakane-representative.jpg",
+  };
+  return posters[creatorId];
 }
 
 function heroVideo(assets: MyfansPublicAsset[]) {
@@ -98,22 +110,23 @@ const LOCAL_YEAR_END_PREVIEW_WORKS: MyfansYearEndSaleWork[] = [
 
 export default async function MyfansPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const query = await searchParams;
+  const localPreview = (process.env.NODE_ENV === "development" || process.env.MYFANS_LOCAL_QA_PREVIEW === "1") && query.__localPreview === "1";
   const previewYearEnd = process.env.NODE_ENV === "development" && query.__localYearEndPreview === "christmas-verified";
-  const [data, christmasSaleWorks] = previewYearEnd
+  const [data, christmasSaleWorks] = localPreview || previewYearEnd
     ? [myfansLocalPreviewData(), []]
     : await Promise.all([getMyfansPublicData(), getMyfansChristmasSaleWorks()]);
-  const now = previewYearEnd ? new Date("2026-12-29T12:00:00+09:00") : new Date();
+  const now = localPreview || previewYearEnd ? new Date("2026-12-29T12:00:00+09:00") : new Date();
   const visibleChristmasSaleWorksList = visibleMyfansChristmasSaleWorks(christmasSaleWorks, now);
   const saleCampaign = activeMyfansSaleCampaign(now);
   const showChristmasSaleShelf = isMyfansChristmasSaleShelfVisible(now);
   const yearEndSaleWorks = saleCampaign === "yearEnd"
-    ? (previewYearEnd ? LOCAL_YEAR_END_PREVIEW_WORKS : await getMyfansYearEndSaleWorks(now))
+    ? (localPreview || previewYearEnd ? LOCAL_YEAR_END_PREVIEW_WORKS : await getMyfansYearEndSaleWorks(now))
     : [];
   const pickups = ["alain", "hentaicouplejp", "msr_466"]
     .map((handle) => data.creators.find((creator) => myfansHandle(creator).toLowerCase() === handle))
     .filter((creator): creator is MyfansPublicCreator => Boolean(creator));
   const video = heroVideo(data.assets);
-  const singleWorks = pricedCreatorWorks(data);
+  const singleWorks = selectMyfansSingleWorkShelf(pricedCreatorWorks(data), 24, 3);
   const creatorPlanPrices = data.creators
     .map((creator) => myfansPlanPriceRecord(latestCreatorSnapshot(data, creator.id)))
     .map((price) => {
@@ -139,7 +152,10 @@ export default async function MyfansPage({ searchParams }: { searchParams: Promi
       <p className={styles.pr}>#PR</p>
       <section className={styles.v4TopHero} aria-labelledby="myfans-title">
         <div className={styles.v4TopHeroMedia}>
-          {video ? <video autoPlay muted loop playsInline preload="auto" src={video.public_url} poster={myfansVideoPoster(video, data.assets)} aria-label={video.alt_text} />
+          {video ? <>
+            {myfansVideoPoster(video, data.assets) && <img className={styles.v4VideoBackdrop} src={myfansVideoPoster(video, data.assets)} alt="" aria-hidden="true" />}
+            <video autoPlay muted loop playsInline preload="auto" src={video.public_url} poster={myfansVideoPoster(video, data.assets)} aria-label={video.alt_text} />
+          </>
             : <div className={styles.v4MediaFallback}><span>プレビュー動画はありません</span></div>}
           {video && <span className={styles.v4MediaLabel}>プレビュー ・ ミュート自動再生</span>}
         </div>
@@ -177,11 +193,12 @@ export default async function MyfansPage({ searchParams }: { searchParams: Promi
       />
 
       {singleWorks.length > 0 && <section className={styles.v4TopSection} aria-labelledby="single-works-title">
-        <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>SINGLE WORKS</p><h2 id="single-works-title">単品作品から探す</h2></div><span>{singleWorks.length}件</span></div>
+        <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>SINGLE WORKS</p><h2 id="single-works-title">単品作品から探す</h2><p className={styles.v4TopNote}>最新記録を優先し、クリエイターごとに最大3件を表示しています。</p></div><span>{singleWorks.length}件</span></div>
         <div className={styles.v4TopShelfSlots}>{singleWorks.slice(0, 24).map((work) => {
           const creator = data.creators.find((item) => item.id === work.creator_id);
           if (!creator) return null;
           return <article key={`${work.creator_id}:${work.external_work_key}`}>
+            {creatorPoster(creator.id) && <img className={styles.v4WorkPoster} src={creatorPoster(creator.id)} alt={`${creator.display_name}の提供プレビュー画像`} loading="lazy" />}
             <span>{creator.display_name}</span><strong>{myfansDisplayWorkTitle(work.title)}</strong><small>¥{work.price!.toLocaleString("ja-JP")} ・ {dateLabel(work.snapshot_date)}</small>
             <a href={myfansRecentWorkUrl(creator, work, data.workAffiliateLinks)} target="_blank" rel="nofollow sponsored noopener noreferrer">作品ページを見る ↗</a>
           </article>;
@@ -207,17 +224,19 @@ export default async function MyfansPage({ searchParams }: { searchParams: Promi
           const creator = signalCreators.get(signal.creator_id);
           if (!creator) return null;
           return <article className={styles.signalCard} key={`${signal.external_work_key}-${signal.signal}`}>
+            {creatorPoster(creator.id) && <img className={styles.v4WorkPoster} src={creatorPoster(creator.id)} alt={`${creator.display_name}の提供プレビュー画像`} loading="lazy" />}
             <span className={signal.signal === "sale" ? styles.saleTag : styles.dropTag}>{signal.signal === "sale" ? "セール記録" : "値下がり"}</span>
             <h3><Link href={`/myfans/creators/${encodeURIComponent(myfansHandle(creator))}#${workAnchor(signal.external_work_key)}`}>{signal.title}</Link></h3>
             <p>{creator.display_name} ・ {dateLabel(signal.snapshot_date)}</p>
-            {signal.price !== null && <strong>¥{signal.price.toLocaleString("ja-JP")}</strong>}
-            {signal.previousPrice !== undefined && <small>前回 ¥{signal.previousPrice.toLocaleString("ja-JP")} から</small>}
+            {signal.previousPrice !== undefined && signal.price !== null
+              ? <small className={styles.signalPriceChange}>¥{signal.previousPrice.toLocaleString("ja-JP")} → ¥{signal.price.toLocaleString("ja-JP")}（−¥{(signal.previousPrice - signal.price).toLocaleString("ja-JP")}）</small>
+              : signal.price !== null && <strong>¥{signal.price.toLocaleString("ja-JP")}</strong>}
             <a href={myfansRecentWorkUrl(creator, signal, data.workAffiliateLinks)} target="_blank" rel="nofollow sponsored noopener noreferrer">作品ページへ ↗</a>
           </article>;
         })}</div>
       </section>}
 
-      <footer className={styles.v4Footer}><p>掲載価格と件数は各記録日現在の情報です。カード決済には購入手数料10%が加算されます。</p><p>#PR ／ 発掘LAB</p></footer>
+      <footer className={styles.v4Footer}><p>掲載価格と件数は各記録日現在の情報です。カード決済には購入手数料10%が加算されます。</p><p>#PR ／ FANZAおよびmyfansのアフィリエイトプログラムに参加しています。 発掘LAB</p></footer>
     </div>
   </main>;
 }

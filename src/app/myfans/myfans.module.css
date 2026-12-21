@@ -71,6 +71,7 @@
 .signalCard h3 { margin: 2px 0; font-size: 15px; line-height: 1.55; }
 .signalCard p, .signalCard small { margin: 0; color: var(--mf-muted); font-size: 11px; }
 .signalCard strong { color: var(--mf-pink); font-size: 20px; }
+.signalCard .signalPriceChange { color: var(--mf-pink); font-size: 15px; font-weight: 900; line-height: 1.5; }
 .signalCard a { margin-top: auto; padding-top: 8px; color: #a71d4b; font-size: 12px; font-weight: 800; text-decoration: none; }
 .saleTag, .dropTag { width: max-content; padding: 3px 8px; border-radius: 99px; color: #fff; background: #e76b35; font-size: 10px; font-weight: 800; }
 .dropTag { background: #a92755; }
@@ -298,11 +299,14 @@
 .v4WorkGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .v4WorkCard { min-width: 0; overflow: hidden; border: 1px solid var(--mf-line); border-radius: 11px; background: #fff; scroll-margin-top: 20px; }
 .v4WorkThumb { display: grid; min-height: 128px; place-items: center; color: #fff; background: linear-gradient(135deg, #473252, #7d4568); font-size: 11px; }
+.v4WorkThumb img { display: block; width: 100%; height: 174px; object-fit: cover; }
 .v4WorkBody { padding: 12px; }
 .v4WorkBadge, .v4PickupBadge { display: inline-flex; width: max-content; padding: 3px 8px; border-radius: 99px; color: #9c1247; background: #fdf0f5; font-size: 10px; font-weight: 900; }
-.v4WorkBody h3 { margin: 7px 0 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.v4WorkBody h3 { display: -webkit-box; margin: 7px 0 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .v4WorkBody p { margin: 5px 0; color: var(--mf-muted); font-size: 10px; }
 .v4WorkBody a { display: inline-block; margin-top: 5px; color: #a71d4b; font-size: 11px; font-weight: 800; text-decoration: none; }
+.v4SeriesCount { color: #a71d4b !important; font-weight: 900; }
+.v4WorkBody .v4SeriesLink { display: block; width: fit-content; max-width: 100%; overflow-wrap: anywhere; }
 .v4CtaBand { margin-top: 16px; padding: 18px; border-radius: 12px; background: #c2185b; text-align: center; }
 .v4CtaBand > a { display: block; color: #fff; font-size: 17px; font-weight: 900; text-decoration: none; }
 .v4CtaBand > p { margin: 4px 0 0; color: #ffeaf1; font-size: 11px; }
@@ -319,6 +323,7 @@
 .v4TierHead, .v4TierRow { display: grid; grid-template-columns: minmax(70px, .75fr) minmax(105px, .9fr) minmax(170px, 1.35fr); gap: 10px; align-items: center; padding: 11px 13px; }
 .v4TierHead { color: #605a64; background: #f7f5f8; font-size: 11px; font-weight: 800; }
 .v4TierRow { border-top: 1px solid var(--mf-line); font-size: 13px; }
+.v4TierRow > span:last-child { display: grid; gap: 3px; }
 .v4TierRow strong, .v4TierEffective strong { color: #a91b4e; }
 .v4TierEffective { margin: 13px 0 0; font-size: 14px; }
 .v4TierNote { margin: 8px 0 0; color: #514a54; font-size: 12px; line-height: 1.7; }
@@ -338,6 +343,9 @@
 .v4TopPage { background: #f4f4f7; }
 .v4TopHero { display: grid; grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr); overflow: hidden; margin-top: 5px; border: 1px solid var(--mf-line); border-radius: 16px; background: #fff; }
 .v4TopHeroMedia { min-height: 280px; aspect-ratio: auto; }
+.v4HeroMedia, .v4TopHeroMedia { isolation: isolate; }
+.v4VideoBackdrop { position: absolute; z-index: 0; inset: -8%; width: 116%; height: 116%; object-fit: cover; filter: blur(20px) brightness(.72); transform: scale(1.08); }
+.v4HeroMedia video, .v4TopHeroMedia video { position: relative; z-index: 1; object-fit: contain; background: transparent; }
 .v4TopHeroBody { align-self: center; padding: 24px; }
 .v4TopHeroBody h1 { margin: 0; font-size: clamp(25px, 3.2vw, 36px); line-height: 1.28; }
 .v4TopHeroBody > p:not(.eyebrow) { color: #49454d; font-size: 13px; line-height: 1.75; }
@@ -377,23 +385,31 @@
 .signalCard h3 a:hover { color: var(--mf-pink); }
 .v4TopShelfSlots article { min-width: 0; overflow: hidden; }
 .v4TopShelfSlots strong { overflow-wrap: anywhere; word-break: break-word; }
+.v4TopShelfSlots article { border-style: solid; border-color: #e5dfe6; text-align: left; }
+.v4WorkPoster { display: block; width: 100%; height: 150px; border-radius: 7px; background: #eee9ef; object-fit: cover; }
+.v4ObservedPlan .v4SectionHead > span { white-space: nowrap; }
+.v4RecordedDate { white-space: nowrap; }
 
 @media (max-width: 760px) {
   .v4Wrap, .v4TopWrap { width: min(100% - 28px, 600px); }
   .v4Hero, .v4TopHero { grid-template-columns: 1fr; }
   .v4HeroMedia { aspect-ratio: 16 / 10; }
   .v4TopHeroMedia { min-height: 0; aspect-ratio: 16 / 9; }
+  .v4TopHeroMedia video { object-fit: contain; }
   .v4HeroBody, .v4TopHeroBody { padding: 17px; }
   .v4HeroBody h1, .v4TopHeroBody h1 { font-size: 25px; }
   .v4Section, .v4TopSection { padding: 16px; }
   .v4FactGrid, .v4Faq { grid-template-columns: 1fr; }
   .v4TierHead, .v4TierRow { grid-template-columns: minmax(58px, .65fr) minmax(90px, .8fr) minmax(120px, 1.2fr); gap: 5px; padding: 9px 7px; font-size: 10px; }
   .v4TierHead { font-size: 9px; }
-  .v4WorkGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .v4WorkGrid { grid-template-columns: 1fr; }
   .v4PickupGrid { grid-template-columns: 1fr; }
   .christmasSaleGrid { grid-template-columns: 1fr; }
   .v4CreatorGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .v4TopChecks { grid-template-columns: 1fr; }
+  .v4WorkThumb img { height: min(68vw, 320px); }
+  .v4TopShelfSlots, .signalGrid { grid-template-columns: 1fr; }
+  .v4WorkPoster { height: min(62vw, 290px); }
   .v4DropList article { grid-template-columns: minmax(0, 1fr); gap: 5px; }
   .v4DropList strong, .v4DropList small { white-space: normal; }
 }
