@@ -21,7 +21,7 @@ export function ChristmasSaleShelf({ works, visible, campaign, classes }: Christ
 
   return <section className={classes.section} aria-labelledby="christmas-sale-title">
     <div className={classes.heading}><div><p className={classes.eyebrow}>LIMITED SALE</p><h2 id="christmas-sale-title">{campaign === "yearEnd" ? "年末セール" : "クリスマス限定・1本100円"}</h2>
-      <p className={classes.period}>{campaign === "yearEnd" ? "期間：2026-12-28 18:00〜2027-01-03 23:59" : "第1弾は2026-12-22 17:59まで／棚の掲載は2026-12-25まで"}</p>
+      <p className={classes.period}>{campaign === "yearEnd" ? "期間：2026-12-28 18:00〜2027-01-03 23:59" : "第2弾は2026-12-25 23:59まで／棚の掲載は2026-12-25まで"}</p>
     </div></div>
     {works.length > 0
       ? <div className={classes.grid}>{works.map((work) => <article className={classes.card} key={work.post_id}>

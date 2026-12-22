@@ -17,7 +17,7 @@ const work: MyfansChristmasSaleWork = {
 test("shows a title-only card with creator, 100 yen, and its affiliate link", () => {
   const html = renderToStaticMarkup(<ChristmasSaleShelf visible campaign="christmas" works={[work]} classes={classes} />);
   assert.match(html, /クリスマス限定・1本100円/);
-  assert.match(html, /第1弾は2026-12-22 17:59まで／棚の掲載は2026-12-25まで/);
+  assert.match(html, /第2弾は2026-12-25 23:59まで／棚の掲載は2026-12-25まで/);
   assert.match(html, /クリスマス作品/);
   assert.match(html, /ﾐﾙ/);
   assert.match(html, /¥100/);
