@@ -9,6 +9,7 @@ import {
   latestCaptureRun,
   latestCreatorSnapshot,
   latestCreatorWorkSections,
+  groupMyfansSeriesWorks,
   latestGachaSnapshot,
   myfansAffiliateProfileUrl,
   myfansHandle,
@@ -24,10 +25,11 @@ import {
   type MyfansWorkSnapshot,
 } from "@/lib/myfansPublic";
 import { knownPlanTiersForCreator } from "@/lib/myfansKnownPlanTiers";
+import { myfansLocalPreviewData } from "@/lib/myfansLocalPreview";
 
 export const revalidate = false;
 
-type PageProps = { params: Promise<{ id: string }> };
+type PageProps = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 function dateLabel(value: string | null | undefined) {
   if (!value) return "記録なし";
@@ -69,6 +71,9 @@ function observedLumpPaymentPlans(snapshot: ReturnType<typeof latestCreatorSnaps
 
 function getHeroAsset(assets: MyfansPublicAsset[], handle: string) {
   const videos = assets.filter((asset) => asset.media_type === "video");
+  if (handle.toLowerCase() === "airi_yanooo") {
+    return videos.find((asset) => asset.asset_key.endsWith("/yano-karaoke-hero.mp4")) ?? videos[0];
+  }
   if (handle.toLowerCase() === "alain") {
     return videos.find((asset) => asset.asset_key.endsWith("/07-asa-fella.mp4")) ?? videos[0];
   }
@@ -89,9 +94,13 @@ function CreatorHero({ creator, handle, asset, allAssets, planPrice }: {
   allAssets: MyfansPublicAsset[];
   planPrice: ReturnType<typeof myfansPlanPriceRecord>;
 }) {
+  const poster = asset ? myfansVideoPoster(asset, allAssets) : undefined;
   return <section className={styles.v4Hero} aria-labelledby="creator-title">
     <div className={styles.v4HeroMedia}>
-      {asset ? <video autoPlay muted loop playsInline preload="auto" src={asset.public_url} poster={myfansVideoPoster(asset, allAssets)} aria-label={asset.alt_text} />
+      {asset ? <>
+        {poster && <img className={styles.v4VideoBackdrop} src={poster} alt="" aria-hidden="true" />}
+        <video autoPlay muted loop playsInline preload="auto" src={asset.public_url} poster={poster} aria-label={asset.alt_text} />
+      </>
         : <div className={styles.v4MediaFallback}><span>動画プレビューはありません</span></div>}
       {asset && <span className={styles.v4MediaLabel}>代表動画 ・ ミュート自動再生</span>}
     </div>
@@ -109,22 +118,15 @@ function CreatorHero({ creator, handle, asset, allAssets, planPrice }: {
   </section>;
 }
 
-function WorkCard({ work, creator, links, badge }: {
-  work: MyfansWorkSnapshot;
-  creator: MyfansPublicCreator;
-  links: MyfansWorkAffiliateLink[];
-  badge: string;
-}) {
-  return <article className={styles.v4WorkCard} id={workAnchor(work.external_work_key)}>
-    <div className={styles.v4WorkBody}>
-      <span className={styles.v4WorkBadge}>{badge}</span>
-      <h3>{myfansDisplayWorkTitle(work.title)}</h3>
-      {work.price !== null && <p>単品 {`¥${work.price.toLocaleString("ja-JP")}`}</p>}
-      <a href={myfansRecentWorkUrl(creator, work, links)} target="_blank" rel="nofollow sponsored noopener noreferrer">
-        作品ページへ ↗
-      </a>
-    </div>
-  </article>;
+function workPosterForCreator(creatorId: number) {
+  const posters: Record<number, string> = {
+    27: "/myfans-posters/alain-07-asa-fella.jpg",
+    194: "/myfans-posters/msr_466-representative.jpg",
+    198: "https://xxecjhacumeimkcasutj.supabase.co/storage/v1/object/public/myfans-public-media/hentaicouplejp/cd49cb22e0e2e8d22f92c8f4aac58b9888bc14b3b6d28d4ae4766422029480a9/maichan-hero-poster.jpg",
+    429: "/myfans-posters/airi_yanooo-representative.jpg",
+    434: "/myfans-posters/mitoakane-representative.jpg",
+  };
+  return posters[creatorId];
 }
 
 function WorkGrid({ title, works, creator, links, badge }: {
@@ -135,9 +137,15 @@ function WorkGrid({ title, works, creator, links, badge }: {
   badge: string;
 }) {
   if (works.length === 0) return null;
+  const groupedWorks = groupMyfansSeriesWorks(works);
   return <section className={styles.v4Section}>
-    <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>WORKS</p><h2>{title}</h2></div><span>{works.length}件を掲載</span></div>
-    {works.length ? <div className={styles.v4WorkGrid}>{works.map((work) => <WorkCard key={work.external_work_key} work={work} creator={creator} links={links} badge={badge} />)}</div>
+    <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>WORKS</p><h2>{title}</h2></div><span>{works.length}件を{groupedWorks.length}組で表示</span></div>
+    {groupedWorks.length ? <div className={styles.v4WorkGrid}>{groupedWorks.map(({ representative, works: series }) => <article className={styles.v4WorkCard} key={representative.external_work_key} id={workAnchor(representative.external_work_key)}>
+      {workPosterForCreator(creator.id) && <div className={styles.v4WorkThumb}><img src={workPosterForCreator(creator.id)} alt={`${creator.display_name}の提供プレビュー画像`} loading="lazy" /></div>}
+      <div className={styles.v4WorkBody}><span className={styles.v4WorkBadge}>{badge}</span><h3>{myfansDisplayWorkTitle(representative.title)}</h3>
+        {series.length > 1 && <p className={styles.v4SeriesCount}>同タイトル {series.length}件</p>}
+        {series.map((work, index) => <a className={styles.v4SeriesLink} key={work.external_work_key} href={myfansRecentWorkUrl(creator, work, links)} target="_blank" rel="nofollow sponsored noopener noreferrer">シリーズ作品 {index + 1}を見る ↗</a>)}
+      </div></article>)}</div>
       : <p className={styles.chartEmpty}>掲載できる作品記録は現在ありません。</p>}
   </section>;
 }
@@ -150,16 +158,20 @@ function OfficialCta({ profileUrl }: { profileUrl: string | null }) {
   </div>;
 }
 
-async function findCreator(id: string) {
+async function findCreator(id: string, localPreview = false) {
   const handle = decodeURIComponent(id);
-  const data = await getMyfansPublicData({ creatorHandle: handle });
+  const data = localPreview
+    ? myfansLocalPreviewData()
+    : await getMyfansPublicData({ creatorHandle: handle });
   const creator = data.creators.find((item) => myfansHandle(item).toLowerCase() === handle.toLowerCase());
   return { data, creator };
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  const { creator } = await findCreator(id);
+  const query = await searchParams;
+  const localPreview = (process.env.NODE_ENV === "development" || process.env.MYFANS_LOCAL_QA_PREVIEW === "1") && query.__localPreview === "1";
+  const { creator } = await findCreator(id, localPreview);
   if (!creator) return { title: "クリエイター | 発掘LAB" };
   return {
     title: `${creator.display_name}のプランと作品 | 発掘LAB`,
@@ -168,9 +180,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function MyfansCreatorPage({ params }: PageProps) {
+export default async function MyfansCreatorPage({ params, searchParams }: PageProps) {
   const { id } = await params;
-  const { data, creator } = await findCreator(id);
+  const query = await searchParams;
+  const localPreview = (process.env.NODE_ENV === "development" || process.env.MYFANS_LOCAL_QA_PREVIEW === "1") && query.__localPreview === "1";
+  const { data, creator } = await findCreator(id, localPreview);
   if (!creator) notFound();
 
   const handle = myfansHandle(creator);
@@ -215,13 +229,13 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
       {knownTiers?.observedPlans && <section className={styles.v4Section} aria-labelledby="plan-tiers-title">
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>PLAN PRICE TIERS</p><h2 id="plan-tiers-title">期間ごとのプラン価格</h2></div><span>実測日：{knownTiers.recordedAt}</span></div>
         {knownTiers.observedPlans.map((plan) => <article className={styles.v4ObservedPlan} key={plan.name}>
-          <h3>{plan.name} <small>（{plan.includedCount.toLocaleString("ja-JP")}件を含む）</small></h3>
+          <h3>{plan.name} {plan.includedCount !== undefined && <small>（{plan.includedCount.toLocaleString("ja-JP")}件を含む）</small>}</h3>
           <div className={styles.v4TierTable}>
-            <div className={styles.v4TierHead}><span>期間</span><span>表示月額</span><span>支払い額</span></div>
+            <div className={styles.v4TierHead}><span>期間</span><span>月あたり価格</span><span>手数料込み支払額・期間合計</span></div>
             {plan.tiers.map((tier) => <div className={styles.v4TierRow} key={tier.months}>
               <span>{tier.months}ヶ月{tier.discount ? `（${tier.discount}）` : ""}</span>
               <strong>¥{tier.monthlyPrice.toLocaleString("ja-JP")}/月</strong>
-              <span>{tier.paymentMonthly !== null && <span>¥{tier.paymentMonthly.toLocaleString("ja-JP")}/月</span>}{tier.paymentTotal !== null && <small>一括 ¥{tier.paymentTotal.toLocaleString("ja-JP")}</small>}</span>
+              <span>{tier.paymentMonthly !== null ? <small>支払・実質月額 ¥{tier.paymentMonthly.toLocaleString("ja-JP")}/月</small> : <small>月払い額 未記録</small>}{tier.paymentTotal !== null ? <small>期間合計 ¥{tier.paymentTotal.toLocaleString("ja-JP")}（実質 ¥{Math.round(tier.paymentTotal / tier.months).toLocaleString("ja-JP")}/月）</small> : <small>期間合計 未記録</small>}</span>
             </div>)}
           </div>
         </article>)}
@@ -229,15 +243,15 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
 
       {knownTiers && !knownTiers.observedPlans && <section className={styles.v4Section} aria-labelledby="plan-tiers-title">
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>PLAN PRICE TIERS</p><h2 id="plan-tiers-title">{knownTiers.planName}・期間ごとの価格</h2></div><span>記録日：2026年12月14日</span></div>
-        <div className={styles.v4TierTable}>
+          <div className={styles.v4TierTable}>
           <div className={styles.v4TierHead}><span>期間</span><span>月あたり</span><span>手数料10%込み支払総額</span></div>
           {knownTiers.tiers?.map((tier) => <div className={styles.v4TierRow} key={tier.months}>
             <span>{tier.months}ヶ月{tier.discountPercent ? `（${tier.discountPercent}%OFF）` : ""}</span>
             <strong>¥{tier.monthlyAmount.toLocaleString("ja-JP")}/月</strong>
-            <span>¥{Math.round(tier.monthlyAmount * tier.months * (1 + knownTiers.cardFeePercent! / 100)).toLocaleString("ja-JP")}</span>
+            <span>期間合計 未記録</span>
           </div>)}
         </div>
-        <p className={styles.v4TierEffective}>1ヶ月プランの実質額：<strong>¥{Math.round(knownTiers.monthlyBaseAmount! * (1 + knownTiers.cardFeePercent! / 100)).toLocaleString("ja-JP")}/月</strong>（カード決済・手数料10%込み）</p>
+        <p className={styles.v4TierEffective}>1ヶ月の支払額：<strong>¥5,478/月</strong>（公式加入画面で確認）</p>
         <p className={styles.v4TierNote}>{knownTiers.increaseMonth}から月額は¥{knownTiers.monthlyBaseAmount!.toLocaleString("ja-JP")}から¥{knownTiers.increaseTo!.toLocaleString("ja-JP")}へ値上げ予定です。既存加入者は加入時の価格で継続できます。</p>
       </section>}
 
@@ -263,7 +277,7 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
       {confirmedDrops.length > 0 && <section className={styles.v4Section} aria-labelledby="work-price-drops-title">
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>WORK PRICE HISTORY</p><h2 id="work-price-drops-title">作品の値下げ記録</h2></div></div>
         <div className={styles.v4DropList}>{confirmedDrops.map((drop) => <article key={drop.external_work_key}>
-          <h3>{myfansDisplayWorkTitle(drop.title)}</h3><strong>¥{drop.oldPrice.toLocaleString("ja-JP")} → ¥{drop.newPrice.toLocaleString("ja-JP")}</strong><small>記録日：{dateLabel(drop.recordDate)}</small>
+          <h3>{myfansDisplayWorkTitle(drop.title)}</h3><strong>¥{drop.oldPrice.toLocaleString("ja-JP")} → ¥{drop.newPrice.toLocaleString("ja-JP")}（−¥{(drop.oldPrice - drop.newPrice).toLocaleString("ja-JP")}）</strong><small>記録日：{dateLabel(drop.recordDate)}</small>
         </article>)}</div>
       </section>}
       {gacha && <section className={styles.v4Section}>
@@ -284,7 +298,7 @@ export default async function MyfansCreatorPage({ params }: PageProps) {
       <footer className={styles.v4Footer}>
         <p>作品データの記録日：{dateLabel(capture?.snapshot_date)}。作品の公開日は確認できた場合のみ表示します。</p>
         <p>掲載価格と件数は各記録日現在の情報です。カード決済には購入手数料10%が加算されます。</p>
-        <p>#PR ／ 発掘LAB</p>
+        <p>#PR ／ FANZAおよびmyfansのアフィリエイトプログラムに参加しています。 発掘LAB</p>
       </footer>
       <Link href="/myfans" className={styles.backLink}>← クリエイター一覧へ</Link>
     </div>
