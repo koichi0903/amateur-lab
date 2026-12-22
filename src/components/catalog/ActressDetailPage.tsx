@@ -193,12 +193,12 @@ export async function ActressDetailPage({ actressName, currentPage }: { actressN
         {priceHistoryFeatures.map((insight) => {
           const gap = Math.max(0, insight.currentPrice - insight.low90Price);
           const latestPriceRecordAt = insight.priceHistory.reduce<string | null>((latest, point) => !latest || point.changedAt > latest ? point.changedAt : latest, null);
-          const latestPriceRecordDate = latestPriceRecordAt ? new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric" }).format(new Date(latestPriceRecordAt)) : "未確認";
+          const latestPriceRecordDate = latestPriceRecordAt ? new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric" }).format(new Date(latestPriceRecordAt)) : null;
           const priceRecordIsStale = latestPriceRecordAt != null && Date.now() - Date.parse(latestPriceRecordAt) > 30 * 24 * 60 * 60 * 1000;
           return <article key={insight.id} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
             <h3 className="line-clamp-2 min-h-10 text-sm font-black">{insight.title}</h3>
             <p className="mt-1 text-[11px] font-bold text-slate-500">{insight.seriesDisplayName}{insight.seriesPeriod ? `［${insight.seriesPeriod}］` : ""}</p>
-            <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2"><span className="text-sm font-bold">{priceRecordIsStale ? "価格記録時点" : "価格"} ¥{insight.currentPrice.toLocaleString("ja-JP")}（{priceRecordIsStale ? "記録日" : "価格記録日"}：{latestPriceRecordDate}）</span><span className="text-xs font-black text-pink-700">記録最安 ¥{insight.low90Price.toLocaleString("ja-JP")}{gap ? `・差 ¥${gap.toLocaleString("ja-JP")}` : "・最安値タイ"}</span></div>
+            <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2"><span className="text-sm font-bold">{priceRecordIsStale ? "価格記録時点" : "価格"} ¥{insight.currentPrice.toLocaleString("ja-JP")}{latestPriceRecordDate && `（${priceRecordIsStale ? "記録日" : "価格記録日"}：${latestPriceRecordDate}）`}</span><span className="text-xs font-black text-pink-700">記録最安 ¥{insight.low90Price.toLocaleString("ja-JP")}{gap ? `・差 ¥${gap.toLocaleString("ja-JP")}` : "・最安値タイ"}</span></div>
             <div className="mt-2 rounded-md border border-slate-200 bg-white p-2"><MiniPriceHistoryChart points={insight.priceHistory} windowStartAt={insight.priceWindowStartAt} windowEndAt={insight.priceWindowEndAt} lowPrice={insight.low90Price} currentPrice={insight.currentPrice} variant="compact" /></div>
           </article>;
         })}

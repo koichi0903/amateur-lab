@@ -54,7 +54,7 @@ export default function FanzaAmateurTopCard({ card, showChart = true, showRank =
     : 0;
   const activeCampaign = item.campaigns.find((campaign) => campaignIsActive(campaign.dateBegin, campaign.dateEnd));
   const latestPriceRecordAt = card.priceHistory.reduce<string | null>((latest, point) => !latest || point.changedAt > latest ? point.changedAt : latest, null);
-  const priceRecordDate = latestPriceRecordAt ? new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric" }).format(new Date(latestPriceRecordAt)) : "未確認";
+  const priceRecordDate = latestPriceRecordAt ? new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric" }).format(new Date(latestPriceRecordAt)) : null;
   const priceRecordIsStale = latestPriceRecordAt != null && Date.now() - Date.parse(latestPriceRecordAt) > 30 * 24 * 60 * 60 * 1000;
   const genres = item.iteminfo?.genre?.map((genre) => genre.name).filter(Boolean) ?? [];
   const performers = item.confirmedPerformers ?? [];
@@ -97,7 +97,7 @@ export default function FanzaAmateurTopCard({ card, showChart = true, showRank =
         <div className="min-w-0">
           {discountRate > 0 && listPrice != null && <p className={homeLayout ? (compactMobile ? "text-[12px] font-bold text-slate-500 line-through sm:text-[14px]" : "text-[14px] font-bold text-slate-500 line-through") : "text-[10px] font-bold text-slate-400 line-through"}>¥{listPrice.toLocaleString("ja-JP")}</p>}
           <p className={`${homeLayout ? (compactMobile ? "text-lg sm:text-xl" : "text-xl") : "text-base"} font-black ${discountRate > 0 ? "text-pink-500" : "text-slate-900"}`}>{currentPrice != null ? `¥${currentPrice.toLocaleString("ja-JP")}` : "価格未取得"}</p>
-          {currentPrice != null && <p className="text-[10px] text-slate-500">{priceRecordIsStale ? "価格記録時点" : "価格記録日"}：{priceRecordDate}</p>}
+          {currentPrice != null && priceRecordDate && <p className="text-[10px] text-slate-500">{priceRecordIsStale ? "価格記録時点" : "価格記録日"}：{priceRecordDate}</p>}
         </div>
         {activeCampaign && <SaleCountdown saleEndAt={activeCampaign.dateEnd} large={homeLayout} />}
       </div>

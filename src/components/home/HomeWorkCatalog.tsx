@@ -61,6 +61,7 @@ function CatalogSection({
   tone?: "white" | "slate";
 }) {
   const visibleEntries = entries.slice(0, 5);
+  if (visibleEntries.length === 0) return null;
   const desktopLinks = links.map((link) => ({
     ...link,
     label: filter === "all" ? link.label : "もっと見る",
@@ -71,9 +72,9 @@ function CatalogSection({
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
         <HomeSectionHeader eyebrow={eyebrow} title={title} actions={desktopLinks} hideMoreOnMobile />
         {visibleEntries.length ? (
-          <div className="grid grid-cols-2 items-start gap-3 md:items-stretch md:grid-cols-2 xl:grid-cols-5">
+          <div className="grid grid-cols-2 items-stretch gap-3 md:grid-cols-2 xl:grid-cols-5">
             {visibleEntries.map((entry, index) => (
-              <div key={entry.channel === "fanza" ? `fanza-${entry.item.id}` : `amateur-${entry.item.item.content_id}`} className={index === 4 ? "md:max-xl:hidden" : "min-w-0"}>
+              <div key={entry.channel === "fanza" ? `fanza-${entry.item.id}` : `amateur-${entry.item.item.content_id}`} className={`h-full min-w-0 ${index === 4 ? "md:max-xl:hidden" : ""}`}>
                 {entry.channel === "fanza" ? (
                   <FanzaStyleWorkCard
                     work={entry.item}
@@ -110,7 +111,7 @@ function CatalogSection({
 }
 
 export default function HomeWorkCatalog({
-  saleWorks, amateurCampaignCards, newWorks, amateurLatestCards, rankingWorks, amateurPopularCards, vrWorks, priceInsights, amateurSectionsUnavailable = false, sectionDataUnavailable = false,
+  saleWorks, amateurCampaignCards, newWorks, amateurLatestCards, rankingWorks, amateurPopularCards, vrWorks, priceInsights,
 }: {
   saleWorks: Work[];
   amateurCampaignCards: FanzaAmateurHomeCard[];
@@ -120,8 +121,6 @@ export default function HomeWorkCatalog({
   amateurPopularCards: FanzaAmateurHomeCard[];
   vrWorks: Work[];
   priceInsights: HomePriceInsightWork[];
-  amateurSectionsUnavailable?: boolean;
-  sectionDataUnavailable?: boolean;
 }) {
   const { filter } = useHomeCatalogFilter();
   const priceInsightsByWorkId = new Map(priceInsights.map((work) => [work.id, work]));
@@ -140,8 +139,6 @@ export default function HomeWorkCatalog({
       <div className="bg-slate-900 py-3">
         <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8"><p className="text-base font-black tracking-wide text-white">{filter === "all" ? "すべての作品" : filter === "fanza" ? "FANZA作品" : "素人作品"}</p></div>
       </div>
-      {sectionDataUnavailable && <p role="status" className="mx-auto max-w-[1200px] px-4 py-3 text-sm font-bold text-amber-800">作品棚の一部を読み込めませんでした。時間をおいて再度ご確認ください。</p>}
-      {amateurSectionsUnavailable && <p role="status" className="mx-auto max-w-[1200px] px-4 py-3 text-sm font-bold text-amber-800">一部の素人作品データを読み込めませんでした。時間をおいて再度ご確認ください。</p>}
       <CatalogSection title="セールの人気順" eyebrow="SALE RANKING" links={allLinks("/sale?sort=popular", "/amateur/sale")} entries={saleEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-sale" showRecordedLow />
       <CatalogSection title="新着作品" eyebrow="NEW RELEASES" links={allLinks("/new", "/amateur/search")} entries={newestEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-new" hideChart tone="white" />
       <CatalogSection title="注目ランキング" eyebrow="RANKING" links={allLinks("/ranking", "/amateur/search?sort=rank")} entries={rankingEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-ranking" tone="white" />

@@ -172,7 +172,7 @@ export default function WorkDetailHero({ work, sampleImages, sampleMovieUrl, off
     : "価格履歴から最安値を確認できません。";
   const workSummary = [
     priceStatus,
-    `価格記録日：${priceCheckedAt}`,
+    priceCheckedAt ? `価格記録日：${priceCheckedAt}` : null,
     lowestStatus,
     durationLabel ? `収録時間は${durationLabel}。` : null,
   ].filter(Boolean).join("\n");
@@ -183,7 +183,7 @@ export default function WorkDetailHero({ work, sampleImages, sampleMovieUrl, off
     </div>
     <div className="min-w-0 border-y border-slate-200 py-3 lg:col-start-2 lg:row-start-2 lg:mt-5 lg:py-4">
       <div className="mb-1 text-xs font-semibold text-slate-500">{priceRecordIsStale ? `価格記録時点の価格（${priceCheckedAt}）` : "現在の代表価格"}</div>
-      <div className="flex items-end gap-3"><strong className="text-[48px] font-black leading-none text-pink-600">{currentLabel}</strong><span className="text-xs text-slate-500">価格記録日：{priceCheckedAt}</span>{hasDiscount && <><span className="text-sm text-slate-400 line-through">¥{regularPrice?.toLocaleString("ja-JP")}</span><span className="rounded bg-pink-100 px-2 py-1 text-xs font-black text-pink-700">{discountRate}%OFF</span></>}</div>
+      <div className="flex items-end gap-3"><strong className="text-[48px] font-black leading-none text-pink-600">{currentLabel}</strong>{priceCheckedAt && <span className="text-xs text-slate-500">価格記録日：{priceCheckedAt}</span>}{hasDiscount && <><span className="text-sm text-slate-400 line-through">¥{regularPrice?.toLocaleString("ja-JP")}</span><span className="rounded bg-pink-100 px-2 py-1 text-xs font-black text-pink-700">{discountRate}%OFF</span></>}</div>
       {hasDiscount && work.sale_end_at && <div className="mt-2 flex justify-start"><SaleCountdown saleEndAt={work.sale_end_at} /></div>}
       {distanceTo90DayLow != null && <p className="mt-2 text-sm font-bold text-amber-800">記録上の最安値まで あと¥{distanceTo90DayLow.toLocaleString("ja-JP")}</p>}
       {work.affiliate_url && <AffiliateLink href={work.affiliate_url} workId={work.id} placement="detail-sidebar" sourcePage="direct" ariaLabel={work.title + "を表示中の系列価格でFANZA購入する"} className="mt-3 flex min-h-12 w-full items-center justify-center rounded-lg bg-pink-600 px-4 py-3 text-sm font-black text-white shadow-sm hover:bg-pink-700">FANZAで購入する{selectedSeriesPrice != null && selectedSeriesPrice > 0 ? ` ¥${selectedSeriesPrice.toLocaleString("ja-JP")}` : ""}</AffiliateLink>}

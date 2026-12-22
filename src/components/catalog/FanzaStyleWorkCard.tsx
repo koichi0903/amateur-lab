@@ -94,7 +94,7 @@ export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemLi
         <div className="min-w-0">
           {isSale && <p className={homeLayout ? (compactMobile ? "text-[12px] font-bold text-slate-500 line-through sm:text-[14px]" : "text-[14px] font-bold text-slate-500 line-through") : "text-[10px] font-bold text-slate-400 line-through"}>¥{work.price.toLocaleString("ja-JP")}</p>}
           <p title={valueComparison?.seriesLabel ?? undefined} className={`${homeLayout ? (compactMobile ? "text-lg sm:text-xl" : "text-xl") : "text-base"} font-black ${isSale ? "text-pink-500" : dark ? "text-white" : "text-slate-900"}`}>{price > 0 ? `¥${price.toLocaleString("ja-JP")}` : "価格未取得"}</p>
-          {price > 0 && <p className={`text-[10px] ${dark ? "text-zinc-500" : "text-slate-500"}`}>{priceRecordIsStale ? "価格記録時点" : "価格記録日"}：{priceRecordDate ?? "未確認"}</p>}
+          {price > 0 && priceRecordDate && <p className={`text-[10px] ${dark ? "text-zinc-500" : "text-slate-500"}`}>{priceRecordIsStale ? "価格記録時点" : "価格記録日"}：{priceRecordDate}</p>}
         </div>
         {isSale && work.sale_end_at && <SaleCountdown saleEndAt={work.sale_end_at} large={homeLayout} />}
       </div>

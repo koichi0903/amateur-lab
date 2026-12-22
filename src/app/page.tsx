@@ -35,7 +35,7 @@ export const revalidate = 1800;
 
 // Keep optional TOP data within one request budget. Each data path is bounded
 // so a deadline does not leave a long-running catalog scan behind the render.
-const HOME_DATA_TIMEOUT_MS = 2_000;
+const HOME_DATA_TIMEOUT_MS = 10_000;
 const HOME_WORK_FETCH_LIMIT = 500;
 
 function homeErrorMessage(error: unknown) {
@@ -81,7 +81,7 @@ export default async function Home() {
   // eslint-disable-next-line react-hooks/purity -- request-local deadline for optional server data.
   const dataDeadlineAt = performance.now() + HOME_DATA_TIMEOUT_MS;
   // eslint-disable-next-line react-hooks/purity -- separate request-local deadline for the actress sale query.
-  const actressSaleDeadlineAt = performance.now() + 2_600;
+  const actressSaleDeadlineAt = performance.now() + 12_000;
   const now = new Date();
   const activeCampaign = getActiveSaleValueCampaign(now);
   const [rankingResult, saleResult, actressSaleWorks, amateurCampaignResult, newResult, vrRankingResult] =
@@ -172,7 +172,7 @@ export default async function Home() {
     ? homeStats.total_works + amateurCampaignResult.totalCount
     : null;
   const featuredInsightWork = topCardPriceInsights
-    .filter((work) => !reservedWorkIds.has(work.id))
+    .filter((work) => Boolean(work.image_url) && !reservedWorkIds.has(work.id))
     .sort((a, b) => b.buyScore - a.buyScore || a.id - b.id)[0] ?? null;
   const fallbackFeaturedWork = [...rankingWorks, ...saleWorks, ...newWorks, ...vrWorks]
     .find((work) => work.image_url) ?? null;
@@ -206,7 +206,7 @@ export default async function Home() {
           {ACTRESS_DIRECTORY_ROWS.map((row) => <Link key={row.id} href={`/actress-index/${row.id}`} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-bold text-slate-700 transition hover:border-pink-300 hover:text-pink-600">{row.label}</Link>)}
         </nav>
         <div className="mx-auto max-w-[1200px] px-4 py-3 sm:px-6 lg:px-8"><HomeWorkTabs /></div>
-        <PriceInsightSections activeCampaign={activeCampaign} regularCandidates={topCardPriceInsights} regularRows={{ lowestUpdates, priceDrops, buyTiming }} amateurCards={[...amateurCampaignResult.popular, ...amateurCampaignResult.campaign, ...amateurCampaignResult.latest].map(normalizeAmateurCard)} priceHistoryUnavailable={unavailableHomeSections.has("price-history")} amateurSectionsUnavailable={unavailableHomeSections.has("amateur")} />
+        <PriceInsightSections activeCampaign={activeCampaign} regularCandidates={topCardPriceInsights} regularRows={{ lowestUpdates, priceDrops, buyTiming }} amateurCards={[...amateurCampaignResult.popular, ...amateurCampaignResult.campaign, ...amateurCampaignResult.latest].map(normalizeAmateurCard)} />
         <TabConditionalSection hideOnAmateur><ManufacturerSaleCycleSection works={saleCycleWorks} /></TabConditionalSection>
         <HomeActressSaleSection works={actressSaleWorks} />
         <FanzaTvTrialAffiliateCta />
@@ -219,10 +219,8 @@ export default async function Home() {
           amateurPopularCards={amateurPopularCards}
           vrWorks={vrWorks}
           priceInsights={topCardPriceInsights}
-          amateurSectionsUnavailable={unavailableHomeSections.has("amateur")}
-          sectionDataUnavailable={["ranking", "sale", "amateur", "new", "vr"].some((key) => unavailableHomeSections.has(key))}
         />
-        <p className="mx-auto max-w-[1200px] px-4 pb-6 text-[13px] leading-5 text-slate-500">FANZA作品の価格を記録し、買い時を数字で確かめられる価格履歴サイトです。現在価格・過去の記録最安値・価格推移を同じ画面で比べられます。</p>
+        <p className="mx-auto max-w-[1200px] px-4 pb-6 text-[13px] leading-5 text-slate-500">いまの価格と過去の最安値、値動きを見比べて、買うタイミングを決められます。</p>
         </HomeCatalogFilterProvider>
       </main>
     </>
