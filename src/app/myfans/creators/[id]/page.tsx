@@ -26,6 +26,7 @@ import {
 } from "@/lib/myfansPublic";
 import { knownPlanTiersForCreator } from "@/lib/myfansKnownPlanTiers";
 import { myfansLocalPreviewData } from "@/lib/myfansLocalPreview";
+import { isPaidMyfansPrice, shouldUseMyfansTitleList } from "@/lib/myfansShelfPresentation";
 
 export const revalidate = false;
 
@@ -123,10 +124,30 @@ function workPosterForCreator(creatorId: number) {
     27: "/myfans-posters/alain-07-asa-fella.jpg",
     194: "/myfans-posters/msr_466-representative.jpg",
     198: "https://xxecjhacumeimkcasutj.supabase.co/storage/v1/object/public/myfans-public-media/hentaicouplejp/cd49cb22e0e2e8d22f92c8f4aac58b9888bc14b3b6d28d4ae4766422029480a9/maichan-hero-poster.jpg",
-    429: "/myfans-posters/airi_yanooo-representative.jpg",
+    429: "/myfans-posters/airi_yanooo-karaoke-hero-frame.jpg",
     434: "/myfans-posters/mitoakane-representative.jpg",
   };
   return posters[creatorId];
+}
+
+function usableObservedPlanTiers<T extends { monthlyPrice: number }>(tiers: readonly T[]) {
+  return tiers.filter((tier) => isPaidMyfansPrice(tier.monthlyPrice));
+}
+
+function SeriesWorkLinks({ series, creator, links, linkClassName }: {
+  series: MyfansWorkSnapshot[];
+  creator: MyfansPublicCreator;
+  links: MyfansWorkAffiliateLink[];
+  linkClassName?: string;
+}) {
+  const link = (work: MyfansWorkSnapshot, index: number) => <a className={linkClassName} key={work.external_work_key} href={myfansRecentWorkUrl(creator, work, links)} target="_blank" rel="nofollow sponsored noopener noreferrer">{series.length > 1 ? `作品 ${index + 1}を見る ↗` : "作品ページを見る ↗"}</a>;
+  return <>
+    {series.slice(0, 3).map((work, index) => link(work, index))}
+    {series.length > 3 && <details className={styles.v4SeriesMore}>
+      <summary>他の{series.length - 3}件を見る</summary>
+      <div>{series.slice(3).map((work, index) => link(work, index + 3))}</div>
+    </details>}
+  </>;
 }
 
 function WorkGrid({ title, works, creator, links, badge }: {
@@ -138,13 +159,20 @@ function WorkGrid({ title, works, creator, links, badge }: {
 }) {
   if (works.length === 0) return null;
   const groupedWorks = groupMyfansSeriesWorks(works);
+  const poster = workPosterForCreator(creator.id);
+  const titleList = shouldUseMyfansTitleList(groupedWorks.map(() => poster));
   return <section className={styles.v4Section}>
     <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>WORKS</p><h2>{title}</h2></div><span>{works.length}件を{groupedWorks.length}組で表示</span></div>
-    {groupedWorks.length ? <div className={styles.v4WorkGrid}>{groupedWorks.map(({ representative, works: series }) => <article className={styles.v4WorkCard} key={representative.external_work_key} id={workAnchor(representative.external_work_key)}>
-      {workPosterForCreator(creator.id) && <div className={styles.v4WorkThumb}><img src={workPosterForCreator(creator.id)} alt={`${creator.display_name}の提供プレビュー画像`} loading="lazy" /></div>}
+    {groupedWorks.length ? titleList ? <ol className={styles.v4TitleList}>{groupedWorks.map(({ representative, works: series }, index) => <li key={representative.external_work_key} id={workAnchor(representative.external_work_key)}>
+      <span className={styles.v4TitleRank}>{String(index + 1).padStart(2, "0")}</span><div className={styles.v4TitleMain}><span className={styles.v4WorkBadge}>{badge}</span><h3>{myfansDisplayWorkTitle(representative.title)}</h3>
+      {series.length > 1 && <p className={styles.v4SeriesCount}>同タイトル {series.length}件</p>}
+      <small>価格 ¥{representative.price?.toLocaleString("ja-JP") ?? "記録なし"} ・ 記録日 {dateLabel(representative.snapshot_date)}</small>
+      </div><div className={styles.v4TitleLinks}><SeriesWorkLinks series={series} creator={creator} links={links} /></div>
+    </li>)}</ol> : <div className={styles.v4WorkGrid}>{groupedWorks.map(({ representative, works: series }) => <article className={`${styles.v4WorkCard} ${poster ? "" : styles.v4TextOnlyCard}`} key={representative.external_work_key} id={workAnchor(representative.external_work_key)}>
+      {poster && <div className={styles.v4WorkThumb}><img src={poster} alt={`${creator.display_name}の提供プレビュー画像`} loading="lazy" /></div>}
       <div className={styles.v4WorkBody}><span className={styles.v4WorkBadge}>{badge}</span><h3>{myfansDisplayWorkTitle(representative.title)}</h3>
         {series.length > 1 && <p className={styles.v4SeriesCount}>同タイトル {series.length}件</p>}
-        {series.map((work, index) => <a className={styles.v4SeriesLink} key={work.external_work_key} href={myfansRecentWorkUrl(creator, work, links)} target="_blank" rel="nofollow sponsored noopener noreferrer">シリーズ作品 {index + 1}を見る ↗</a>)}
+        <div className={styles.v4WorkSeriesLinks}><SeriesWorkLinks series={series} creator={creator} links={links} linkClassName={styles.v4SeriesLink} /></div>
       </div></article>)}</div>
       : <p className={styles.chartEmpty}>掲載できる作品記録は現在ありません。</p>}
   </section>;
@@ -228,27 +256,30 @@ export default async function MyfansCreatorPage({ params, searchParams }: PagePr
 
       {knownTiers?.observedPlans && <section className={styles.v4Section} aria-labelledby="plan-tiers-title">
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>PLAN PRICE TIERS</p><h2 id="plan-tiers-title">期間ごとのプラン価格</h2></div><span>実測日：{knownTiers.recordedAt}</span></div>
-        {knownTiers.observedPlans.map((plan) => <article className={styles.v4ObservedPlan} key={plan.name}>
+        {knownTiers.observedPlans.filter((plan) => isPaidMyfansPrice(plan.baseMonthly)).map((plan) => {
+          const tiers = usableObservedPlanTiers(plan.tiers);
+          const hasPaymentEvidence = tiers.some((tier) => tier.paymentMonthly !== null || tier.paymentTotal !== null);
+          return <article className={styles.v4ObservedPlan} key={plan.name}>
           <h3>{plan.name} {plan.includedCount !== undefined && <small>（{plan.includedCount.toLocaleString("ja-JP")}件を含む）</small>}</h3>
-          <div className={styles.v4TierTable}>
-            <div className={styles.v4TierHead}><span>期間</span><span>月あたり価格</span><span>手数料込み支払額・期間合計</span></div>
-            {plan.tiers.map((tier) => <div className={styles.v4TierRow} key={tier.months}>
+          <div className={`${styles.v4TierTable} ${hasPaymentEvidence ? "" : styles.v4TierMonthlyOnly}`}>
+            <div className={styles.v4TierHead}><span>期間</span><span>月あたり価格</span>{hasPaymentEvidence && <span>記録された支払情報</span>}</div>
+            {tiers.map((tier) => <div className={styles.v4TierRow} key={tier.months}>
               <span>{tier.months}ヶ月{tier.discount ? `（${tier.discount}）` : ""}</span>
               <strong>¥{tier.monthlyPrice.toLocaleString("ja-JP")}/月</strong>
-              <span>{tier.paymentMonthly !== null ? <small>支払・実質月額 ¥{tier.paymentMonthly.toLocaleString("ja-JP")}/月</small> : <small>月払い額 未記録</small>}{tier.paymentTotal !== null ? <small>期間合計 ¥{tier.paymentTotal.toLocaleString("ja-JP")}（実質 ¥{Math.round(tier.paymentTotal / tier.months).toLocaleString("ja-JP")}/月）</small> : <small>期間合計 未記録</small>}</span>
+              {hasPaymentEvidence && <span>{tier.paymentMonthly !== null && <small>支払・実質月額 ¥{tier.paymentMonthly.toLocaleString("ja-JP")}/月</small>}{tier.paymentTotal !== null && <small>期間合計 ¥{tier.paymentTotal.toLocaleString("ja-JP")}（実質 ¥{Math.round(tier.paymentTotal / tier.months).toLocaleString("ja-JP")}/月）</small>}</span>}
             </div>)}
           </div>
-        </article>)}
+        </article>;
+        })}
       </section>}
 
       {knownTiers && !knownTiers.observedPlans && <section className={styles.v4Section} aria-labelledby="plan-tiers-title">
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>PLAN PRICE TIERS</p><h2 id="plan-tiers-title">{knownTiers.planName}・期間ごとの価格</h2></div><span>記録日：2026年12月14日</span></div>
-          <div className={styles.v4TierTable}>
-          <div className={styles.v4TierHead}><span>期間</span><span>月あたり</span><span>手数料10%込み支払総額</span></div>
-          {knownTiers.tiers?.map((tier) => <div className={styles.v4TierRow} key={tier.months}>
+          <div className={`${styles.v4TierTable} ${styles.v4TierMonthlyOnly}`}>
+          <div className={styles.v4TierHead}><span>期間</span><span>月あたり価格</span></div>
+          {knownTiers.tiers?.filter((tier) => isPaidMyfansPrice(tier.monthlyAmount)).map((tier) => <div className={styles.v4TierRow} key={tier.months}>
             <span>{tier.months}ヶ月{tier.discountPercent ? `（${tier.discountPercent}%OFF）` : ""}</span>
             <strong>¥{tier.monthlyAmount.toLocaleString("ja-JP")}/月</strong>
-            <span>期間合計 未記録</span>
           </div>)}
         </div>
         <p className={styles.v4TierEffective}>1ヶ月の支払額：<strong>¥5,478/月</strong>（公式加入画面で確認）</p>
@@ -268,11 +299,20 @@ export default async function MyfansCreatorPage({ params, searchParams }: PagePr
       <OfficialCta profileUrl={profileUrl} />
 
       {singleWorks.length > 0 && <section className={styles.v4Section}>
-        <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>SINGLE ITEMS</p><h2>単品作品の価格</h2></div><span>{singleWorks.length}件</span></div>
-        <div className={styles.v4WorkGrid}>{singleWorks.map((work) => <article className={styles.v4WorkCard} key={`${work.creator_id}:${work.external_work_key}`}>
-          <div className={styles.v4WorkBody}><span className={styles.v4WorkBadge}>単品</span><h3>{myfansDisplayWorkTitle(work.title)}</h3><strong>¥{work.price!.toLocaleString("ja-JP")}</strong><small>価格記録日：{dateLabel(work.snapshot_date)}</small>
-            <a href={myfansRecentWorkUrl(creator, work, data.workAffiliateLinks)} target="_blank" rel="nofollow sponsored noopener noreferrer">作品ページを見る ↗</a></div>
-        </article>)}</div>
+        {(() => {
+          const singleWorkGroups = groupMyfansSeriesWorks(singleWorks);
+          const repeatedSingleImages = shouldUseMyfansTitleList(singleWorkGroups.map(({ representative }) => workPosterForCreator(representative.creator_id)));
+          return <><div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>SINGLE ITEMS</p><h2>単品作品の価格</h2></div><span>{singleWorks.length}件を{singleWorkGroups.length}タイトルで表示</span></div>
+        <div className={styles.v4WorkGrid}>{singleWorkGroups.map(({ representative, works: groupWorks }) => {
+          const workPoster = repeatedSingleImages ? undefined : workPosterForCreator(representative.creator_id);
+          return <article className={`${styles.v4WorkCard} ${workPoster ? "" : styles.v4TextOnlyCard}`} key={`${representative.creator_id}:${representative.external_work_key}`}>
+          {workPoster && <div className={styles.v4WorkThumb}><img src={workPoster} alt={`${creator.display_name}の提供代表画像`} loading="lazy" /></div>}
+          <div className={styles.v4WorkBody}><span className={styles.v4WorkBadge}>単品</span><h3>{myfansDisplayWorkTitle(representative.title)}</h3>{groupWorks.length > 1 && <p className={styles.v4SeriesCount}>同タイトル {groupWorks.length}件</p>}<strong>¥{representative.price!.toLocaleString("ja-JP")}</strong><small>価格記録日：{dateLabel(representative.snapshot_date)}</small>
+            <div className={styles.v4WorkSeriesLinks}><SeriesWorkLinks series={groupWorks} creator={creator} links={data.workAffiliateLinks} linkClassName={styles.v4SeriesLink} /></div></div>
+        </article>;
+        })}</div>
+        </>;
+        })()}
       </section>}
       {confirmedDrops.length > 0 && <section className={styles.v4Section} aria-labelledby="work-price-drops-title">
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>WORK PRICE HISTORY</p><h2 id="work-price-drops-title">作品の値下げ記録</h2></div></div>

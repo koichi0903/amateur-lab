@@ -31,9 +31,8 @@ test("the four measured creator ladders retain every supplied payment value", ()
 
 test("Alain keeps the previously implemented ladder data", () => {
   const alain = knownPlanTiersForCreator(27);
-  assert.equal(alain?.planName, "いつもの家");
-  assert.deepEqual(alain?.tiers?.map(({ months, monthlyAmount }) => [months, monthlyAmount]), [
+  assert.equal(alain?.observedPlans?.[0].name, "いつもの家");
+  assert.deepEqual(alain?.observedPlans?.[0].tiers.map(({ months, monthlyPrice }) => [months, monthlyPrice]), [
     [1, 4980], [3, 3984], [6, 3486], [12, 2988],
   ]);
-  assert.equal(alain?.observedPlans, undefined);
 });

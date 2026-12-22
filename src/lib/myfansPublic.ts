@@ -67,6 +67,7 @@ const MYFANS_VIDEO_POSTER_BY_FILENAME: Readonly<Record<string, string>> = {
 const MYFANS_LOCAL_VIDEO_POSTER_BY_FILENAME: Readonly<Record<string, string>> = {
   "07-asa-fella.mp4": "/myfans-posters/alain-07-asa-fella.jpg",
   "yano-pv-01.mp4": "/myfans-posters/airi_yanooo-representative.jpg",
+  "yano-karaoke-hero.mp4": "/myfans-posters/airi_yanooo-karaoke-hero-frame.jpg",
   "x-2085688754220777564.mp4": "https://xxecjhacumeimkcasutj.supabase.co/storage/v1/object/public/myfans-public-media/hentaicouplejp/cd49cb22e0e2e8d22f92c8f4aac58b9888bc14b3b6d28d4ae4766422029480a9/maichan-hero-poster.jpg",
   "mito-pv-01.mp4": "/myfans-posters/mitoakane-representative.jpg",
   "x-2128435549103100025-site.mp4": "/myfans-posters/msr_466-representative.jpg",
@@ -104,8 +105,8 @@ export const MYFANS_SALE_WINDOWS = {
   christmas: {
     startsAt: "2026-12-21T00:00:00+09:00",
     firstWavePostId: "027f6f1e-f647-47d4-a801-c31a33901507",
-    firstWaveEndsAt: "2026-12-22T17:59:59+09:00",
-    shelfEndsAt: "2026-12-25T23:59:59+09:00",
+    firstWaveEndsAt: "2026-12-22T17:59:59.999+09:00",
+    shelfEndsAt: "2026-12-25T23:59:59.999+09:00",
   },
   yearEnd: {
     startsAt: "2026-12-28T18:00:00+09:00",
@@ -489,8 +490,19 @@ export function selectMyfansSingleWorkShelf<T extends { creator_id: number; snap
   limit = 24,
   perCreatorLimit = 3,
 ) {
+  const latestByIdentity = new Map<string, T>();
+  for (const work of works as readonly (T & { external_work_key?: string; id?: number })[]) {
+    const key = typeof work.external_work_key === "string" && work.external_work_key.trim()
+      ? `${work.creator_id}:${work.external_work_key.trim().toLowerCase()}`
+      : `${work.creator_id}:row:${work.id ?? work.snapshot_date}`;
+    const previous = latestByIdentity.get(key) as (T & { id?: number }) | undefined;
+    if (!previous || work.snapshot_date > previous.snapshot_date
+      || (work.snapshot_date === previous.snapshot_date && (work.id ?? 0) > (previous.id ?? 0))) {
+      latestByIdentity.set(key, work);
+    }
+  }
   const byCreator = new Map<number, T[]>();
-  for (const work of works) {
+  for (const work of latestByIdentity.values()) {
     const creatorWorks = byCreator.get(work.creator_id) ?? [];
     creatorWorks.push(work);
     byCreator.set(work.creator_id, creatorWorks);
@@ -517,7 +529,7 @@ export function groupMyfansSeriesWorks(works: readonly MyfansWorkSnapshot[]) {
   const groups = new Map<string, MyfansWorkSnapshot[]>();
   for (const work of works) {
     const title = myfansDisplayWorkTitle(work.title).toLocaleLowerCase("ja-JP");
-    const key = title || work.external_work_key;
+    const key = `${work.creator_id}:${title || work.external_work_key}`;
     groups.set(key, [...(groups.get(key) ?? []), work]);
   }
   return [...groups.values()].map((items) => ({
@@ -674,7 +686,10 @@ export function pricedCreatorWorks(data: MyfansPublicData, creatorId?: number) {
     if ((creatorId !== undefined && row.creator_id !== creatorId)
       || row.snapshot_date !== latestDateByCreator.get(row.creator_id)
       || row.price === null || row.price <= 0 || row.capture_status === "failed" || !row.title.trim()) continue;
-    latestByWork.set(`${row.creator_id}:${row.external_work_key}`, row);
+    const key = `${row.creator_id}:${row.external_work_key.trim().toLowerCase()}`;
+    const previous = latestByWork.get(key);
+    if (!previous || row.snapshot_date > previous.snapshot_date
+      || (row.snapshot_date === previous.snapshot_date && row.id > previous.id)) latestByWork.set(key, row);
   }
   return [...latestByWork.values()].sort((a, b) => b.snapshot_date.localeCompare(a.snapshot_date));
 }

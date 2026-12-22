@@ -54,6 +54,17 @@ test("single work shelf rotates creators and caps their visible share", () => {
   assert.deepEqual(selected.reduce<Record<number, number>>((counts, work) => ({ ...counts, [work.creator_id]: (counts[work.creator_id] ?? 0) + 1 }), {}), { 23: 2, 24: 2, 25: 2 });
 });
 
+test("single work shelf keeps only the latest row for each creator and work key", () => {
+  const base = { creator_id: 23, external_work_key: "post-a", title: "work", work_url: "", price: 1000, is_on_sale: false, view_count: null, likes_count: null, saves_count: null, field_notes: null, capture_status: "success" as const };
+  const selected = selectMyfansSingleWorkShelf([
+    { ...base, id: 1, snapshot_date: "2026-12-20" },
+    { ...base, id: 2, snapshot_date: "2026-12-21" },
+    { ...base, external_work_key: "post-b", id: 3, snapshot_date: "2026-12-21" },
+  ], 10, 10);
+  assert.equal(selected.length, 2);
+  assert.equal(selected.find((work) => work.external_work_key === "post-a")?.id, 2);
+});
+
 test("series grouping retains each individual work link", () => {
   const base = { creator_id: 434, title: "同じ作品タイトル", snapshot_date: "2026-12-21", work_url: "", price: 1200, is_on_sale: null, view_count: null, likes_count: null, saves_count: null, field_notes: null, capture_status: "success" as const };
   const grouped = groupMyfansSeriesWorks([
@@ -62,6 +73,15 @@ test("series grouping retains each individual work link", () => {
   ]);
   assert.equal(grouped.length, 1);
   assert.deepEqual(grouped[0].works.map((work) => work.external_work_key), ["part-1", "part-2"]);
+});
+
+test("series grouping keeps same-title works from different creators separate", () => {
+  const base = { title: "same title", snapshot_date: "2026-12-21", work_url: "", price: 1200, is_on_sale: null, view_count: null, likes_count: null, saves_count: null, field_notes: null, capture_status: "success" as const };
+  const grouped = groupMyfansSeriesWorks([
+    { ...base, creator_id: 434, id: 1, external_work_key: "part-1" },
+    { ...base, creator_id: 429, id: 2, external_work_key: "part-2" },
+  ]);
+  assert.equal(grouped.length, 2);
 });
 
 test("work price drops require a lower price to persist on two distinct latest dates", () => {

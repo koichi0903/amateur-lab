@@ -21,6 +21,6 @@ assert.equal(isMyfansChristmasSaleShelfVisible(new Date("2026-12-25T23:59:00+09:
 assert.equal(isMyfansChristmasSaleShelfVisible(new Date("2026-12-25T23:59:59.999+09:00")), true);
 assert.equal(isMyfansChristmasSaleShelfVisible(new Date("2026-12-26T00:00:00+09:00")), false);
 assert.deepEqual(visibleMyfansChristmasSaleWorks([], new Date("2026-12-19T12:00:00+09:00")), []);
-assert.deepEqual(visibleMyfansChristmasSaleWorks(works, new Date("2026-12-19T12:00:00+09:00")), works);
+assert.deepEqual(visibleMyfansChristmasSaleWorks(works, new Date("2026-12-21T12:00:00+09:00")), works);
 assert.deepEqual(visibleMyfansChristmasSaleWorks(works, new Date("2026-12-23T00:00:00+09:00")), [works[1]]);
 assert.deepEqual(visibleMyfansChristmasSaleWorks(works, new Date("2026-12-26T00:00:00+09:00")), []);
