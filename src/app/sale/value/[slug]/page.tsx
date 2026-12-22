@@ -17,7 +17,7 @@ import CampaignStatus from "./CampaignStatus";
 export const revalidate = 900;
 
 const PAGE_SIZE = 24;
-const RANKING_EXPLANATION = "現在価格と同じ販売形式・視聴期間の過去90日間の記録最安値を比較し、乖離率（現在価格 − 記録最安値）÷ 記録最安値が小さい順に並べます。比較できる履歴がない作品は最後に表示します。価格は取得時点の記録です。";
+const RANKING_EXPLANATION = "今のセール価格が、これまでの記録と比べてお得な作品ほど先に並びます。価格履歴が見つからない作品は、比べられる作品の後に表示しています。表示価格は記載の取得日時点の情報です。";
 const CAMPAIGN_COLUMNS = "id,product_id,title,image_url,actress,genre,maker,series,price,sale_price,list_price,discount_rate,score,review_average,review_count,sale_end_at,sample_movie_url,is_bottom_price,ranking,realtime_rank,affiliate_url,updated_at";
 
 type CampaignWork = Pick<Work, "id" | "product_id" | "title" | "image_url" | "actress" | "genre" | "maker" | "series" | "price" | "sale_price" | "list_price" | "discount_rate" | "score" | "review_average" | "review_count" | "sale_end_at" | "sample_movie_url" | "is_bottom_price" | "ranking" | "realtime_rank" | "affiliate_url"> & { updated_at: string | null };
@@ -172,7 +172,7 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
         <section className="border-b border-slate-200 bg-white">
           <div className="mx-auto max-w-[1500px] px-4 py-2 sm:px-6 sm:py-12 lg:px-8">
             <Link href="/sale" className="text-xs font-bold text-slate-500 hover:text-pink-600">開催中のFANZAセールを見る</Link>
-            <p className="mt-5 hidden text-xs font-black tracking-widest text-pink-600 sm:block">RECORDED LOW PRICE CHECK</p>
+            <p className="mt-5 hidden text-xs font-black tracking-widest text-pink-600 sm:block">セール価格とこれまでの価格を見比べる</p>
             <h1 className="mt-1.5 text-2xl font-black sm:mt-2 sm:text-5xl">{campaign.name}</h1>
             {campaign.selectionMode === "discount-rate-wave" && (
               <p className="mt-2 text-sm font-black text-rose-700">第5弾開催中：{campaign.endsAtLabel}</p>
@@ -206,7 +206,7 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
         </section>
         <section className="mx-auto max-w-[1500px] px-4 py-1.5 sm:px-6 sm:py-7 lg:px-8">
           <div className="mb-5 hidden rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm leading-6 text-emerald-950 sm:block">
-            <p className="font-black">並び順の根拠</p>
+            <p className="font-black">お得な作品から見られます</p>
             <p className="mt-1">{RANKING_EXPLANATION}</p>
           </div>
           {pageWorks.length ? (
@@ -216,10 +216,10 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
               ))}
             </div>
           ) : (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center"><p className="font-black">対象作品の価格データを確認できませんでした</p><p className="mt-2 text-sm text-slate-500">セールの登録条件と価格更新状況を確認してください。</p></div>
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center"><p className="font-black">現在、価格を比べられる作品はありません</p><p className="mt-2 text-sm text-slate-500">対象作品の価格情報がそろうと、ここに表示されます。</p></div>
           )}
           <details className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-sm leading-6 text-emerald-950 sm:hidden">
-            <summary className="cursor-pointer font-black">並び順の根拠</summary>
+            <summary className="cursor-pointer font-black">お得な作品から見られます</summary>
             <p className="mt-2">{RANKING_EXPLANATION}</p>
           </details>
           {pageCount > 1 && <nav aria-label="セールのお得度順ページ送り" className="mt-8 flex items-center justify-center gap-4 text-sm font-bold">

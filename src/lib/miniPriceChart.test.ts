@@ -36,3 +36,22 @@ test("値下げと値上げを各履歴点で判定する", () => {
 
   assert.deepEqual(geometry.points.map((point) => point.movement), ["same", "down", "up"]);
 });
+
+test("current low is kept above the zero baseline and future observations are excluded", () => {
+  const geometry = buildMiniPriceChartGeometry({
+    points: [
+      { price: 2180, changedAt: "2026-08-29T00:00:00Z" },
+      { price: 1090, changedAt: "2026-08-30T00:00:00Z", isCurrent: true },
+      { price: 1, changedAt: "2026-08-31T00:00:00Z" },
+    ],
+    windowStartAt: "2026-06-01T00:00:00Z",
+    windowEndAt: "2026-08-30T00:00:00Z",
+    width: 300,
+    height: 104,
+    bottom: 22,
+  });
+
+  assert.equal(geometry.points.length, 2);
+  assert.equal(geometry.points[1].isCurrent, true);
+  assert.ok(geometry.points[1].y < geometry.plotBottom - 10);
+});

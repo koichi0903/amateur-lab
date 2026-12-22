@@ -1,0 +1,50 @@
+{
+  "evidence": [
+    {
+      "page": "sale-root-check",
+      "status": 200,
+      "chartCardsCaptured": 3
+    },
+    {
+      "page": "sale",
+      "status": 200,
+      "chartCardsCaptured": 3
+    },
+    {
+      "page": "top",
+      "status": 200,
+      "targetCharts": [
+        {
+          "target": "lowest-tie",
+          "found": true,
+          "chart": true
+        },
+        {
+          "target": "price-drop",
+          "found": true,
+          "chart": true
+        }
+      ]
+    }
+  ],
+  "blockedNonGet": [
+    {
+      "page": "work-tv-pc",
+      "method": "POST",
+      "url": "http://127.0.0.1:3122/api/work-page-view",
+      "resourceType": "fetch"
+    },
+    {
+      "page": "work-tv-mobile",
+      "method": "POST",
+      "url": "http://127.0.0.1:3122/api/work-page-view",
+      "resourceType": "fetch"
+    },
+    {
+      "page": "work-tv-mobile",
+      "method": "POST",
+      "url": "http://127.0.0.1:3122/api/affiliate-impression",
+      "resourceType": "fetch"
+    }
+  ]
+}

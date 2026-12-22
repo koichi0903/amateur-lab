@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import type { SaleValueCampaign } from "@/lib/saleValueCampaigns";
 import WorkCategorySwitch from "@/components/catalog/WorkCategorySwitch";
 import HomeSignalBadge from "@/components/home/HomeSignalBadge";
+import SaleCountdown from "@/components/home/SaleCountdown";
 
 type FeaturedWork = { id: number; title: string; image_url: string | null; currentPrice: number; badge?: string };
 type SalePreviewWork = Pick<FeaturedWork, "id" | "title" | "image_url"> & { price: number; sale_price: number; discount_rate: number };
@@ -17,7 +18,7 @@ function yen(value: number | null | undefined) {
 export default function Hero({
   activeCatalog = "fanza", mobileSummary, newUserEntry,
   trackedWorksCount, makerCount, dailyUpdatedWorkCount = null, featuredWork = null,
-  salePreviewWorks = [],
+  salePreviewWorks = [], activeCampaign = null,
 }: {
   activeCatalog?: "fanza" | "amateur";
   activeCampaign?: SaleValueCampaign | null;
@@ -64,7 +65,8 @@ export default function Hero({
             <h1 className="mt-2 text-[clamp(30px,8vw,36px)] font-black leading-[1.08] tracking-tight text-slate-950 md:text-4xl">価格履歴で、今買うか待つかを判断。</h1>
           </div>
 
-          {salePreviewWorks.length > 0 && <div className="order-2 min-w-0 md:col-start-1 md:row-start-2">
+          {activeCampaign?.endsAt && <Link href={`/sale/value/${activeCampaign.slug}`} className="order-2 flex min-h-10 min-w-0 items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-black text-rose-900 md:col-start-1 md:row-start-2"><span className="truncate">{activeCampaign.name} | SALE ENDS</span><SaleCountdown saleEndAt={activeCampaign.endsAt} /></Link>}
+          {salePreviewWorks.length > 0 && <div className="order-4 min-w-0 md:col-start-1 md:row-start-3">
             <div className="mb-1 flex items-center justify-between gap-2">
               <p className="text-xs font-black text-rose-700">開催中セールの作品</p>
               <Link href="/sale" className="text-xs font-bold text-slate-600 hover:text-pink-700">セール一覧 →</Link>
@@ -87,7 +89,7 @@ export default function Hero({
             <Link href={`/works/${featuredWork.id}`} className="group order-3 min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md transition hover:border-pink-300 hover:shadow-lg md:col-start-2 md:row-span-3 md:row-start-1">
               <div className="relative overflow-hidden bg-slate-950">
                 {featuredWork.image_url ? (
-                  <img src={featuredWork.image_url} alt={featuredWork.title} className="block h-auto max-h-[340px] w-full object-contain md:max-h-none" />
+                  <img src={featuredWork.image_url} alt={featuredWork.title} className="block h-[170px] w-full object-cover object-[75%_center] md:h-auto md:max-h-none md:object-contain" />
                 ) : (
                   <div className="flex aspect-[4/3] w-full items-center justify-center bg-slate-100 text-base font-bold text-slate-500">ジャケット画像なし</div>
                 )}
@@ -100,13 +102,13 @@ export default function Hero({
             </Link>
           ) : null}
 
-          {visibleStats.length > 0 ? <div className="order-4 min-w-0 md:col-start-1 md:row-start-3">
+          {visibleStats.length > 0 ? <div className="order-5 min-w-0 md:col-start-1 md:row-start-4">
             <div className="grid min-w-0 grid-cols-3 items-center rounded-xl border border-slate-200 bg-slate-50 px-2 py-2">
               {visibleStats.map((stat, index) => <div key={stat.label} className={`min-w-0 whitespace-nowrap text-center text-[11px] font-bold tracking-tight text-slate-600 sm:text-[13px] ${index > 0 ? "border-l border-slate-200" : ""}`}>{stat.label} <strong className="text-[13px] font-black tabular-nums tracking-tight text-slate-950 sm:text-lg">{stat.value}</strong>{stat.suffix}</div>)}
             </div>
           </div> : null}
 
-          <div className="order-5 min-w-0 md:col-start-1 md:row-start-4">
+          <div className="order-5 min-w-0 md:col-start-1 md:row-start-5">
             <div className="flex flex-wrap items-center gap-2">
               <Link href="/feed" className="inline-flex min-h-11 items-center rounded-full bg-slate-950 px-4 text-sm font-black text-white transition hover:bg-pink-600">FANZA最安値フィード →</Link>
               {newUserEntry}

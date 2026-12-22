@@ -12,7 +12,7 @@ function rankActresses(works: HomeActressSaleWork[]) {
     for (const name of names) {
       const current = byName.get(name);
       if (current) current.count += 1;
-      else byName.set(name, { name, count: 1, imageUrl: work.image_url ?? null });
+      else byName.set(name, { name, count: 1, imageUrl: work.actress_image_urls[name] ?? null });
     }
   }
   return [...byName.values()]
@@ -34,7 +34,7 @@ export default function HomeActressSaleSection({ works }: { works: HomeActressSa
           {ranked.map(({ name, count, imageUrl }, index) => (
             <Link key={name} href={`/actress/${encodeURIComponent(name)}`} className={`grid min-w-0 grid-cols-[38%_minmax(0,1fr)] gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-pink-300 hover:shadow-md ${ranked.length % 2 === 1 && index === ranked.length - 1 ? "md:col-span-2 xl:col-span-1" : ""}`}>
               <div className="relative min-h-32 overflow-hidden rounded-lg bg-slate-100">
-                {imageUrl ? <WorkImage src={imageUrl} alt={`${name}の作品画像`} sizes="(max-width: 640px) 38vw, 180px" className="object-cover" /> : <span className="flex h-full items-center justify-center p-2 text-center text-[13px] font-bold text-slate-600">画像未取得</span>}
+                {imageUrl ? <WorkImage src={imageUrl} alt={`${name}のプロフィール写真`} sizes="(max-width: 640px) 38vw, 180px" className="object-cover" /> : <span className="flex h-full items-center justify-center p-2 text-center text-[13px] font-bold text-slate-600">画像なし</span>}
                 <span className="absolute left-2 top-2 rounded bg-white/95 px-2 py-1 text-[13px] font-black">{index + 1}位</span>
               </div>
               <div className="min-w-0">

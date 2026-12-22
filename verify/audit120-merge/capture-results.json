@@ -1,0 +1,98 @@
+[
+  {
+    "page": "top",
+    "route": "/",
+    "width": 1440,
+    "status": 200,
+    "unknownCount": 0,
+    "screenshot": "top-pc.png"
+  },
+  {
+    "page": "top",
+    "route": "/",
+    "width": 390,
+    "status": 200,
+    "unknownCount": 0,
+    "screenshot": "top-mobile.png"
+  },
+  {
+    "page": "sale-year-end-2026",
+    "route": "/sale/value/year-end-2026",
+    "width": 1440,
+    "status": 200,
+    "unknownCount": 0,
+    "screenshot": "sale-year-end-2026-pc.png"
+  },
+  {
+    "page": "sale-year-end-2026",
+    "route": "/sale/value/year-end-2026",
+    "width": 390,
+    "status": 200,
+    "unknownCount": 0,
+    "screenshot": "sale-year-end-2026-mobile.png"
+  },
+  {
+    "page": "amateur",
+    "route": "/amateur",
+    "width": 1440,
+    "status": 200,
+    "unknownCount": 0,
+    "screenshot": "amateur-pc.png"
+  },
+  {
+    "page": "amateur",
+    "route": "/amateur",
+    "width": 390,
+    "status": 200,
+    "unknownCount": 0,
+    "screenshot": "amateur-mobile.png"
+  },
+  {
+    "page": "actress-tenma-yui",
+    "route": "/actress/%E5%A4%A9%E9%A6%AC%E3%82%86%E3%81%84",
+    "width": 1440,
+    "status": 200,
+    "unknownCount": 0,
+    "screenshot": "actress-tenma-yui-pc.png"
+  },
+  {
+    "page": "actress-tenma-yui",
+    "route": "/actress/%E5%A4%A9%E9%A6%AC%E3%82%86%E3%81%84",
+    "width": 390,
+    "status": 200,
+    "unknownCount": 0,
+    "screenshot": "actress-tenma-yui-mobile.png"
+  },
+  {
+    "page": "work-471273",
+    "route": "/works/471273",
+    "width": 1440,
+    "status": 200,
+    "unknownCount": 0,
+    "screenshot": "work-471273-pc.png"
+  },
+  {
+    "page": "work-471273",
+    "route": "/works/471273",
+    "width": 390,
+    "status": 200,
+    "unknownCount": 0,
+    "screenshot": "work-471273-mobile.png"
+  },
+  {
+    "page": "feed",
+    "route": "/feed",
+    "width": 1440,
+    "status": 200,
+    "unknownCount": 0,
+    "screenshot": "feed-pc.png"
+  },
+  {
+    "page": "feed",
+    "route": "/feed",
+    "width": 390,
+    "status": 200,
+    "unknownCount": 0,
+    "screenshot": "feed-mobile.png"
+  }
+]

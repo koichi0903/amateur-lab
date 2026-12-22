@@ -6,16 +6,18 @@ import { normalizeFanzaAmateurCatalogItem } from "@/lib/dmm/fanzaAmateurCatalogN
 import { projectFanzaAmateurActressWorkRow } from "@/lib/dmm/fanzaAmateurActressWorkProjection";
 import type { IntegratedActressWorkRow } from "@/lib/catalog/integratedActresses";
 import type { Work } from "@/types/work";
+import type { HomePriceInsightWork } from "@/lib/getHomePriceInsights";
 import { sortReleasedActressWorksFirst } from "@/lib/catalog/actressReleaseStatus";
 
 const PAGE_SIZE = 60;
 
-export default function IntegratedActressWorksSection({ actressName, currentPage, rows, totalCount, recordedLowsByWorkId }: {
+export default function IntegratedActressWorksSection({ actressName, currentPage, rows, totalCount, recordedLowsByWorkId, insightsByWorkId }: {
   actressName: string;
   currentPage: number;
   rows: IntegratedActressWorkRow[];
   totalCount: number;
   recordedLowsByWorkId: Map<number, { price: number; date: string }>;
+  insightsByWorkId?: ReadonlyMap<number, HomePriceInsightWork>;
 }) {
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
   const pageHref = (page: number) => page > 1
@@ -39,7 +41,7 @@ export default function IntegratedActressWorksSection({ actressName, currentPage
       {orderedRows.map((row) => {
         if (row.source_type === "regular" && row.regular_work) {
           const work = row.regular_work as unknown as Work;
-          return <div key={`regular-${work.id}`} className="min-w-0"><span className="mb-1 inline-flex rounded bg-sky-100 px-2 py-1 text-[10px] font-black text-sky-800">FANZA通常</span><FanzaStyleWorkCard work={work} sourcePage="actress" showChart={false} recordedLow={recordedLowsByWorkId.get(work.id)} showScheduledRelease /></div>;
+          return <div key={`regular-${work.id}`} className="min-w-0"><span className="mb-1 inline-flex rounded bg-sky-100 px-2 py-1 text-[10px] font-black text-sky-800">FANZA通常</span><FanzaStyleWorkCard work={work} sourcePage="actress" showChart={false} insight={insightsByWorkId?.get(work.id)} recordedLow={recordedLowsByWorkId.get(work.id)} showScheduledRelease /></div>;
         }
 
         const projected = projectFanzaAmateurActressWorkRow({

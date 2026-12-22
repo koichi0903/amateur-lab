@@ -54,16 +54,17 @@ export function buildMiniPriceChartGeometry(input: {
     .map((point) => ({ point, time: finiteTime(point.changedAt) }))
     .filter(
       (entry): entry is { point: MiniPriceChartPoint; time: number } =>
-        entry.time !== null && Number.isFinite(entry.point.price) && entry.point.price > 0,
+        entry.time !== null && entry.time <= end && Number.isFinite(entry.point.price) && entry.point.price > 0,
     )
     .sort((a, b) => a.time - b.time);
 
   const prices = sorted.map(({ point }) => point.price);
   const minimum = prices.length ? Math.min(...prices) : 0;
   const maximum = prices.length ? Math.max(...prices) : minimum + 1;
-  const rawRange = Math.max(1, maximum - minimum);
-  const yMinimum = Math.max(0, minimum - rawRange * 0.12);
-  const yMaximum = maximum + rawRange * 0.12;
+  // Keep zero as the lower reference. A minimum-only scale pins every current
+  // record low to the chart edge and makes a positive sale price look like ¥0.
+  const yMinimum = 0;
+  const yMaximum = maximum + Math.max(1, maximum * 0.12);
   const yRange = Math.max(1, yMaximum - yMinimum);
 
   const points: PositionedMiniPricePoint[] = sorted.map(({ point, time }, index) => {

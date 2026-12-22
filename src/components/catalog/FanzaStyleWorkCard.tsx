@@ -64,7 +64,7 @@ export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemLi
   const historyPoints = chart?.points ?? [];
   const recordedHistoryCount = historyPoints.filter((point) => !("isCurrent" in point && point.isCurrent)).length;
   const historyHasPriceChange = new Set(historyPoints.map((point) => point.price)).size > 1;
-  const hasHistorySignal = recordedHistoryCount >= 3 && (
+  const hasHistorySignal = recordedHistoryCount >= 2 && (
     price === chart?.lowPrice || historyHasPriceChange
   );
   const showDecisionChart = showChart && Boolean(chart) && hasHistorySignal;
@@ -74,7 +74,7 @@ export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemLi
       <div className="min-w-0">
         <div className={`relative -mx-2.5 -mt-2.5 aspect-square overflow-hidden rounded-t-2xl sm:-mx-3 sm:-mt-3 ${dark ? "bg-zinc-950" : "bg-slate-100"}`}>
           <TrackedWorkLink href={workDetailHref(work.id, sourcePage)} workId={work.id} title={work.title} itemListName={selectionListName} index={rank} className="absolute inset-0">
-            <WorkImage src={work.image_url} alt={work.title} sizes="(max-width: 640px) 45vw, (max-width: 1280px) 22vw, 240px" className="h-full w-[200%] max-w-none -translate-x-1/2 object-cover object-right transition duration-300 group-hover:scale-105" />
+            <WorkImage src={work.image_url} alt={work.title} sizes="(max-width: 640px) 45vw, (max-width: 1280px) 22vw, 240px" className="h-full w-full object-cover object-[75%_center] transition duration-300 group-hover:scale-105" />
           </TrackedWorkLink>
           <FavoriteButton workId={work.id} iconOnly className={`absolute bottom-2 right-2 z-10 flex h-7 w-7 items-center justify-center rounded-full text-lg leading-none shadow-sm transition ${dark ? "bg-zinc-800/90 text-zinc-200 hover:bg-zinc-700 hover:text-pink-400" : "bg-white/90 text-slate-700 hover:bg-white hover:text-pink-600"}`} />
           {rank != null && <span className={`absolute left-2 top-2 rounded-md bg-white/95 px-2 py-1 ${homeLayout ? (compactMobile ? "text-[11px] sm:text-[13px]" : "text-[13px]") : "text-xs"} font-black text-slate-900 shadow-sm`}>{rank}位</span>}
@@ -94,7 +94,7 @@ export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemLi
         <div className="min-w-0">
           {isSale && <p className={homeLayout ? (compactMobile ? "text-[12px] font-bold text-slate-500 line-through sm:text-[14px]" : "text-[14px] font-bold text-slate-500 line-through") : "text-[10px] font-bold text-slate-400 line-through"}>¥{work.price.toLocaleString("ja-JP")}</p>}
           <p title={valueComparison?.seriesLabel ?? undefined} className={`${homeLayout ? (compactMobile ? "text-lg sm:text-xl" : "text-xl") : "text-base"} font-black ${isSale ? "text-pink-500" : dark ? "text-white" : "text-slate-900"}`}>{price > 0 ? `¥${price.toLocaleString("ja-JP")}` : "価格未取得"}</p>
-          {price > 0 && <p className={`text-[10px] ${dark ? "text-zinc-500" : "text-slate-500"}`}>{priceRecordIsStale ? "価格記録時点" : "価格記録日"}：{priceRecordDate ?? "未確認"}</p>}
+          {price > 0 && priceRecordDate && <p className={`text-[10px] ${dark ? "text-zinc-500" : "text-slate-500"}`}>{priceRecordIsStale ? "価格記録時点" : "価格記録日"}：{priceRecordDate}</p>}
         </div>
         {isSale && work.sale_end_at && <SaleCountdown saleEndAt={work.sale_end_at} large={homeLayout} />}
       </div>
@@ -104,12 +104,12 @@ export default function FanzaStyleWorkCard({ work, sourcePage = "direct", itemLi
           <p className="mt-0.5 font-bold">記録最安 ¥{valueComparison.recordedLow.toLocaleString("ja-JP")} / 現在との差 {valueComparison.difference > 0 ? "+" : valueComparison.difference < 0 ? "-" : ""}¥{Math.abs(valueComparison.difference).toLocaleString("ja-JP")}</p>
         </> : <p>記録上の最安値データなし</p>}
       </div>}
-      {recordedLow && recordDateLabel(recordedLow.date) && <div className={`mt-2 rounded-lg px-2 py-1.5 ${homeLayout ? "text-[13px]" : "text-[10px]"} font-black ${dark ? "bg-zinc-800 text-zinc-300" : "bg-emerald-50 text-emerald-800"}`}>
+      {recordedLow && recordedHistoryCount >= 2 && recordDateLabel(recordedLow.date) && <div className={`mt-2 rounded-lg px-2 py-1.5 ${homeLayout ? "text-[13px]" : "text-[10px]"} font-black ${dark ? "bg-zinc-800 text-zinc-300" : "bg-emerald-50 text-emerald-800"}`}>
         <p>記録最安値 ¥{recordedLow.price.toLocaleString("ja-JP")} / {recordDateLabel(recordedLow.date)}</p>
         <p className="mt-0.5 font-bold">{price === recordedLow.price ? "現在価格は記録最安値" : price < recordedLow.price ? "現在価格が記録を更新" : `記録最安値との差 +¥${(price - recordedLow.price).toLocaleString("ja-JP")}`}</p>
       </div>}
       <div className={`mt-2 flex min-h-5 items-center justify-between ${homeLayout ? "text-[13px]" : "text-[11px]"} font-bold ${dark ? "text-zinc-500" : "text-slate-500"}`}><span className="text-amber-500">★ {work.review_average > 0 ? work.review_average.toFixed(1) : "-"}</span><span>({work.review_count ?? 0})</span></div>
-      {showDecisionChart && chart ? <div className="mt-2 rounded-lg border border-slate-100 bg-slate-50 px-2 py-1"><MiniPriceHistoryChart {...chart} variant={homeLayout ? "main" : "compact"} /></div> : showChart && chart && <p className="mt-2 rounded-lg bg-emerald-50 px-2 py-1.5 text-[11px] font-bold text-emerald-800">最安 ¥{chart.lowPrice.toLocaleString("ja-JP")} ・ {historyHasPriceChange ? "価格変動あり" : price === chart.lowPrice ? "現在価格が記録最安" : "価格変動なし"}</p>}
+      {showDecisionChart && chart ? <div className="mt-2 rounded-lg border border-slate-100 bg-slate-50 px-2 py-1"><MiniPriceHistoryChart {...chart} variant={homeLayout ? "main" : "compact"} /></div> : showChart && chart && recordedHistoryCount >= 2 && <p className="mt-2 rounded-lg bg-emerald-50 px-2 py-1.5 text-[11px] font-bold text-emerald-800">最安 ¥{chart.lowPrice.toLocaleString("ja-JP")} ・ {historyHasPriceChange ? "価格変動あり" : price === chart.lowPrice ? "現在価格が記録最安" : "価格変動なし"}</p>}
       <div className="mt-auto flex flex-col gap-1.5 pt-2"><>{work.affiliate_url ? <AffiliateLink href={work.affiliate_url} workId={work.id} placement="listing-card" sourcePage={sourcePage} className={`flex min-h-9 w-full items-center justify-center rounded-lg bg-pink-600 px-2 ${homeLayout ? "text-[13px]" : "text-[11px]"} font-black text-white hover:bg-pink-700`}>FANZAで見る</AffiliateLink> : <span className={`flex min-h-9 w-full items-center justify-center rounded-lg px-2 ${homeLayout ? "text-[13px]" : "text-[11px]"} font-black ${dark ? "bg-zinc-800 text-zinc-500" : "bg-slate-100 text-slate-400"}`}>FANZAで見る</span>}</><TrackedWorkLink href={workDetailHref(work.id, sourcePage)} workId={work.id} title={work.title} itemListName={selectionListName} index={rank} className={`flex min-h-8 w-full items-center justify-center rounded-lg border px-2 ${homeLayout ? "text-[13px]" : "text-[10px]"} font-black ${dark ? "border-zinc-700 text-zinc-300 hover:bg-zinc-800" : "border-pink-200 text-pink-700 hover:bg-pink-50"}`}>詳細を見る</TrackedWorkLink></div>
     </article>
   );

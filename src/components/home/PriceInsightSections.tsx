@@ -12,10 +12,11 @@ export default function PriceInsightSections({
   amateurCards: FanzaAmateurHomeCard[];
   activeCampaign?: SaleValueCampaign | null;
 }) {
+  if (regularCandidates.length === 0 && amateurCards.length === 0 && !activeCampaign) return null;
   return (
     <section className="bg-slate-50 py-16">
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
-        <PriceInsightTabSections regularCandidates={regularCandidates} regularRows={regularRows} amateurCards={amateurCards} />
+        {(regularCandidates.length > 0 || amateurCards.length > 0) && <PriceInsightTabSections regularCandidates={regularCandidates} regularRows={regularRows} amateurCards={amateurCards} />}
         {activeCampaign && <div className="mt-16"><SaleValueCampaignBanner campaign={activeCampaign} /></div>}
       </div>
     </section>

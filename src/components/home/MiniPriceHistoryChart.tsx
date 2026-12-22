@@ -131,7 +131,6 @@ export default function MiniPriceHistoryChart({
           strokeWidth="1"
           opacity="0.75"
         />
-        {geometry.areaPath && <path d={geometry.areaPath} fill="#ec4899" opacity="0.07" />}
         {geometry.stepPath && (
           <path
             d={geometry.stepPath}
