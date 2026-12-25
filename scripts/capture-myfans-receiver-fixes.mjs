@@ -1,22 +1,34 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { chromium } from "playwright-core";
 
-const outputDir = process.argv[2] ?? "C:\\Users\\DELL\\receiver-loop9-2026-12-22\\qa-captures";
+const outputDir = process.argv[2] ?? "qa-captures-bundle1";
 const baseUrl = process.argv[3] ?? "http://127.0.0.1:3222";
 const topOnly = process.argv.includes("--top-only");
+const creatorIdsFilter = process.argv.find((arg) => arg.startsWith("--creator-ids="))?.slice("--creator-ids=".length).split(",").filter(Boolean) ?? [];
 const prefix = process.argv.includes("--before") ? "before-" : "after-";
 const browserPath = process.env.MYFANS_QA_BROWSER ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
+await fs.access(path.resolve(".env.local"));
+const readonlyRunner = "C:\\Users\\DELL\\AppData\\Local\\HakkutsuLAB\\supabase-readonly-runner\\readonly-query.js";
+const rosterOutput = execFileSync(process.execPath, [readonlyRunner], {
+  input: "SELECT id, myfans_url, is_active FROM myfans_creators WHERE is_active = true AND (roster_role = 'primary16' OR id IN (67, 429, 434)) ORDER BY id",
+  encoding: "utf8",
+  maxBuffer: 4 * 1024 * 1024,
+});
+const liveCreators = JSON.parse(rosterOutput).rows
+  .filter((creator) => !new URL(creator.myfans_url).pathname.toLowerCase().includes("maskdehame"))
+  .sort((a, b) => a.id - b.id);
 const pages = [
-  { slug: "myfans", route: "/myfans?__localPreview=1", hero: "main video" },
-  { slug: "yano-airi", route: "/myfans/creators/airi_yanooo?__localPreview=1", hero: "main video" },
-  { slug: "mito-akane", route: "/myfans/creators/mitoakane?__localPreview=1", hero: "main video" },
+  { slug: "myfans", route: "/myfans", hero: "[aria-labelledby='myfans-title'] img:not(.v4VideoBackdrop), [aria-labelledby='myfans-title'] video" },
+  ...liveCreators.map((creator) => {
+    const handle = new URL(creator.myfans_url).pathname.split("/").filter(Boolean).at(-1);
+    return { slug: `creator-${creator.id}-${handle}`, route: `/myfans/creators/${encodeURIComponent(handle)}`, hero: "main video" };
+  }),
 ];
-const selectedPages = topOnly ? pages.slice(0, 1) : pages;
-
-if (process.env.MYFANS_LOCAL_QA_PREVIEW !== "1") {
-  throw new Error("Set MYFANS_LOCAL_QA_PREVIEW=1 before local captures.");
-}
+const selectedPages = topOnly ? pages.slice(0, 1) : creatorIdsFilter.length
+  ? pages.filter((page, index) => index === 0 || creatorIdsFilter.some((creatorId) => page.slug.startsWith(`creator-${creatorId}-`)))
+  : pages;
 
 await fs.mkdir(outputDir, { recursive: true });
 const captureLogPath = path.join(outputDir, `${prefix}capture-results.jsonl`);
@@ -106,19 +118,49 @@ try {
       return { cardCount: section?.querySelectorAll('[class*="v4WorkGrid"] > [class*="v4WorkCard"], [class*="v4TopShelfSlots"] > article, [class*="v4TopTitleList"] > li').length ?? 0, linkCount: anchors.length, collapsedLinkCount: details.reduce((sum, item) => sum + item.querySelectorAll(":scope > div a[href]").length, 0), detailsCount: details.length };
     });
     const workCardHeights = await page.locator('[class*="v4WorkGrid"] > [class*="v4WorkCard"]').evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().height)));
-    const priceAudit = pageSpec.slug === "yano-airi"
+    const matrix = page.locator("#plan-work-matrix-title").locator("xpath=ancestor::section[1]");
+    const matrixAudit = await matrix.count() ? await matrix.evaluate((section) => {
+      const rows = [...section.querySelectorAll("tbody tr")];
+      const text = section.innerText;
+      return {
+        workRows: rows.length,
+        recordCountLabel: section.querySelector(".v4SectionHead span")?.textContent?.trim() ?? "",
+        observationDayLabels: [...section.querySelectorAll("p")].map((item) => item.innerText.trim()).filter((label) => label.includes("\u89b3\u6e2c\u65e5\u3054\u3068\u306e\u884c\u6570")),
+        unobservedCells: [...section.querySelectorAll("td")].filter((cell) => cell.innerText.includes("未観測")).length,
+        channelOnlyRows: rows.filter((row) => [...row.querySelectorAll('[class*="v4MihoudaiBadge"]')].some((badge) => badge.textContent?.includes("見放題chのみ"))).length,
+        channelAndPlanRows: rows.filter((row) => [...row.querySelectorAll('[class*="v4MihoudaiBadge"]')].some((badge) => badge.textContent?.includes("他プランにも収録"))).length,
+        forbiddenTerms: ["含まれない", "対象外"].filter((term) => text.includes(term)),
+      };
+    }) : null;
+    const isMai = pageSpec.route.includes("hentaicouplejp");
+    const isYano = pageSpec.route.includes("airi_yanooo");
+    const isMito = pageSpec.route.includes("mitoakane");
+    const priceAudit = isYano
       ? await page.locator("#plan-tiers-title").locator("xpath=ancestor::section[1]").innerText().then((text) => ({ hasZeroPrice: /[¥￥]\s*0(?:\/月|\b)/.test(text), hasUnrecorded: /未記録|記録なし/.test(text) }))
       : null;
     await page.waitForTimeout(700);
     await page.screenshot({ path: path.join(outputDir, `${prefix}${pageSpec.slug}-desktop-1440.png`), fullPage: true, animations: "disabled" });
-    if (pageSpec.slug === "yano-airi") {
+    if ((isMai || isYano) && matrixAudit) {
+      await matrix.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(outputDir, `${prefix}${pageSpec.slug}-plan-matrix-desktop-1440.png`), clip: await matrix.boundingBox(), animations: "disabled" });
+    }
+    if (pageSpec.slug === "myfans") {
+      for (const [selector, name] of [["#creator-list", "creator-cards"], ["[aria-labelledby=cross-sale-title]", "cross-creator-sales"], ["#price-change-title", "price-records"], ["[aria-labelledby=christmas-sale-title]", "christmas-sale"]]) {
+        const target = page.locator(selector).first();
+        if (await target.count()) {
+          await target.scrollIntoViewIfNeeded();
+          await page.screenshot({ path: path.join(outputDir, `${prefix}${name}-desktop-1440.png`), clip: await target.boundingBox(), animations: "disabled" });
+        }
+      }
+    }
+    if (isYano) {
       const planTiers = page.locator("#plan-tiers-title").locator("xpath=ancestor::section[1]");
       if (await planTiers.count()) {
         await planTiers.scrollIntoViewIfNeeded();
         await page.screenshot({ path: path.join(outputDir, `${prefix}yano-airi-plan-tiers-desktop-1440.png`), clip: await planTiers.boundingBox(), animations: "disabled" });
       }
     }
-    if (pageSpec.slug === "yano-airi" || pageSpec.slug === "mito-akane") {
+    if (isYano || isMito) {
       const singleItems = page.locator("section").filter({ has: page.getByRole("heading", { name: "単品作品の価格" }) }).first();
       if (await singleItems.count()) {
         await singleItems.scrollIntoViewIfNeeded();
@@ -140,7 +182,8 @@ try {
     const hero = page.locator(pageSpec.hero).first();
     let frameResult = { status: "no-hero-video" };
     if (!topOnly && await hero.count()) {
-      frameResult = await hero.evaluate(async (video) => {
+      const isVideoHero = await hero.evaluate((element) => element instanceof HTMLVideoElement);
+      frameResult = isVideoHero ? await hero.evaluate(async (video) => {
         video.muted = true;
         video.playsInline = true;
         try { await video.play(); } catch {}
@@ -159,11 +202,22 @@ try {
           });
         } catch {}
         return { status: video.videoWidth > 0 ? "decoded" : "poster-or-unavailable", width: video.videoWidth, height: video.videoHeight, currentTime: video.currentTime, poster: video.poster };
-      });
+      }) : await hero.evaluate((image) => ({
+        status: image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0 ? "decoded-static-image" : "static-image-unavailable",
+        width: image instanceof HTMLImageElement ? image.naturalWidth : 0,
+        height: image instanceof HTMLImageElement ? image.naturalHeight : 0,
+        src: image instanceof HTMLImageElement ? image.currentSrc : "",
+      }));
       await hero.scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(outputDir, `${prefix}${pageSpec.slug}-desktop-hero0.png`), clip: await hero.boundingBox(), animations: "disabled" });
     }
-    const captureResult = { page: pageSpec.slug, status: response.status(), shelfLayouts, visualCards, seriesDetailsAudit, singleSeriesAudit, workCardHeights, singleWorksMode: pageSpec.slug === "myfans" ? (visualCards.singleWorks.textOnlyCount === visualCards.singleWorks.cardCount ? "title-list" : "visual-cards") : (visualCards.creatorSingleWorks.textOnlyCount === visualCards.creatorSingleWorks.cardCount ? "title-led-text-cards" : "visual-cards"), priceAudit, imageCount: imageResults.length, imageFailures: imageResults.filter((image) => !image.ok).map((image) => image.src), blockedNonGetRequestCount, blockedNonGetMethods, frameResult };
+    const captureResult = { page: pageSpec.slug, status: response.status(), viewportSizes: [1440, 390], dataSource: "normal runtime with direct read-only DB reads",
+      databaseCreatorCount: liveCreators.length,
+      shelfLayouts, visualCards, seriesDetailsAudit, singleSeriesAudit, workCardHeights,
+      matrixAudit,
+      singleWorksMode: pageSpec.slug === "myfans" ? (visualCards.singleWorks.textOnlyCount === visualCards.singleWorks.cardCount ? "title-list" : "visual-cards") : (visualCards.creatorSingleWorks.textOnlyCount === visualCards.creatorSingleWorks.cardCount ? "title-led-text-cards" : "visual-cards"),
+      priceAudit, imageCount: imageResults.length, imageFailures: imageResults.filter((image) => !image.ok).map((image) => image.src),
+      blockedNonGetRequestCount, blockedNonGetMethods, frameResult };
     console.log(JSON.stringify(captureResult));
     await fs.appendFile(captureLogPath, `${JSON.stringify(captureResult)}\n`, "utf8");
     await page.close();

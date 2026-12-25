@@ -1,6 +1,57 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { activeMyfansSaleCampaign, confirmedWorkPriceDrops, groupMyfansSeriesWorks, myfansDisplayWorkTitle, planData, priceAndSaleSignals, selectMyfansSingleWorkShelf, selectMyfansYearEndSaleWorks, visibleMyfansChristmasSaleWorks } from "./myfansPublic.ts";
+import { activeMyfansSaleCampaign, buildMyfansWorkPlanMatrix, confirmedWorkPriceDrops, diversifyMyfansPriceSignals, diversifyMyfansYearEndSaleWorks, groupMyfansSeriesWorks, highlightMyfansPlanPriceHistory, myfansDisplayWorkTitle, planData, planPriceHistory, priceAndSaleSignals, selectMyfansSingleWorkShelf, selectMyfansYearEndSaleWorks, visibleMyfansChristmasSaleWorks } from "./myfansPublic.ts";
+
+test("work plan matrix preserves observed plans, channel-only rows, and marks missing mappings as unobserved", () => {
+  const works = [
+    { external_work_key: "work-a", title: "A", snapshot_date: "2026-12-22" },
+    { external_work_key: "work-b", title: "B", snapshot_date: "2026-12-22" },
+    { external_work_key: "work-c", title: "C", snapshot_date: "2026-12-22" },
+  ] as never[];
+  const inclusions = [
+    { creator_id: 198, external_work_key: "work-a", plan_name: "Basic", plan_monthly_price: 1200, is_mihoudai_channel: false, observed_at: "2026-12-22T13:00:00Z" },
+    { creator_id: 198, external_work_key: "work-a", plan_name: "見放題ch", plan_monthly_price: 500, is_mihoudai_channel: true, observed_at: "2026-12-22T13:00:00Z" },
+    { creator_id: 198, external_work_key: "work-b", plan_name: "見放題ch", plan_monthly_price: 500, is_mihoudai_channel: true, observed_at: "2026-12-22T13:00:00Z" },
+  ];
+  const matrix = buildMyfansWorkPlanMatrix(works as never, inclusions);
+
+  assert.equal(matrix.recordCount, 3);
+  assert.deepEqual(matrix.planNames, ["Basic"]);
+  assert.equal(matrix.rows[0].plans.get("Basic")?.[0].plan_monthly_price, 1200);
+  assert.equal(matrix.rows[0].mihoudai.length, 1);
+  assert.equal(matrix.rows[1].plans.get("Basic")?.length, 0);
+  assert.equal(matrix.rows[1].mihoudai.length, 1);
+  assert.equal(matrix.rows[2].plans.get("Basic")?.length, 0);
+  assert.equal(matrix.rows[2].mihoudai.length, 0);
+  assert.deepEqual(matrix.observationDays, [{ date: "2026-12-22", count: 3 }]);
+});
+
+test("planPriceHistory groups recorded monthly starting prices by plan and skips failed captures", () => {
+  const data = {
+    creatorSnapshots: [
+      { creator_id: 7, snapshot_date: "2026-12-20", capture_status: "success", plan_composition: { plans: [{ name: "Plan A", displayed_price: "¥ 1,200 ~ / 月" }] } },
+      { creator_id: 7, snapshot_date: "2026-12-21", capture_status: "failed", plan_composition: { plans: [{ name: "Plan A", displayed_price: "¥ 900 / 月" }] } },
+      { creator_id: 7, snapshot_date: "2026-12-22", capture_status: "partial", plan_composition: { plans: [{ name: "Plan A", displayed_price: "¥1,200/月" }, { name: "Plan B", displayed_price: "¥ 0 / 月" }] } },
+    ],
+  } as unknown as Parameters<typeof planPriceHistory>[0];
+
+  assert.deepEqual(planPriceHistory(data, 7), [
+    { name: "Plan A", observations: [{ date: "2026-12-20", price: 1200 }, { date: "2026-12-22", price: 1200 }] },
+    { name: "Plan B", observations: [{ date: "2026-12-22", price: 0 }] },
+  ]);
+});
+
+test("plan price history highlights recent changes before large historical differences", () => {
+  const entries = [
+    { creatorId: 1, creatorName: "A", handle: "a", name: "large historical change", observations: [{ date: "2026-12-01", price: 5000 }, { date: "2026-12-20", price: 1000 }, { date: "2026-12-22", price: 1000 }] },
+    { creatorId: 2, creatorName: "B", handle: "b", name: "recent move", observations: [{ date: "2026-12-01", price: 2000 }, { date: "2026-12-20", price: 2000 }, { date: "2026-12-22", price: 2500 }] },
+    { creatorId: 3, creatorName: "C", handle: "c", name: "stable", observations: [{ date: "2026-12-02", price: 3000 }, { date: "2026-12-22", price: 3000 }] },
+  ];
+  const result = highlightMyfansPlanPriceHistory(entries, 2);
+  assert.deepEqual(result.map((entry) => entry.name), ["recent move", "large historical change"]);
+  assert.equal(result[0].recentChange, 500);
+  assert.equal(result[1].change, -4000);
+});
 
 test("planData reads the recommended price and included count from current nested snapshots", () => {
   const plan = planData({
@@ -112,7 +163,7 @@ test("TOP price signals group same creator titles and prefer the recorded price 
       ...Array.from({ length: 12 }, (_, index) => work(`sale-${index}`, `別タイトル${index}`, "2026-12-21", 1200, index + 5)),
     ],
   });
-  assert.equal(signals.length, 12);
+  assert.equal(signals.length, 2);
   const groupedTitleSignals = signals.filter((signal) => signal.title === "同じ表示タイトル");
   assert.equal(groupedTitleSignals.length, 1);
   assert.equal(groupedTitleSignals[0].signal, "price_drop");
@@ -142,6 +193,23 @@ test("TOP confirms only a three day drop and uses the earliest recorded price", 
   assert.equal(signals[0].previousPrice! - signals[0].price!, 800);
 });
 
+test("TOP price records collapse matching title and price movement rows", () => {
+  const work = (key: string, date: string, price: number, id: number) => ({
+    id, creator_id: 27, external_work_key: key, title: "Same Title", snapshot_date: date, work_url: "", price,
+    is_on_sale: false, view_count: null, likes_count: null, saves_count: null, field_notes: null, capture_status: "success" as const,
+  });
+  const signals = priceAndSaleSignals({
+    creators: [], creatorSnapshots: [], workAffiliateLinks: [], gachaSnapshots: [], assets: [],
+    captureRuns: [{ creator_id: 27, snapshot_date: "2026-12-21", status: "success", discovered_works: 2, recorded_works: 2, observed_at: "2026-12-21T00:00:00Z" }],
+    workSnapshots: [
+      work("a", "2026-12-19", 5000, 1), work("a", "2026-12-20", 4200, 2), work("a", "2026-12-21", 4200, 3),
+      work("b", "2026-12-19", 5000, 4), work("b", "2026-12-20", 4200, 5), work("b", "2026-12-21", 4200, 6),
+    ],
+  });
+  assert.equal(signals.length, 1);
+  assert.equal(signals[0].sameTitleCount, 2);
+});
+
 test("TOP chooses the newest non-failed run and ignores rows after its date", () => {
   const creator = { id: 27, display_name: "Creator", myfans_url: "https://myfans.jp/creator", affiliate_profile_url: "", genre: "", is_active: true, roster_role: null };
   const work = (date: string, price: number, id: number) => ({
@@ -169,6 +237,38 @@ test("sale campaign dates select Christmas and year-end shelf periods without re
   assert.equal(activeMyfansSaleCampaign(new Date("2026-12-28T09:00:00Z")), "yearEnd");
   assert.equal(activeMyfansSaleCampaign(new Date("2027-01-04T00:00:00+09:00")), null);
   assert.deepEqual(visibleMyfansChristmasSaleWorks([], new Date("2026-12-28T18:00:00+09:00")), []);
+});
+
+test("Christmas shelf keeps every recorded eligible item throughout the campaign", () => {
+  const works = ["first-wave", "second-wave", "later-wave"].map((post_id, index) => ({
+    post_id, title: post_id, creator_name: "Creator", price: 100 as const,
+    snapshot_date: `2026-12-${21 + index}`, affiliate_url: `https://example.test/${post_id}`,
+  }));
+  assert.equal(visibleMyfansChristmasSaleWorks(works, new Date("2026-12-23T12:00:00+09:00")).length, 3);
+});
+
+test("price record selection caps creator and price-band concentration without inventing rows", () => {
+  const signals = [
+    ...Array.from({ length: 12 }, (_, index) => ({ creator_id: 23, price: 3980, signal: "price_drop" as const, snapshot_date: `2026-12-${String(22 - index % 3).padStart(2, "0")}` })),
+    { creator_id: 24, price: 1200, signal: "price_drop" as const, snapshot_date: "2026-12-20" },
+    { creator_id: 25, price: 6800, signal: "price_drop" as const, snapshot_date: "2026-12-19" },
+    { creator_id: 26, price: 12500, signal: "sale" as const, snapshot_date: "2026-12-18" },
+  ];
+  const selected = diversifyMyfansPriceSignals(signals, 12);
+  assert.equal(selected.length, 7);
+  assert.ok(new Set(selected.map((item) => item.creator_id)).size > 1);
+  assert.ok(selected.filter((item) => item.creator_id === 23).length <= 4);
+  assert.ok(selected.every((item) => signals.includes(item)));
+});
+
+test("year-end sale shelf shows at most four works per creator in twelve slots", () => {
+  const works = [
+    ...Array.from({ length: 12 }, (_, index) => ({ creator_name: "A", snapshot_date: `2026-12-${String(28 - index).padStart(2, "0")}` })),
+    ...Array.from({ length: 8 }, (_, index) => ({ creator_name: `B${index % 2}`, snapshot_date: `2026-12-${String(20 - index).padStart(2, "0")}` })),
+  ];
+  const selected = diversifyMyfansYearEndSaleWorks(works);
+  assert.equal(selected.length, 12);
+  assert.ok(selected.filter((work) => work.creator_name === "A").length <= 4);
 });
 
 test("year-end selector compares the last pre-window recorded price with the latest price and keeps the all-time low", () => {

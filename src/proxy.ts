@@ -14,6 +14,7 @@ const PUBLIC_API_PATHS = new Set([
   "/api/amateur",
   "/api/guide-affiliate-click",
   "/api/push/subscribe",
+  "/api/myfans/recorded-work-image",
   "/api/revalidate",
   "/api/work-page-view",
 ]);

@@ -1,0 +1,62 @@
+﻿[
+    {
+        "name":  "test:myfans-public-copy",
+        "exitCode":  0
+    },
+    {
+        "name":  "test:myfans-daily-transaction",
+        "exitCode":  0
+    },
+    {
+        "name":  "test:myfans-persistence",
+        "exitCode":  0
+    },
+    {
+        "name":  "test:myfans-source-text",
+        "exitCode":  0
+    },
+    {
+        "name":  "test:myfans-growth-loop",
+        "exitCode":  0
+    },
+    {
+        "name":  "test:bijyo-trim-video-store",
+        "exitCode":  0
+    },
+    {
+        "name":  "test:myfans-account-scope",
+        "exitCode":  0
+    },
+    {
+        "name":  "test:myfans-market-winner-ui",
+        "exitCode":  0
+    },
+    {
+        "name":  "test:x-growth-semantic-diversity",
+        "exitCode":  0
+    },
+    {
+        "name":  "test:scheduled-update",
+        "exitCode":  0
+    },
+    {
+        "name":  "test:daily-0030-retry",
+        "exitCode":  0
+    },
+    {
+        "name":  "test:new-work-registration-policy",
+        "exitCode":  0
+    },
+    {
+        "name":  "test:myfans-companion",
+        "exitCode":  0
+    },
+    {
+        "name":  "test:x-growth-video-selection",
+        "exitCode":  0
+    },
+    {
+        "name":  "test:x-growth-video-candidates",
+        "exitCode":  0
+    }
+]

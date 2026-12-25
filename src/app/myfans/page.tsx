@@ -9,21 +9,21 @@ import {
   getMyfansPublicData,
   latestCaptureRun,
   latestCreatorSnapshot,
-  getMyfansChristmasSaleWorks,
   getMyfansYearEndSaleWorks,
   type MyfansChristmasSaleWork,
   selectMyfansSingleWorkShelf,
   groupMyfansSeriesWorks,
   myfansHandle,
   myfansRecentWorkUrl,
-  myfansVideoPoster,
   isMyfansChristmasSaleShelfVisible,
   activeMyfansSaleCampaign,
   myfansDisplayWorkTitle,
+  highlightMyfansPlanPriceHistory,
   visibleMyfansChristmasSaleWorks,
   pricedCreatorWorks,
+  planPriceHistory,
   priceAndSaleSignals,
-  type MyfansPublicAsset,
+  recordAgeDays,
   type MyfansPublicCreator,
   type MyfansWorkAffiliateLink,
   type MyfansWorkSnapshot,
@@ -63,23 +63,21 @@ function SeriesWorkLinks({ series, creator, links }: {
   </>;
 }
 
-function creatorPoster(creatorId: number) {
+function creatorPoster(creatorId: number, data: Awaited<ReturnType<typeof getMyfansPublicData>>) {
   const posters: Record<number, string> = {
-    27: "/myfans-posters/alain-07-asa-fella.jpg",
     194: "/myfans-posters/msr_466-representative.jpg",
-    198: "https://xxecjhacumeimkcasutj.supabase.co/storage/v1/object/public/myfans-public-media/hentaicouplejp/cd49cb22e0e2e8d22f92c8f4aac58b9888bc14b3b6d28d4ae4766422029480a9/maichan-hero-poster.jpg",
     429: "/myfans-posters/airi_yanooo-karaoke-hero-frame.jpg",
     434: "/myfans-posters/mitoakane-representative.jpg",
   };
-  return posters[creatorId];
+  if (posters[creatorId]) return posters[creatorId];
+  const creator = data.creators.find((item) => item.id === creatorId);
+  if (!creator) return undefined;
+  const handle = myfansHandle(creator).toLowerCase();
+  return data.assets.find((asset) => asset.media_type === "image"
+    && asset.asset_key.toLowerCase().startsWith(`${handle}/`))?.public_url;
 }
 
-function heroVideo(assets: MyfansPublicAsset[]) {
-  const videos = assets.filter((asset) => asset.media_type === "video");
-  const horizontalFaceFirst = videos.find((asset) => asset.asset_key.endsWith("/mito-pv-01.mp4"));
-  if (horizontalFaceFirst) return horizontalFaceFirst;
-  return videos.find((asset) => asset.asset_key.endsWith("/07-asa-fella.mp4")) ?? videos[0];
-}
+const TOP_HERO_IMAGE = "/myfans-posters/airi_yanooo-karaoke-hero-frame.jpg";
 
 function CreatorTile({ creator, data, pickup = false }: {
   creator: MyfansPublicCreator;
@@ -89,15 +87,17 @@ function CreatorTile({ creator, data, pickup = false }: {
   const snapshot = latestCreatorSnapshot(data, creator.id);
   const run = latestCaptureRun(data, creator.id);
   const planPrice = myfansPlanPriceRecord(snapshot);
+  const poster = creatorPoster(creator.id, data);
   const href = `/myfans/creators/${encodeURIComponent(myfansHandle(creator))}`;
-  return <article className={`${styles.v4CreatorTile} ${pickup ? styles.v4PickupTile : ""} ${creatorPoster(creator.id) ? "" : styles.v4TextOnlyCard}`}>
+  return <article className={`${styles.v4CreatorTile} ${pickup ? styles.v4PickupTile : ""} ${poster ? "" : styles.v4TextOnlyCard}`}>
     {pickup && <span className={styles.v4PickupBadge}>PICK UP</span>}
-    {creatorPoster(creator.id) && <img className={styles.v4PickupImage} src={creatorPoster(creator.id)} alt={`${creator.display_name}の提供プロフィール画像`} loading="lazy" />}
+    {poster && <img className={styles.v4PickupImage} src={poster} alt={`${creator.display_name}の記録済み作品画像`} loading="lazy" />}
     <div className={styles.v4TileBody}>
-      <p className={styles.v4TileAppeal}>{creator.genre.trim() ? `記録されたジャンル：${creator.genre}` : "作品一覧とプランの記録を確認できます。"}</p>
+      {!poster && <span className={styles.v4NoImageLabel}>画像は未掲載</span>}
+      <p className={styles.v4TileAppeal}>単品価格の記録：{pricedCreatorWorks(data, creator.id).length}件</p>
       <h3><Link href={href}>{creator.display_name}</Link></h3>
       {planPrice && <p className={styles.v4TilePrice}>{planPrice.label}<small>記録日：{dateLabel(planPrice.snapshotDate)}</small></p>}
-      <p className={styles.v4TileMeta}>作品記録：{dateLabel(run?.snapshot_date)}</p>
+      <p className={styles.v4TileMeta}>最終記録日：{dateLabel(run?.snapshot_date)}{run && recordAgeDays(run.snapshot_date) !== null ? `・${recordAgeDays(run.snapshot_date)}日前` : ""}</p>
       <Link className={styles.v4TileLink} href={href}>ページを見る →</Link>
     </div>
   </article>;
@@ -125,7 +125,7 @@ export default async function MyfansPage({ searchParams }: { searchParams: Promi
   const query = await searchParams;
   const localPreview = (process.env.NODE_ENV === "development" || process.env.MYFANS_LOCAL_QA_PREVIEW === "1") && query.__localPreview === "1";
   const data = localPreview ? myfansLocalPreviewData() : await getMyfansPublicData();
-  const christmasSaleWorks = localPreview ? localChristmasSaleWorks(data) : await getMyfansChristmasSaleWorks();
+  const christmasSaleWorks = localChristmasSaleWorks(data);
   const now = new Date();
   const visibleChristmasSaleWorksList = visibleMyfansChristmasSaleWorks(christmasSaleWorks, now);
   const saleCampaign = activeMyfansSaleCampaign(now);
@@ -136,8 +136,17 @@ export default async function MyfansPage({ searchParams }: { searchParams: Promi
   const pickups = ["alain", "hentaicouplejp", "msr_466"]
     .map((handle) => data.creators.find((creator) => myfansHandle(creator).toLowerCase() === handle))
     .filter((creator): creator is MyfansPublicCreator => Boolean(creator));
-  const video = heroVideo(data.assets);
   const singleWorks = selectMyfansSingleWorkShelf(pricedCreatorWorks(data), 24, 3);
+  const priceHistories = data.creators.map((creator) => ({ creator, plans: planPriceHistory(data, creator.id) })).filter(({ plans }) => plans.length > 0);
+  const allPlanHistoryRows = priceHistories.flatMap(({ creator, plans }) => plans.map((plan) => ({
+    creatorId: creator.id,
+    creatorName: creator.display_name,
+    handle: myfansHandle(creator),
+    ...plan,
+  })));
+  const highlightedPlanHistories = highlightMyfansPlanPriceHistory(allPlanHistoryRows, 5);
+  const highlightedKeys = new Set(highlightedPlanHistories.map((entry) => `${entry.creatorId}:${entry.name}`));
+  const remainingPlanHistories = allPlanHistoryRows.filter((entry) => !highlightedKeys.has(`${entry.creatorId}:${entry.name}`));
   const creatorPlanPrices = data.creators
     .map((creator) => myfansPlanPriceRecord(latestCreatorSnapshot(data, creator.id)))
     .map((price) => {
@@ -151,15 +160,18 @@ export default async function MyfansPage({ searchParams }: { searchParams: Promi
     { title: "¥6,001〜", test: (value: number) => value > 6000 },
   ].map((band) => ({ ...band, count: creatorPlanPrices.filter((price) => band.test(price)).length }));
   const signals = priceAndSaleSignals(data);
+  const crossSales = [...signals]
+    .filter((work) => work.price !== null)
+    .sort((a, b) => (a.price ?? Number.MAX_SAFE_INTEGER) - (b.price ?? Number.MAX_SAFE_INTEGER));
   const signalCreators = new Map(data.creators.map((creator) => [creator.id, creator]));
-  const signalsTitleList = shouldUseMyfansTitleList(signals.map((signal) => creatorPoster(signal.creator_id)));
+  const signalsTitleList = shouldUseMyfansTitleList(signals.map((signal) => creatorPoster(signal.creator_id, data)));
   const totalCreators = data.creators.length;
   const singleWorkShelf = singleWorks.slice(0, 24);
   const singleWorkGroups = groupMyfansSeriesWorks(singleWorkShelf);
   const repeatedSingleImages = shouldUseMyfansTitleList(singleWorkGroups.map(({ representative }) => {
     const creator = data.creators.find((item) => item.id === representative.creator_id);
-    return creator ? creatorPoster(creator.id) : undefined;
-  })) || singleWorkGroups.some(({ representative }) => Boolean(creatorPoster(representative.creator_id)));
+    return creator ? creatorPoster(creator.id, data) : undefined;
+  })) || singleWorkGroups.some(({ representative }) => Boolean(creatorPoster(representative.creator_id, data)));
 
   return <main className={`${styles.page} ${styles.v4TopPage}`}>
     <header className={styles.siteHeader}>
@@ -170,24 +182,30 @@ export default async function MyfansPage({ searchParams }: { searchParams: Promi
       <p className={styles.pr}>#PR</p>
       <section className={styles.v4TopHero} aria-labelledby="myfans-title">
         <div className={styles.v4TopHeroMedia}>
-          {video ? <>
-            {myfansVideoPoster(video, data.assets) && <img className={styles.v4VideoBackdrop} src={myfansVideoPoster(video, data.assets)} alt="" aria-hidden="true" />}
-            <video autoPlay muted loop playsInline preload="auto" src={video.public_url} poster={myfansVideoPoster(video, data.assets)} aria-label={video.alt_text} />
-          </>
-            : <div className={styles.v4MediaFallback}><span>プレビュー動画はありません</span></div>}
-          {video && <span className={styles.v4MediaLabel}>プレビュー ・ ミュート自動再生</span>}
+          <img className={styles.v4TopHeroImage} src={TOP_HERO_IMAGE} alt="やのあいりさんの記録済みプレビュー画像" />
         </div>
         <div className={styles.v4TopHeroBody}>
           <p className={styles.eyebrow}>MYFANS CREATOR GUIDE</p>
           <h1 id="myfans-title">myfansのクリエイターを、作品とプランの記録から探す。</h1>
-          <p>掲載する金額はプラン・作品の記録価格です。カード決済は表示額に購入手数料10%が加わります。アランの月額¥4,980は手数料込み¥5,478です。</p>
-          <div className={styles.v4TopChecks}>
-            <article><strong>実際の支払い額</strong><span>アランの12ヶ月は月¥2,988、手数料込み総額¥39,442。</span></article>
-            <article><strong>プランの閲覧範囲</strong><span>アラン「いつもの家」は記録上681件あります。</span></article>
-            <article><strong>追加契約</strong><span>プレミアム無料体験を付けたままだと2週間後に年額¥19,800が自動課金。</span></article>
-          </div>
+          <p>掲載する価格と作品情報は各クリエイターについて確認できた記録です。加入や購入の条件は各クリエイターの公式ページでご確認ください。</p>
         </div>
       </section>
+
+      {crossSales.length > 0 && <section className={styles.v4TopSection} aria-labelledby="cross-sale-title">
+        <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>CROSS CREATOR SALES</p><h2 id="cross-sale-title">割引中の単品を安い順に</h2><p className={styles.v4TopNote}>セール表示と過去の価格記録で確認できた作品です。</p></div><span>{crossSales.length}件</span></div>
+        {crossSales.length > 0 ? <ol className={styles.v4TopTitleList}>{crossSales.map((work, index) => {
+          const creator = data.creators.find((entry) => entry.id === work.creator_id);
+          if (!creator) return null;
+          return <li key={`${work.creator_id}:${work.external_work_key}`}>
+            <span className={styles.v4TitleRank}>{String(index + 1).padStart(2, "0")}</span>
+            <div className={styles.v4TitleMain}><span>{creator.display_name} ・ 記録日 {dateLabel(work.snapshot_date)}</span><strong>{myfansDisplayWorkTitle(work.title)}</strong>
+              <small>{work.previousPrice !== undefined
+                ? `¥${work.previousPrice.toLocaleString("ja-JP")} → ¥${work.price!.toLocaleString("ja-JP")}（${Math.round((1 - work.price! / work.previousPrice) * 100)}%OFF）`
+                : `セール記録・¥${work.price!.toLocaleString("ja-JP")}`}</small></div>
+            <a href={myfansRecentWorkUrl(creator, work, data.workAffiliateLinks)} target="_blank" rel="nofollow sponsored noopener noreferrer">作品ページへ ↗</a>
+          </li>;
+        })}</ol> : <p className={styles.christmasSaleEmpty}>記録内に、セール価格と比較できる過去価格の組み合わせがないため、現在表示できる作品はありません。</p>}
+      </section>}
 
       <section className={styles.v4TopSection} aria-labelledby="pickup-title">
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>PICK UP</p><h2 id="pickup-title">まず見ておきたいクリエイター</h2></div><span>{totalCreators}名を掲載</span></div>
@@ -223,8 +241,9 @@ export default async function MyfansPage({ searchParams }: { searchParams: Promi
         })}</ol> : <div className={styles.v4TopShelfSlots}>{singleWorkGroups.map(({ representative: work, works: groupWorks }) => {
           const creator = data.creators.find((item) => item.id === work.creator_id);
           if (!creator) return null;
-          return <article className={creatorPoster(creator.id) ? "" : styles.v4TopTextOnlyCard} key={`${work.creator_id}:${work.external_work_key}`}>
-            {creatorPoster(creator.id) && <img className={styles.v4WorkPoster} src={creatorPoster(creator.id)} alt={`${creator.display_name}の提供プレビュー画像`} loading="lazy" />}
+          const poster = creatorPoster(creator.id, data);
+          return <article className={poster ? "" : styles.v4TopTextOnlyCard} key={`${work.creator_id}:${work.external_work_key}`}>
+            {poster && <img className={styles.v4WorkPoster} src={poster} alt={`${creator.display_name}の記録済み作品画像`} loading="lazy" />}
             <span>{creator.display_name}</span><strong>{myfansDisplayWorkTitle(work.title)}</strong><small>¥{work.price!.toLocaleString("ja-JP")} ・ {dateLabel(work.snapshot_date)}</small>
             <SeriesWorkLinks series={groupWorks} creator={creator} links={data.workAffiliateLinks} />
           </article>;
@@ -244,6 +263,23 @@ export default async function MyfansPage({ searchParams }: { searchParams: Promi
         <div className={styles.v4CreatorGrid}>{data.creators.map((creator) => <CreatorTile key={creator.id} creator={creator} data={data} />)}</div>
       </section>
 
+      {priceHistories.length > 0 && <section className={styles.v4TopSection} aria-labelledby="plan-history-title">
+        <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>PLAN PRICE HISTORY</p><h2 id="plan-history-title">プラン価格の記録推移</h2></div><span>{priceHistories.length}名・{priceHistories.reduce((sum, entry) => sum + entry.plans.length, 0)}プラン</span></div>
+        {highlightedPlanHistories.length > 0 ? <ol className={styles.v4HighlightedPlanHistory}>{highlightedPlanHistories.map((entry) => <li key={`${entry.creatorId}:${entry.name}`}>
+          <span className={styles.v4PlanHistoryCreator}><Link href={`/myfans/creators/${encodeURIComponent(entry.handle)}#plan-price-history`}>{entry.creatorName}</Link><small>{entry.name}</small></span>
+          <strong>{`\u00a5${entry.first.price.toLocaleString("ja-JP")} \u2192 \u00a5${entry.latest.price.toLocaleString("ja-JP")}/\u6708`}</strong>
+          <small>{entry.recentChange !== 0 ? `\u76f4\u8fd1\u306e\u89b3\u6e2c\u9593\u3067${entry.recentChange > 0 ? "+" : "\u2212"}\u00a5${Math.abs(entry.recentChange).toLocaleString("ja-JP")}` : entry.change !== 0 ? `\u521d\u56de\u304b\u3089${entry.change > 0 ? "+" : "\u2212"}\u00a5${Math.abs(entry.change).toLocaleString("ja-JP")}` : "\u8a18\u9332\u671f\u9593\u4e2d\u306e\u5909\u5316\u306a\u3057"}・{dateLabel(entry.latest.date)}まで・{entry.observations.length}回</small>
+        </li>)}</ol> : <p className={styles.v4TopNote}>記録された {allPlanHistoryRows.length} プランでは、初回と最新の観測価格に差がなく、直近の観測間にも価格変化は記録されていません。</p>}
+        {remainingPlanHistories.length > 0 && <details className={styles.v4OtherPlanHistory}>
+          <summary>{highlightedPlanHistories.length > 0 ? "その他 " : ""}{remainingPlanHistories.length}プランの記録を表示</summary>
+          <ul>{remainingPlanHistories.map((entry) => {
+            const first = entry.observations[0];
+            const latest = entry.observations.at(-1)!;
+            return <li key={`${entry.creatorId}:${entry.name}`}><Link href={`/myfans/creators/${encodeURIComponent(entry.handle)}#plan-price-history`}>{entry.creatorName}・{entry.name}</Link><span>{`\u00a5${first.price.toLocaleString("ja-JP")} \u2192 \u00a5${latest.price.toLocaleString("ja-JP")}/\u6708\u30fb${entry.observations.length}\u56de`}</span></li>;
+          })}</ul>
+        </details>}
+      </section>}
+
       {signals.length > 0 && <section className={styles.v4TopSection} aria-labelledby="price-change-title">
         <div className={`${styles.v4SectionHead} ${styles.v4PriceRecordsHead}`}><div><p className={styles.eyebrow}>PRICE RECORDS</p><h2 id="price-change-title">記録で確認できたセール・値下がり</h2></div><span>記録ベース</span></div>
         {signalsTitleList ? <ol className={styles.v4TopTitleList}>{signals.map((signal, index) => {
@@ -255,8 +291,8 @@ export default async function MyfansPage({ searchParams }: { searchParams: Promi
               <span>{creator.display_name} ・ {signal.signal === "sale" ? "セール記録" : "値下がり"}</span>
               <strong>{myfansDisplayWorkTitle(signal.title)}</strong>
               {signal.previousPrice !== undefined && signal.price !== null
-                ? <small>¥{signal.previousPrice.toLocaleString("ja-JP")} → ¥{signal.price.toLocaleString("ja-JP")}（−¥{(signal.previousPrice - signal.price).toLocaleString("ja-JP")}） ・ 記録日 {dateLabel(signal.snapshot_date)}</small>
-                : signal.price !== null && <small>¥{signal.price.toLocaleString("ja-JP")} ・ 記録日 {dateLabel(signal.snapshot_date)}</small>}
+                ? <small>¥{signal.previousPrice.toLocaleString("ja-JP")} → ¥{signal.price.toLocaleString("ja-JP")}（−¥{(signal.previousPrice - signal.price).toLocaleString("ja-JP")}） ・ 記録日 {dateLabel(signal.snapshot_date)}{signal.sameTitleCount > 1 ? ` ・ 同タイトル ${signal.sameTitleCount}件` : ""}</small>
+                : signal.price !== null && <small>¥{signal.price.toLocaleString("ja-JP")} ・ 記録日 {dateLabel(signal.snapshot_date)}{signal.sameTitleCount > 1 ? ` ・ 同タイトル ${signal.sameTitleCount}件` : ""}</small>}
             </div>
             <a href={myfansRecentWorkUrl(creator, signal, data.workAffiliateLinks)} target="_blank" rel="nofollow sponsored noopener noreferrer">作品ページへ ↗</a>
           </li>;
@@ -264,13 +300,13 @@ export default async function MyfansPage({ searchParams }: { searchParams: Promi
           const creator = signalCreators.get(signal.creator_id);
           if (!creator) return null;
           return <article className={styles.signalCard} key={`${signal.external_work_key}-${signal.signal}`}>
-            {creatorPoster(creator.id) && <img className={styles.v4WorkPoster} src={creatorPoster(creator.id)} alt={`${creator.display_name}の提供プレビュー画像`} loading="lazy" />}
+            {creatorPoster(creator.id, data) && <img className={styles.v4WorkPoster} src={creatorPoster(creator.id, data)} alt={`${creator.display_name}の記録済み作品画像`} loading="lazy" />}
             <span className={signal.signal === "sale" ? styles.saleTag : styles.dropTag}>{signal.signal === "sale" ? "セール記録" : "値下がり"}</span>
             <h3><Link href={`/myfans/creators/${encodeURIComponent(myfansHandle(creator))}#${workAnchor(signal.external_work_key)}`}>{myfansDisplayWorkTitle(signal.title)}</Link></h3>
             <p>{creator.display_name} ・ {dateLabel(signal.snapshot_date)}</p>
             {signal.previousPrice !== undefined && signal.price !== null
-              ? <small className={styles.signalPriceChange}>¥{signal.previousPrice.toLocaleString("ja-JP")} → ¥{signal.price.toLocaleString("ja-JP")}（−¥{(signal.previousPrice - signal.price).toLocaleString("ja-JP")}）</small>
-              : signal.price !== null && <strong>¥{signal.price.toLocaleString("ja-JP")}</strong>}
+              ? <small className={styles.signalPriceChange}>¥{signal.previousPrice.toLocaleString("ja-JP")} → ¥{signal.price.toLocaleString("ja-JP")}（−¥{(signal.previousPrice - signal.price).toLocaleString("ja-JP")}）{signal.sameTitleCount > 1 ? ` ・ 同タイトル ${signal.sameTitleCount}件` : ""}</small>
+              : signal.price !== null && <strong>¥{signal.price.toLocaleString("ja-JP")}{signal.sameTitleCount > 1 ? ` ・ 同タイトル ${signal.sameTitleCount}件` : ""}</strong>}
             <a href={myfansRecentWorkUrl(creator, signal, data.workAffiliateLinks)} target="_blank" rel="nofollow sponsored noopener noreferrer">作品ページへ ↗</a>
           </article>;
         })}</div>}

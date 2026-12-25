@@ -1,0 +1,35 @@
+[
+  {
+    "handle": "NTR_Woman",
+    "status": 200,
+    "intro": "確認できたプラン情報と作品の記録をまとめています",
+    "expected": "確認できたプラン情報と作品の記録をまとめています",
+    "matchesExpected": true,
+    "viewportWidth": 1440,
+    "imageFailures": 0,
+    "blockedNonGetRequestCount": 0,
+    "blockedNonGetMethods": {}
+  },
+  {
+    "handle": "jukiya_erotame",
+    "status": 200,
+    "intro": "確認できたプラン情報と作品の記録をまとめています",
+    "expected": "確認できたプラン情報と作品の記録をまとめています",
+    "matchesExpected": true,
+    "viewportWidth": 1440,
+    "imageFailures": 0,
+    "blockedNonGetRequestCount": 0,
+    "blockedNonGetMethods": {}
+  },
+  {
+    "handle": "airi_yanooo",
+    "status": 200,
+    "intro": "作品のプレビューと、確認できたプラン情報をまとめています",
+    "expected": "作品のプレビューと、確認できたプラン情報をまとめています",
+    "matchesExpected": true,
+    "viewportWidth": 1440,
+    "imageFailures": 0,
+    "blockedNonGetRequestCount": 0,
+    "blockedNonGetMethods": {}
+  }
+]
