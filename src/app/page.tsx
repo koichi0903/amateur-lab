@@ -185,6 +185,17 @@ export default async function Home() {
       : fallbackFeaturedWork.price,
   } : null);
   const makerByWorkId = new Map(saleWorks.map((work) => [work.id, work.maker]));
+  const heroSalePreviewWorks = saleWorks.filter((work) => work.price > 0 && work.sale_price > 0 && work.sale_price < work.price && !reservedWorkIds.has(work.id)).slice(0, 3);
+  const homeShelfReservedIds = new Set([...reservedWorkIds, ...heroSalePreviewWorks.map((work) => work.id), ...(featuredWork ? [featuredWork.id] : [])]);
+  const uniqueHomeShelf = (items: Work[]) => items.filter((work) => {
+    if (homeShelfReservedIds.has(work.id)) return false;
+    homeShelfReservedIds.add(work.id);
+    return true;
+  });
+  const homeSaleWorks = uniqueHomeShelf(saleWorks);
+  const homeNewWorks = uniqueHomeShelf(newWorks);
+  const homeRankingWorks = uniqueHomeShelf(rankingWorks);
+  const homeVrWorks = uniqueHomeShelf(vrWorks);
   const saleCycleWorks = topCardPriceInsights
     .filter((work) => makerByWorkId.has(work.id))
     .map((work) => ({ maker: makerByWorkId.get(work.id) ?? null, work }));
@@ -198,7 +209,7 @@ export default async function Home() {
           makerCount={makerCount}
           activeCampaign={activeCampaign}
           featuredWork={featuredWork}
-          salePreviewWorks={saleWorks.filter((work) => work.price > 0 && work.sale_price > 0 && work.sale_price < work.price).slice(0, 3)}
+          salePreviewWorks={heroSalePreviewWorks}
           newUserEntry={<div className="mt-4 flex flex-wrap gap-2"><Link href="/guide/first-purchase" className="inline-flex min-h-10 items-center rounded-full border border-slate-200 bg-white px-4 text-sm font-black text-slate-900 transition hover:border-pink-300 hover:text-pink-700">初めての方へ：買い方ガイド</Link><Link href="#fanza-tv-trial" className="inline-flex min-h-10 items-center rounded-full bg-pink-600 px-4 text-sm font-black text-white transition hover:bg-pink-700">FANZA TV無料お試し</Link></div>}
         />
         <nav aria-label="女優名の五十音索引" className="mx-auto mt-4 flex max-w-[1200px] flex-wrap items-center gap-2 px-4 sm:px-6 lg:px-8">
@@ -211,13 +222,13 @@ export default async function Home() {
         <HomeActressSaleSection works={actressSaleWorks} />
         <FanzaTvTrialAffiliateCta />
         <HomeWorkCatalog
-          saleWorks={saleWorks}
+          saleWorks={homeSaleWorks}
           amateurCampaignCards={amateurCampaignCards}
-          newWorks={newWorks}
+          newWorks={homeNewWorks}
           amateurLatestCards={amateurCampaignResult.latest.slice(0, 12).map(normalizeAmateurCard)}
-          rankingWorks={rankingWorks}
+          rankingWorks={homeRankingWorks}
           amateurPopularCards={amateurPopularCards}
-          vrWorks={vrWorks}
+          vrWorks={homeVrWorks}
           priceInsights={topCardPriceInsights}
         />
         <p className="mx-auto max-w-[1200px] px-4 pb-6 text-[13px] leading-5 text-slate-500">いまの価格と過去の最安値、値動きを見比べて、買うタイミングを決められます。</p>

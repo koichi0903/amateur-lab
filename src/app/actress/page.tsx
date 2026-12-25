@@ -12,6 +12,7 @@ import { pageMetadata } from "@/lib/seo";
 import { getActressProfiles, type ActressProfile } from "@/lib/catalog/actressProfiles";
 import WorkCategorySwitch from "@/components/catalog/WorkCategorySwitch";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { getPaginationItems } from "@/lib/catalog/pagination";
 
 export const revalidate = false;
 
@@ -189,7 +190,7 @@ export default async function ActressPage({ searchParams }: { searchParams: Prom
                   <Link key={item.name} href={`/actress/${encodeURIComponent(item.name)}`} className="group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm transition hover:-translate-y-1 hover:border-pink-200 hover:shadow-lg sm:p-3">
                     <div className="relative flex items-center justify-center">
                       <div className="relative h-28 w-28 overflow-hidden rounded-xl border-2 border-slate-300 bg-white shadow-sm">
-                        <WorkImage src={profileImage || item.imageUrl} fallbackSrc={profileImage ? item.imageUrl : null} alt={`${item.name}のプロフィール画像`} sizes="112px" unoptimized className="object-cover object-[50%_25%] transition duration-300 group-hover:scale-105" />
+                        {profileImage ? <WorkImage src={profileImage} alt={`${item.name}のプロフィール画像`} sizes="112px" unoptimized className="object-cover object-[50%_25%] transition duration-300 group-hover:scale-105" /> : <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-50 to-slate-200 px-2 text-center text-xs font-bold text-slate-500">プロフィール写真未取得</div>}
                       </div>
                     </div>
                     <div className="flex flex-1 flex-col px-1 pb-1 pt-1.5">
@@ -227,7 +228,9 @@ export default async function ActressPage({ searchParams }: { searchParams: Prom
                 </Link>
               )}
               <span className="sr-only">{currentPage} / {totalPages}</span>
-              {Array.from({ length: totalPages }, (_, index) => index + 1).map((pageNumber) => (
+              {getPaginationItems(totalPages, currentPage).map((pageNumber, index) => pageNumber === "ellipsis" ? (
+                <span key={`ellipsis-${index}`} aria-hidden="true" className="px-1 text-sm text-slate-400">…</span>
+              ) : (
                 pageNumber === currentPage ? (
                   <span
                     key={pageNumber}

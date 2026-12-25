@@ -12,13 +12,13 @@ export default async function AboutPage() {
 
         <Breadcrumb
   items={[
-    { label: "🏠 TOP", href: "/" },
-    { label: "🔬 発掘LABについて" },
+    { label: "TOP", href: "/" },
+    { label: "発掘LABについて" },
   ]}
 />
 
         <h1 className="mb-4 text-5xl font-black">
-          🔬 発掘LABについて
+          発掘LABについて
         </h1>
 
         <p className="mb-10 text-xl text-gray-600">
@@ -27,7 +27,7 @@ export default async function AboutPage() {
 
         <div className="mb-8 rounded-2xl border bg-white p-8 shadow-sm">
   <h2 className="mb-4 text-3xl font-bold">
-    🔬 発掘LABとは
+    発掘LABとは
   </h2>
 
   <p className="leading-8 text-gray-700">
@@ -49,7 +49,7 @@ export default async function AboutPage() {
   
 <div className="mb-8 rounded-2xl border bg-white p-8 shadow-sm">
   <h2 className="mb-6 text-3xl font-bold">
-    📀 データについて
+    データについて
   </h2>
 
   <p className="leading-8 text-gray-700">

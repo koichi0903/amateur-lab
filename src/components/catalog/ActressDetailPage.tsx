@@ -102,7 +102,6 @@ export async function ActressDetailPage({ actressName, currentPage }: { actressN
     ? normalizedIntegratedPage.totalCount
     : summary?.count ?? ((currentPage - 1) * ENTITY_PAGE_SIZE + works.length);
   const totalPages = Math.max(1, Math.ceil(totalCount / ENTITY_PAGE_SIZE));
-  const topWork = works[0] ?? contextWorks[0];
   const actressSaleWorks = [...new Map([...works, ...contextWorks].map((work) => [work.id, work])).values()]
     .filter((work) => work.sale_price > 0 && work.price > work.sale_price &&
       (!work.sale_end_at || (Date.parse(work.sale_end_at) > Date.now())))
@@ -148,7 +147,6 @@ export async function ActressDetailPage({ actressName, currentPage }: { actressN
     : [];
   const hasMeasurements = Boolean(profile?.bust_cm || profile?.waist_cm || profile?.hip_cm);
   const profileImage = profile?.image_url_large || profile?.image_url_small || null;
-  const representativeImage = summary?.imageUrl || topWork?.image_url || null;
   const pageHref = (targetPage: number) => targetPage > 1 ? `/actress/${encodeURIComponent(actressName)}/page/${targetPage}` : `/actress/${encodeURIComponent(actressName)}`;
   const topWorkGridClass = "grid max-w-[1500px] grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6";
 
@@ -157,7 +155,7 @@ export async function ActressDetailPage({ actressName, currentPage }: { actressN
     <section className="mt-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:mt-6 sm:p-7">
       <div className="flex items-start gap-3 sm:items-center sm:gap-6">
         <div className="relative h-[72px] w-[72px] shrink-0 overflow-hidden rounded-full border-4 border-pink-600 bg-slate-100 sm:h-32 sm:w-32">
-          <WorkImage src={profileImage || representativeImage} fallbackSrc={profileImage ? representativeImage : null} alt={`${actressName}のプロフィール写真`} sizes="128px" unoptimized className="object-cover" />
+          {profileImage ? <WorkImage src={profileImage} alt={`${actressName}のプロフィール写真`} sizes="128px" unoptimized className="object-cover" /> : <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-50 to-slate-200 p-3 text-center text-xs font-bold text-slate-500">プロフィール写真未取得</div>}
         </div>
         <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-3 sm:items-center sm:gap-5">
           <div>

@@ -43,7 +43,8 @@ function SourceLink({ href, children }: { href: string; children: ReactNode }) {
 
 function Table({ headers, rows }: { headers: readonly string[]; rows: readonly (readonly string[])[] }) {
   return <div className="mt-4 overflow-x-auto rounded-md border border-slate-200 bg-white">
-    <table className="w-full min-w-[620px] border-collapse text-left text-xs leading-6">
+    <div className="divide-y divide-slate-200 md:hidden">{rows.map((row) => <section key={row[0]} className="p-3"><h3 className="font-black text-slate-950">{row[0]}</h3>{row.slice(1).map((cell, index) => <p key={`${row[0]}-${index}`} className="mt-2 text-xs leading-6 text-slate-700"><strong className="text-slate-950">{headers[index + 1]}：</strong>{cell}</p>)}</section>)}</div>
+    <table className="hidden w-full border-collapse text-left text-xs leading-6 md:table">
       <thead><tr>{headers.map((header) => <th key={header} scope="col" className="border-b border-slate-200 bg-slate-50 px-3 py-2 font-black text-slate-900">{header}</th>)}</tr></thead>
       <tbody>{rows.map((row) => <tr key={row[0]}>{row.map((cell, index) => <td key={`${row[0]}-${index}`} className={`border-b border-slate-100 px-3 py-2 align-top text-slate-700 last:border-b-0 ${index === 0 ? "font-black text-slate-900" : ""}`}>{cell}</td>)}</tr>)}</tbody>
     </table>

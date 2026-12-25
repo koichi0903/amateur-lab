@@ -138,19 +138,21 @@ function scoreBuyTiming(input: {
   discountRate: number;
   isBottomPrice: boolean;
 }) {
-  let score = 50;
+  // Keep room between good and exceptional opportunities. The former additive
+  // weights saturated at 100 for many sale items, hiding useful differences.
+  let score = 42;
 
   if (input.previousPrice && input.previousPrice > input.currentPrice) {
-    score += Math.min(24, Math.round(input.dropRate * 0.6));
+    score += Math.min(20, Math.round(input.dropRate * 0.45));
   }
 
   if (input.low90Price > 0) {
-    const nearLow = input.currentPrice <= input.low90Price ? 18 : Math.max(0, 14 - Math.round(((input.currentPrice - input.low90Price) / input.low90Price) * 100));
+    const nearLow = input.currentPrice <= input.low90Price ? 15 : Math.max(0, 12 - Math.round(((input.currentPrice - input.low90Price) / input.low90Price) * 100));
     score += nearLow;
   }
 
-  score += Math.min(14, Math.round(input.discountRate / 5));
-  if (input.isBottomPrice) score += 12;
+  score += Math.min(10, Math.round(input.discountRate / 7));
+  if (input.isBottomPrice) score += 7;
 
   return Math.max(0, Math.min(100, score));
 }

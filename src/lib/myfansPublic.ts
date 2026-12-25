@@ -249,27 +249,30 @@ export async function getMyfansChristmasSaleWorks(): Promise<MyfansChristmasSale
 
   const creatorIds = [...new Set(links.map((link) => link.creator_id))];
   const postIds = [...new Set(links.map((link) => link.post_id))];
-  const [creatorsResult, snapshotsResult] = await Promise.all([
+  const [creatorsResult, snapshotBatches] = await Promise.all([
     supabaseAdmin.from("myfans_creators")
       .select("id,display_name,myfans_url,affiliate_profile_url,genre,is_active,roster_role")
       .in("id", creatorIds)
       .eq("is_active", true),
-    supabaseAdmin.from("myfans_public_work_daily_snapshots")
-      .select("id,snapshot_date,creator_id,external_work_key,title,work_url,price,is_on_sale,view_count,likes_count,saves_count,field_notes,capture_status")
-      .in("creator_id", creatorIds)
-      .in("external_work_key", postIds)
-      .order("snapshot_date", { ascending: false })
-      .order("id", { ascending: false }),
+    Promise.all(Array.from({ length: Math.ceil(postIds.length / 50) }, (_, index) =>
+      supabaseAdmin.from("myfans_public_work_daily_snapshots")
+        .select("id,snapshot_date,creator_id,external_work_key,title,work_url,price,is_on_sale,view_count,likes_count,saves_count,field_notes,capture_status")
+        .in("creator_id", creatorIds)
+        .in("external_work_key", postIds.slice(index * 50, (index + 1) * 50))
+        .order("snapshot_date", { ascending: false })
+        .order("id", { ascending: false }),
+    )),
   ]);
   if (creatorsResult.error) throw new Error(`myfansクリエイターを読み込めません: ${creatorsResult.error.message}`);
-  if (snapshotsResult.error) throw new Error(`myfans作品記録を読み込めません: ${snapshotsResult.error.message}`);
+  const snapshotsError = snapshotBatches.find((result) => result.error)?.error;
+  if (snapshotsError) throw new Error(`myfans作品記録を読み込めません: ${snapshotsError.message}`);
 
   const creators = new Map(((creatorsResult.data ?? []) as MyfansPublicCreator[])
     .filter((creator) => !MYFANS_PUBLIC_EXCLUDED_HANDLES.has(myfansHandle(creator).toLowerCase()))
     .map((creator) => [creator.id, creator]));
   const linkByPostId = new Map(links.map((link) => [link.post_id, link]));
   const latestByPostId = new Map<string, MyfansWorkSnapshot>();
-  for (const row of (snapshotsResult.data ?? []) as MyfansWorkSnapshot[]) {
+  for (const row of snapshotBatches.flatMap((result) => (result.data ?? []) as MyfansWorkSnapshot[])) {
     if (!latestByPostId.has(row.external_work_key)) latestByPostId.set(row.external_work_key, row);
   }
 

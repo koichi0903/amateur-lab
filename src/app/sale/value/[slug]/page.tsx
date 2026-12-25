@@ -182,24 +182,10 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
               <CampaignStatus key={campaign.slug} startsAt={campaign.startsAt} endsAt={campaign.endsAt} initialNow={now} />
             ) : null}
             <p className="mt-3 hidden max-w-3xl text-sm leading-7 text-slate-600 sm:block">定価からの割引率に加えて、過去の価格と現在価格を比べられます。</p>
-            <dl className="mt-2 grid grid-cols-[1.2fr_.8fr_1fr] divide-x divide-slate-200 rounded-lg border border-slate-200 bg-slate-50 text-[11px] leading-tight sm:hidden">
-              <div className="min-w-0 px-2 py-2">
-                <dt className="font-bold text-slate-500">セール期間</dt>
-                <dd className="mt-1 font-black" title={periodLabel}>{campaign.endsAtLabel ? campaign.endsAtLabel.replace(/^2026年/, "").replace("（日本時間）", "") + "まで" : campaign.endsAt ? formatCompactSaleValuePeriod(campaign.startsAt, campaign.endsAt) : "期間未確定"}</dd>
-              </div>
-              <div className="min-w-0 px-2 py-2">
-                <dt className="font-bold text-slate-500">対象件数</dt>
-                <dd className="mt-1 font-black">{rankedWorks.length.toLocaleString("ja-JP")}作品</dd>
-              </div>
-              <div className="min-w-0 px-2 py-2">
-                <dt className="font-bold text-slate-500">価格取得日</dt>
-                <dd className="mt-1 font-black">{priceDate}</dd>
-              </div>
-            </dl>
-            <dl className="mt-6 hidden gap-3 text-sm sm:grid sm:grid-cols-3">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><dt className="text-xs font-bold text-slate-500">掲載内容</dt><dd className="mt-1 font-black">{periodLabel}</dd></div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><dt className="text-xs font-bold text-slate-500">対象件数</dt><dd className="mt-1 font-black">{rankedWorks.length.toLocaleString("ja-JP")}作品</dd></div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><dt className="text-xs font-bold text-slate-500">価格取得日</dt><dd className="mt-1 font-black">{priceDate}</dd></div>
+            <dl className="mt-4 grid gap-2 text-xs sm:mt-6 sm:grid-cols-3 sm:gap-3 sm:text-sm">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 sm:rounded-xl sm:p-4"><dt className="text-xs font-bold text-slate-500">掲載内容</dt><dd className="mt-1 font-black">{periodLabel}</dd></div>
+              {status !== "ended" && <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 sm:rounded-xl sm:p-4"><dt className="text-xs font-bold text-slate-500">対象件数</dt><dd className="mt-1 font-black">{rankedWorks.length.toLocaleString("ja-JP")}作品</dd></div>}
+              {status !== "ended" && priceDate !== "取得日時不明" && <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 sm:rounded-xl sm:p-4"><dt className="text-xs font-bold text-slate-500">価格取得日</dt><dd className="mt-1 font-black">{priceDate}</dd></div>}
             </dl>
           </div>
         </section>

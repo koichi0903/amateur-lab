@@ -131,7 +131,7 @@ export default async function FanzaAmateurWorkPage({ params }: { params: Promise
             </div>
           </section>}
 
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-3"><Link href="/amateur" className="text-sm font-black text-pink-700 hover:underline">← 素人作品一覧へ戻る</Link><p className="text-xs text-slate-500">作品情報・価格はDMM APIの取得内容です。取得時刻を併記しています。</p></div>
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-3"><Link href="/" className="text-sm font-black text-pink-700 hover:underline">← 作品一覧へ戻る</Link><p className="text-xs text-slate-500">作品情報・価格はDMM APIの取得内容です。取得時刻を併記しています。</p></div>
         </div>
       </main>
     </>

@@ -233,7 +233,7 @@ export default function SwipeFeed({ initialPage }: { initialPage: FeedPage }) {
                   <span className={styles.position}>{index + 1} / {initialPage.total.toLocaleString("ja-JP")}</span>
                 </div>
                 <h2>{work.title}</h2>
-                <p className={styles.actress}>{work.actress || "出演者情報なし"}</p>
+                <p className={styles.actress}>{(() => { const names = (work.actress ?? "").split(" / ").map((name) => name.trim()).filter(Boolean); return names.length > 5 ? `${names.slice(0, 5).join(" / ")} ほか${names.length - 5}名` : names.join(" / ") || "出演者情報なし"; })()}</p>
                 <div className={styles.prices}>
                   <strong>{yen(work.sale_price)}</strong>
                   <del>通常 {yen(work.list_price ?? work.price)}</del>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import CollectionPageJsonLd from "@/app/components/CollectionPageJsonLd";
 import Header from "@/components/layout/Header";
 import { analyzerGuideArticles } from "@/lib/analyzerGuideContent";
+import { editorialGuides } from "@/lib/editorialContent";
 import { pageMetadata, SITE_URL } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
@@ -11,7 +12,7 @@ export const metadata: Metadata = pageMetadata({
   canonical: "/guides",
 });
 
-const guideCards = [
+const guideCards: Array<{ guide: { slug: string }; badge: string; title: string; description: string; href?: string }> = [
   {
     guide: analyzerGuideArticles[0],
     badge: "入門",
@@ -27,7 +28,7 @@ const guideCards = [
   {
     guide: analyzerGuideArticles[2],
     badge: "登録",
-    title: "FANZAの登録方法・始め方【画像付きで手順を解説】",
+    title: "FANZAの登録方法・始め方【手順を解説】",
     description: "FANZA（旧DMM.R18）の会員登録手順をわかりやすく解説。無料登録からコンテンツ購入まですべての流れを紹介します。",
   },
   {
@@ -42,6 +43,9 @@ const guideCards = [
     title: "FANZA VRの始め方｜VR動画とVRchの違い・対応機器を解説",
     description: "FANZA VR動画の単品購入とVRch（月額VR）の違い、対応機器、再生方法を解説します。",
   },
+  { guide: { slug: "first-purchase" }, badge: "入門", title: "初めてのFANZA購入ガイド", description: "支払い方法や単品購入、見放題を選ぶ前に確認したいポイントをまとめます。", href: "/guide/first-purchase" },
+  { guide: { slug: "compare-guide" }, badge: "比較", title: "FANZA TVと単品購入を比較｜自分に合う選び方", description: "見放題と単品購入の違いを、対象作品・契約状況・料金・視聴期限から比較します。", href: "/compare-guide" },
+  ...editorialGuides.map((guide) => ({ guide, badge: "選び方", title: guide.title, description: guide.description })),
 ] as const;
 
 export default function GuidesPage() {
@@ -53,7 +57,7 @@ export default function GuidesPage() {
           title="FANZAの使い方ガイド｜セール・登録・見放題・VR"
           description="FANZAのセールの買い時、会員登録、見放題サービス、VRの始め方をテーマ別に解説。ライブチャットなど各サービスの違いや、利用前に確認したい手順をまとめています。"
           url={`${SITE_URL}/guides`}
-          items={guideCards.map(({ guide, title }) => ({ name: title, url: `${SITE_URL}/guides/${guide.slug}` }))}
+          items={guideCards.map(({ guide, title, href }) => ({ name: title, url: `${SITE_URL}${href ?? `/guides/${guide.slug}`}` }))}
         />
         <div className="mx-auto max-w-[740px] px-4 py-6 sm:px-6 sm:py-8">
           <span className="inline-flex rounded border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-500">広告・PR</span>
@@ -64,8 +68,8 @@ export default function GuidesPage() {
           <p className="mt-2 text-sm text-slate-600">FANZAのセールの買い時、会員登録、見放題サービス、VRの始め方をテーマ別に解説。ライブチャットなど各サービスの違いや、利用前に確認したい手順をまとめています。</p>
 
           <div className="mt-8 space-y-4">
-            {guideCards.map(({ guide, badge, title, description }) => (
-              <Link key={guide.slug} href={`/guides/${guide.slug}`} className="block rounded-lg border border-slate-200 bg-white px-5 py-4 shadow-sm transition hover:border-pink-300 hover:shadow-md">
+            {guideCards.map(({ guide, badge, title, description, href }) => (
+              <Link key={guide.slug} href={href ?? `/guides/${guide.slug}`} className="block rounded-lg border border-slate-200 bg-white px-5 py-4 shadow-sm transition hover:border-pink-300 hover:shadow-md">
                 <div className="flex items-start gap-4">
                   <span className="shrink-0 rounded border border-pink-200 bg-pink-50 px-2 py-1 text-xs font-bold text-pink-600">{badge}</span>
                   <div className="min-w-0">
