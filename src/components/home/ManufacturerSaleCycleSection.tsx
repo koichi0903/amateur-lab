@@ -44,9 +44,9 @@ export default function ManufacturerSaleCycleSection({ works }: { works: CycleWo
   }
 
   const qualified = [...byMaker.entries()].flatMap(([maker, makerWorks]) => {
-    if (makerWorks.size < 2) return [];
+    if (makerWorks.size < 8) return [];
     const days = [...new Set([...makerWorks.values()].flatMap((values) => [...values]))].sort((a, b) => a - b);
-    if (days.length < 3) return [];
+    if (days.length < 6) return [];
     const intervals = days.slice(1).map((day, index) => Math.round((day - days[index]) / 86_400_000));
     const interval = median(intervals);
     if (interval == null || interval < 4 || interval > 60) return [];

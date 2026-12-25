@@ -30,7 +30,8 @@ export default function CompareGuidePage() {
         />
         <section className="border-b border-slate-200 bg-white">
           <div className="mx-auto max-w-[1100px] px-4 py-12 sm:px-6 sm:py-16">
-            <Link href="/" className="text-xs font-bold text-slate-500 hover:text-pink-600">TOP / 作品比較ガイド</Link>
+            <div className="inline-flex rounded border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-500">広告・PR</div><p className="mt-2 text-xs text-slate-600">本ページにはアフィリエイト広告が含まれる場合があります。</p>
+            <Link href="/" className="mt-4 inline-block text-xs font-bold text-slate-500 hover:text-pink-600">TOP / 作品比較ガイド</Link>
             <div className="mt-6 flex max-w-4xl items-start gap-4">
               <span className="shrink-0 rounded-2xl bg-pink-50 p-3 text-pink-600"><Scale size={30} /></span>
               <div>

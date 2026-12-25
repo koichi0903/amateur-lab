@@ -58,7 +58,7 @@ function planIncludedCount(snapshot: ReturnType<typeof latestCreatorSnapshot>) {
     ? plan.plans.map((card) => card && typeof card === "object" ? (card as Record<string, unknown>).included_count : null).find((candidate) => typeof candidate === "number")
     : null;
   const count = [planCardCount, plan.included_work_count, plan.works_count]
-    .find((candidate): candidate is number => typeof candidate === "number" && Number.isSafeInteger(candidate) && candidate > 0);
+    .find((candidate): candidate is number => typeof candidate === "number" && Number.isSafeInteger(candidate) && candidate >= 0);
   return count ?? null;
 }
 
@@ -295,7 +295,7 @@ export default async function MyfansCreatorPage({ params, searchParams }: PagePr
       {(includedCount !== null || singleSaleCount !== null) && <section className={styles.v4Section}>
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>PLAN & COST</p><h2>プランで見られる範囲</h2></div></div>
         <div className={styles.v4FactGrid}>
-          {includedCount !== null && <article><span>プランで見られる本数</span><strong>{`${includedCount.toLocaleString("ja-JP")}本`}</strong><small>プラン表示に含まれる本数</small></article>}
+          {includedCount !== null && includedCount > 0 && <article><span>プランで見られる本数</span><strong>{`${includedCount.toLocaleString("ja-JP")}本`}</strong><small>プラン表示に含まれる本数</small></article>}
           {singleSaleCount !== null && <article><span>単品販売の件数</span><strong>{singleSaleCount.toLocaleString("ja-JP")}件</strong><small>プロフィールの単品販売タブに表示された件数</small></article>}
         </div>
       </section>}
@@ -307,7 +307,8 @@ export default async function MyfansCreatorPage({ params, searchParams }: PagePr
         </article>)}</div>
       </section>}
 
-      {knownTiers?.observedPlans && <section className={styles.v4Section} aria-labelledby="plan-tiers-title">
+      {includedCount === 0 && <p className={styles.v4TierNote}>作品×プランの収録記録はまだありません。</p>}
+      {includedCount !== 0 && knownTiers?.observedPlans && <section className={styles.v4Section} aria-labelledby="plan-tiers-title">
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>PLAN PRICE TIERS</p><h2 id="plan-tiers-title">期間ごとのプラン価格</h2></div><span>実測日：{knownTiers.recordedAt}</span></div>
         {knownTiers.observedPlans.filter((plan) => isPaidMyfansPrice(plan.baseMonthly)).map((plan) => {
           const tiers = usableObservedPlanTiers(plan.tiers);
@@ -325,7 +326,7 @@ export default async function MyfansCreatorPage({ params, searchParams }: PagePr
         })}
       </section>}
 
-      {knownTiers && !knownTiers.observedPlans && <section className={styles.v4Section} aria-labelledby="plan-tiers-title">
+      {includedCount !== 0 && knownTiers && !knownTiers.observedPlans && <section className={styles.v4Section} aria-labelledby="plan-tiers-title">
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>PLAN PRICE TIERS</p><h2 id="plan-tiers-title">{knownTiers.planName}・期間ごとの価格</h2></div><span>記録日：2026年12月14日</span></div>
           <div className={`${styles.v4TierTable} ${styles.v4TierMonthlyOnly}`}>
           <div className={styles.v4TierHead}><span>期間</span><span>月あたり価格</span></div>
@@ -344,7 +345,7 @@ export default async function MyfansCreatorPage({ params, searchParams }: PagePr
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>WAYS TO JOIN</p><h2>単品とプラン、2つの入り方</h2></div></div>
         <div className={styles.v4Ways}>
           <article><h3>単品で試す</h3><strong>{singlePriceRange ? `¥${singlePriceRange.min.toLocaleString("ja-JP")}〜¥${singlePriceRange.max.toLocaleString("ja-JP")}` : "価格記録なし"}</strong><p>{singlePriceRange ? `記録済み単品${singleWorks.length}件の価格範囲。` : "作品単品の価格記録はありません。"}</p></article>
-          <article><h3>プランで見る</h3><strong>{includedCount !== null ? `${includedCount.toLocaleString("ja-JP")}件を含むプラン` : (planPrice?.label ?? "プラン価格記録なし")}</strong><p>{includedCount !== null ? "プラン記録の収録件数です。単品購入は作品ごとに別料金です。" : "記録されたプラン価格を上に掲載しています。"}</p></article>
+          <article><h3>プランで見る</h3><strong>{includedCount !== null && includedCount > 0 ? `${includedCount.toLocaleString("ja-JP")}件を含むプラン` : (planPrice?.label ?? "プラン価格記録なし")}</strong><p>{includedCount !== null && includedCount > 0 ? "プラン記録の収録件数です。単品購入は作品ごとに別料金です。" : "記録されたプラン価格を上に掲載しています。"}</p></article>
         </div>
       </section>
 
@@ -396,7 +397,7 @@ export default async function MyfansCreatorPage({ params, searchParams }: PagePr
         <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>BEFORE JOINING</p><h2>加入前に確認したいこと</h2></div></div>
         <div className={styles.v4Faq}>
           <article><h3>月々の支払い額</h3><p>{knownTiers?.observedPlans ? "階段欄には表示価格と確認できた支払い額を掲載しています。" : <>カード決済の実質額は表示価格の110%です。{knownTiers?.monthlyBaseAmount ? `1ヶ月¥${knownTiers.monthlyBaseAmount.toLocaleString("ja-JP")}なら¥${Math.round(knownTiers.monthlyBaseAmount * 1.1).toLocaleString("ja-JP")}/月。` : "上部の記録価格に10%を加えた金額です。"}</>}</p></article>
-          <article><h3>見られる範囲</h3><p>{includedCount !== null ? `記録上${includedCount.toLocaleString("ja-JP")}件がプラン対象です。` : "プラン対象件数はこのページの記録にありません。"}単品作品は各カードに価格を表示しています。</p></article>
+          <article><h3>見られる範囲</h3><p>{includedCount !== null && includedCount > 0 ? `記録上${includedCount.toLocaleString("ja-JP")}件がプラン対象です。` : "プラン対象件数はこのページの記録にありません。"}単品作品は各カードに価格を表示しています。</p></article>
           <article><h3>プラン解約後の閲覧</h3><p>通常プラン（1か月）は解約時点で投稿を閲覧できなくなり、複数か月のバンドルプランは契約満了日まで閲覧できます。単品購入やアカウント退会後の扱いは別条件です。 <a href="https://support.myfans.jp/hc/ja/articles/4414096878223-%E3%83%97%E3%83%A9%E3%83%B3%E8%A7%A3%E7%B4%84%E5%BE%8C%E3%81%AB%E3%83%97%E3%83%A9%E3%83%B3%E3%81%8C%E8%A6%8B%E3%82%89%E3%82%8C%E3%81%AA%E3%81%8F%E3%81%AA%E3%81%A3%E3%81%9F" target="_blank" rel="noopener noreferrer">myfans公式ガイド ↗</a></p></article>
         </div>
       </section>

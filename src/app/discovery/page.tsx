@@ -110,10 +110,10 @@ export default async function DiscoveryPage() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-700">
-                          埋もれ度 {work.discovery.score}/100
+                          発掘候補
                         </span>
                         <span className="rounded-full bg-pink-50 px-3 py-1 text-xs font-black text-pink-700">
-                          判断 {work.buyTiming.score}/100
+                          買い時の目安
                         </span>
                         <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-black text-slate-700">
                           {work.discovery.label}

@@ -125,23 +125,29 @@ export default function HomeWorkCatalog({
   const { filter } = useHomeCatalogFilter();
   const priceInsightsByWorkId = new Map(priceInsights.map((work) => [work.id, work]));
   const showFanza = filter !== "amateur";
-  const showAmateur = filter !== "fanza";
-  const saleEntries = filter === "all" ? mergeRanked(saleWorks, amateurCampaignCards) : filter === "amateur" ? mergeRanked([], amateurCampaignCards) : mergeRanked(saleWorks, []);
-  const newestEntries = filter === "all" ? mergeNewest(newWorks, amateurLatestCards) : filter === "amateur" ? mergeNewest([], amateurLatestCards) : mergeNewest(newWorks, []);
-  const rankingEntries = filter === "all" ? mergeRanked(rankingWorks, amateurPopularCards) : filter === "amateur" ? mergeRanked([], amateurPopularCards) : mergeRanked(rankingWorks, []);
+  const seenAmateurIds = new Set<string>();
+  const uniqueAmateurCards = (cards: FanzaAmateurHomeCard[]) => cards.filter((card) => {
+    if (seenAmateurIds.has(card.item.content_id)) return false;
+    seenAmateurIds.add(card.item.content_id);
+    return true;
+  });
+  const uniqueAmateurCampaignCards = uniqueAmateurCards(amateurCampaignCards);
+  const uniqueAmateurLatestCards = uniqueAmateurCards(amateurLatestCards);
+  const uniqueAmateurPopularCards = uniqueAmateurCards(amateurPopularCards);
+  const saleEntries = filter === "all" ? mergeRanked(saleWorks, uniqueAmateurCampaignCards) : filter === "amateur" ? mergeRanked([], uniqueAmateurCampaignCards) : mergeRanked(saleWorks, []);
+  const newestEntries = filter === "all" ? mergeNewest(newWorks, uniqueAmateurLatestCards) : filter === "amateur" ? mergeNewest([], uniqueAmateurLatestCards) : mergeNewest(newWorks, []);
+  const rankingEntries = filter === "all" ? mergeRanked(rankingWorks, uniqueAmateurPopularCards) : filter === "amateur" ? mergeRanked([], uniqueAmateurPopularCards) : mergeRanked(rankingWorks, []);
   const vrEntries = mergeRanked(vrWorks, []);
-  const allLinks = (normal: string, amateur: string): MoreLink[] => filter === "all"
-    ? [{ href: normal, label: "FANZA作品で見る" }, { href: amateur, label: "素人作品で見る" }]
-    : [{ href: filter === "amateur" ? amateur : normal, label: "もっと見る" }];
+  const allLinks = (normal: string): MoreLink[] => [{ href: normal, label: "もっと見る" }];
 
   return (
     <>
       <div className="bg-slate-900 py-3">
         <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8"><p className="text-base font-black tracking-wide text-white">{filter === "all" ? "すべての作品" : filter === "fanza" ? "FANZA作品" : "素人作品"}</p></div>
       </div>
-      <CatalogSection title="セールの人気順" eyebrow="SALE RANKING" links={allLinks("/sale?sort=popular", "/amateur/sale")} entries={saleEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-sale" showRecordedLow />
-      <CatalogSection title="新着作品" eyebrow="NEW RELEASES" links={allLinks("/new", "/amateur/search")} entries={newestEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-new" hideChart tone="white" />
-      <CatalogSection title="注目ランキング" eyebrow="RANKING" links={allLinks("/ranking", "/amateur/search?sort=rank")} entries={rankingEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-ranking" tone="white" />
+      <CatalogSection title="セールの人気順" eyebrow="SALE RANKING" links={allLinks("/sale?sort=popular")} entries={saleEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-sale" showRecordedLow />
+      <CatalogSection title="新着作品" eyebrow="NEW RELEASES" links={allLinks("/new")} entries={newestEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-new" hideChart tone="white" />
+      <CatalogSection title="注目ランキング" eyebrow="RANKING" links={allLinks("/ranking")} entries={rankingEntries} filter={filter} priceInsightsByWorkId={priceInsightsByWorkId} itemListName="home-ranking" tone="white" />
       {showFanza && (
         <CatalogSection
           title="VR人気ランキング"

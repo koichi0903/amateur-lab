@@ -3,9 +3,9 @@ import Link from "next/link";
 type WorkCategory = "fanza" | "amateur" | "actress";
 
 export default function WorkCategorySwitch({ active }: { active: WorkCategory }) {
+  if (active === "amateur") return null;
   const categories: Array<{ id: WorkCategory; href: string; label: string }> = [
     { id: "fanza", href: "/", label: "FANZA作品" },
-    { id: "amateur", href: "/amateur", label: "素人作品" },
   ];
 
   return (

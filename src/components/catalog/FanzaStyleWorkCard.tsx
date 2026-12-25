@@ -25,6 +25,7 @@ const discountRateOf = (work: Work) => work.discount_rate > 0
     ? Math.round((1 - work.sale_price / work.price) * 100)
     : 0;
 const splitValues = (value: string | null) => value?.split(" / ").map((item) => item.trim()).filter(Boolean) ?? [];
+const displayActressName = (name: string) => name === "河北彩花" || name === "河北彩伽" || name === "河北彩花（河北彩伽）" ? "河北彩花（河北彩伽）" : name;
 const recordDateLabel = (value: string) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : new Intl.DateTimeFormat("ja-JP", {
@@ -38,7 +39,7 @@ const tagsOf = (work: Work) => {
   const actresses = splitValues(work.actress);
   const genres = splitValues(work.genre);
   return actresses.length === 1
-    ? [{ label: actresses[0], href: `/actress/${encodeURIComponent(actresses[0])}` }, ...genres.slice(0, 3).map((genre) => ({ label: genre, href: `/genre/${encodeURIComponent(genre)}` }))]
+    ? [{ label: displayActressName(actresses[0]), href: `/actress/${encodeURIComponent(actresses[0])}` }, ...genres.slice(0, 3).map((genre) => ({ label: genre, href: `/genre/${encodeURIComponent(genre)}` }))]
     : genres.slice(0, 4).map((genre) => ({ label: genre, href: `/genre/${encodeURIComponent(genre)}` }));
 };
 

@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { Menu, Search, X } from "lucide-react";
 import { useState } from "react";
-import { usePathname } from "next/navigation";
 import CompareTray from "@/components/comparison/CompareTray";
 import AdvancedSearchModal from "@/components/layout/AdvancedSearchModal";
 
@@ -13,7 +12,6 @@ const primaryMenus = [
   { href: "/guides", label: "ガイド" },
   { href: "/search", label: "詳細検索" },
   { href: "/actress", label: "女優検索" },
-  { href: "/amateur", label: "素人作品" },
   { href: "/genre", label: "ジャンル検索" },
   { href: "/maker", label: "メーカー検索" },
   { href: "/personal-pick", label: "好み発掘" },
@@ -22,19 +20,8 @@ const primaryMenus = [
 export default function Header({ theme = "light" }: { theme?: "light" | "dark" }) {
   const [open, setOpen] = useState(false);
   const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
-  const pathname = usePathname();
-  const isAmateurCatalog = pathname === "/amateur" || pathname?.startsWith("/amateur/");
-  const menus = isAmateurCatalog
-    ? [
-        { href: "/amateur/sale", label: "セール" },
-        { href: "/amateur/guides", label: "ガイド" },
-        { href: "/amateur/search", label: "詳細検索" },
-        { href: "/amateur/actress", label: "女優検索" },
-        { href: "/amateur/genre", label: "ジャンル検索" },
-        { href: "/amateur/maker", label: "メーカー検索" },
-        { href: "/amateur/personal-pick", label: "好み発掘" },
-      ]
-    : primaryMenus;
+  const isAmateurCatalog = false;
+  const menus = primaryMenus;
   const isDark = theme === "dark";
 
   return (

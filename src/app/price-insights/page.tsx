@@ -140,7 +140,7 @@ export default async function PriceInsightsPage() {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="rounded-full bg-pink-50 px-3 py-1 text-xs font-black text-pink-700">
-                            判断 {work.buyScore}/100
+                            価格の目安 {work.buyScore}/100
                           </span>
                           <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-700">
                             {label}
@@ -215,7 +215,7 @@ export default async function PriceInsightsPage() {
 
                     <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
                       <p className="text-[11px] font-bold leading-5 text-slate-500">
-                        TOPと同じ買い時スコア・価格履歴で表示
+                        価格履歴と過去最安値を確認できます
                       </p>
                       <div className="flex flex-col gap-2 sm:flex-row">
                         <Link

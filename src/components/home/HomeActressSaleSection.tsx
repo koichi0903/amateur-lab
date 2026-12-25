@@ -15,13 +15,15 @@ function rankActresses(works: HomeActressSaleWork[]) {
       else byName.set(name, { name, count: 1, imageUrl: work.actress_image_urls[name] ?? null });
     }
   }
-  return [...byName.values()]
+  return [...byName.values()].filter((item) => item.count >= 3)
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "ja"))
     .slice(0, MAX_ACTRESSES);
 }
 
 export default function HomeActressSaleSection({ works }: { works: HomeActressSaleWork[] }) {
   const ranked = rankActresses(works);
+
+  if (ranked.length < 3) return null;
 
   return (
     <section className="bg-slate-50 py-16">
