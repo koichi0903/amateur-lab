@@ -29,9 +29,10 @@ On both captures, the hero featured card rendered work `/works/22079`, titled �
 
 ## Commit
 
-Recorded below after the local commit is created.
+Artifact and capture commit: `4edb55c8c7f8ff3c8ae77e4631db87fac7915110`.
 
 ## Unresolved items
 
 - The production collation example (“マジックミラーベアルームNTRエステ” at ¥250) was not present in the local rendered selection, so its production occurrence could not be reproduced or attributed here. No deploy or production operation was performed.
 - No source file changed in this task because the requested reservation is already present in the current worktree; the commit contains only this report and the two requested captures.
+
