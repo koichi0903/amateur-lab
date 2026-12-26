@@ -24,7 +24,20 @@ if (ref && ref !== "main") {
 
 let changedFiles;
 try {
-  changedFiles = execFileSync("git", ["diff", "--name-only", "HEAD^", "HEAD"], {
+  let diffBase = "HEAD^";
+  const previousSha = process.env.VERCEL_GIT_PREVIOUS_SHA;
+  if (previousSha) {
+    try {
+      execFileSync("git", ["cat-file", "-e", `${previousSha}^{commit}`], {
+        stdio: "ignore",
+      });
+      diffBase = previousSha;
+    } catch {
+      // Fall back to the previous single-commit comparison when unavailable.
+    }
+  }
+
+  changedFiles = execFileSync("git", ["diff", "--name-only", diffBase, "HEAD"], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   })
