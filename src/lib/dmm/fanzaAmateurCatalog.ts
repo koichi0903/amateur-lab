@@ -308,18 +308,30 @@ export type FanzaAmateurBrowseFilter = FanzaAmateurBrowseRuleInput & { page?: nu
 export type { FanzaAmateurBrowseSort } from "@/lib/dmm/fanzaAmateurCatalogBrowseRules";
 
 async function loadFanzaAmateurEntityContentIds(kind: "genre" | "maker", name: string) {
-  const { data, error } = await supabaseAdmin.rpc("get_fanza_amateur_entity_content_ids", {
-    p_kind: kind,
-    p_name: name,
-  });
-  if (error) throw new Error("素人作品の分類別一覧を読み込めませんでした: " + error.message);
-  return Array.isArray(data) ? data.filter((contentId): contentId is string => typeof contentId === "string") : [];
+  const data = new Set<string>();
+  const batchSize = 1_000;
+  for (let from = 0; ; from += batchSize) {
+    const { data: rows, error } = await supabaseAdmin
+      .from("fanza_amateur_works")
+      .select("content_id,iteminfo")
+      .eq("is_listed", true)
+      .order("content_id", { ascending: true })
+      .range(from, from + batchSize - 1);
+    if (error) throw new Error("素人作品の分類別一覧を読み込めませんでした: " + error.message);
+    for (const row of rows ?? []) {
+      const iteminfo = isRecord(row.iteminfo) ? row.iteminfo : {};
+      const categories = Array.isArray(iteminfo[kind]) ? iteminfo[kind] : [];
+      if (categories.some((category) => isRecord(category) && asText(category.name).trim() === name)) data.add(row.content_id);
+    }
+    if (!rows || rows.length < batchSize) break;
+  }
+  return [...data];
 }
 
 const getCachedFanzaAmateurEntityContentIds = unstable_cache(
   loadFanzaAmateurEntityContentIds,
-  ["fanza-amateur-entity-content-ids-v3"],
-  { revalidate: 86_400, tags: ["fanza-amateur-taxonomy", "fanza-amateur-catalog"] },
+  ["fanza-amateur-listed-entity-content-ids-v1"],
+  { revalidate: 300, tags: ["fanza-amateur-taxonomy", "fanza-amateur-catalog"] },
 );
 
 async function loadFanzaAmateurPerformerContentIds(name: string) {
@@ -549,7 +561,8 @@ async function loadRankedBrowseSelection(
 function createStandardFanzaAmateurBrowseRequest() {
   return supabaseAdmin
     .from("fanza_amateur_works")
-    .select("raw_item,fetched_at", { count: "exact" });
+    .select("raw_item,fetched_at", { count: "exact" })
+    .eq("is_listed", true);
 }
 
 type StandardFanzaAmateurBrowseRequest = ReturnType<typeof createStandardFanzaAmateurBrowseRequest>;
@@ -745,13 +758,52 @@ async function loadFanzaAmateurTaxonomyRows(kind: "genre" | "maker") {
     .order("work_count", { ascending: false })
     .order("name", { ascending: true });
   if (error) throw new Error(`素人作品の${kind === "genre" ? "ジャンル" : "メーカー"}を読み込めませんでした: ${error.message}`);
-  return data ?? [];
+  const listedWorks: Array<{ content_id: string; api_date: string | null; iteminfo: unknown; image_url: unknown }> = [];
+  const batchSize = 1_000;
+  for (let from = 0; ; from += batchSize) {
+    const listedResult = await supabaseAdmin
+      .from("fanza_amateur_works")
+      .select("content_id,api_date,iteminfo,image_url")
+      .eq("is_listed", true)
+      .order("content_id", { ascending: true })
+      .range(from, from + batchSize - 1);
+    if (listedResult.error) throw new Error(`Could not count listed amateur works: ${listedResult.error.message}`);
+    listedWorks.push(...(listedResult.data ?? []));
+    if (!listedResult.data || listedResult.data.length < batchSize) break;
+  }
+
+  const counts = new Map<string, { contentIds: Set<string>; imageUrl: string | null; imageDate: string | null }>();
+  for (const work of listedWorks) {
+    const iteminfo = isRecord(work.iteminfo) ? work.iteminfo : {};
+    const categories = Array.isArray(iteminfo[kind]) ? iteminfo[kind] : [];
+    const imageObject = isRecord(work.image_url) ? work.image_url : {};
+    const imageUrl = asText(imageObject.large) || asText(imageObject.small) || asText(imageObject.list) || null;
+    for (const category of categories) {
+      if (!isRecord(category)) continue;
+      const name = asText(category.name).trim();
+      if (!name) continue;
+      const aggregate = counts.get(name) ?? { contentIds: new Set<string>(), imageUrl: null, imageDate: null };
+      aggregate.contentIds.add(work.content_id);
+      if (imageUrl && (!aggregate.imageDate || (work.api_date && work.api_date > aggregate.imageDate))) {
+        aggregate.imageUrl = imageUrl;
+        aggregate.imageDate = work.api_date;
+      }
+      counts.set(name, aggregate);
+    }
+  }
+  return (data ?? [])
+    .map((row) => {
+      const aggregate = counts.get(row.name);
+      return { ...row, work_count: aggregate?.contentIds.size ?? 0, image_url: aggregate?.imageUrl ?? row.image_url, image_candidates: [] as Array<{ imageUrl: string }> };
+    })
+    .filter((row) => row.work_count > 0)
+    .sort((left, right) => right.work_count - left.work_count || left.name.localeCompare(right.name, "ja"));
 }
 
 const getCachedFanzaAmateurTaxonomyRows = unstable_cache(
   loadFanzaAmateurTaxonomyRows,
-  ["fanza-amateur-taxonomy-rows-v1"],
-  { revalidate: false, tags: ["fanza-amateur-taxonomy", "fanza-amateur-catalog"] },
+  ["fanza-amateur-listed-taxonomy-rows-v2"],
+  { revalidate: 300, tags: ["fanza-amateur-taxonomy", "fanza-amateur-catalog"] },
 );
 
 export async function getFanzaAmateurGenreNames() {

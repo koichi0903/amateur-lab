@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import CollectionPageJsonLd from "@/app/components/CollectionPageJsonLd";
 import Header from "@/components/layout/Header";
+import { FANZA_AFFILIATE_DISCLOSURE } from "@/lib/affiliateDisclosure";
 import { analyzerGuideArticles } from "@/lib/analyzerGuideContent";
 import { editorialGuides } from "@/lib/editorialContent";
 import { pageMetadata, SITE_URL } from "@/lib/seo";
@@ -61,6 +62,7 @@ export default function GuidesPage() {
         />
         <div className="mx-auto max-w-[740px] px-4 py-6 sm:px-6 sm:py-8">
           <span className="inline-flex rounded border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-500">広告・PR</span>
+          <p className="mt-2 text-xs leading-5 text-slate-600">{FANZA_AFFILIATE_DISCLOSURE}</p>
           <nav aria-label="パンくず" className="mt-5 text-xs font-bold text-slate-500">
             <Link href="/" className="hover:text-pink-600">ホーム</Link><span className="mx-2">/</span><span>ガイド</span>
           </nav>

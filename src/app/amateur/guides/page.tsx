@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import CollectionPageJsonLd from "@/app/components/CollectionPageJsonLd";
 import Header from "@/components/layout/Header";
+import { FANZA_AFFILIATE_DISCLOSURE } from "@/lib/affiliateDisclosure";
 import { redirect } from "next/navigation";
 import { analyzerGuideArticles } from "@/lib/analyzerGuideContent";
 import { pageMetadata, SITE_URL } from "@/lib/seo";
@@ -29,6 +30,7 @@ export default function AmateurGuidesPage() {
       <CollectionPageJsonLd title="FANZAガイド・使い方まとめ" description="FANZAをお得に・賢く使うためのガイド記事一覧です。" url={`${SITE_URL}/guides`} items={guideCards.map(({ guide, title }) => ({ name: title, url: `${SITE_URL}/guides/${guide.slug}` }))} />
       <div className="mx-auto max-w-[740px] px-4 py-6 sm:px-6 sm:py-8">
         <span className="inline-flex rounded border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-500">広告・PR</span>
+          <p className="mt-2 text-xs leading-5 text-slate-600">{FANZA_AFFILIATE_DISCLOSURE}</p>
         <nav aria-label="パンくず" className="mt-5 text-xs font-bold text-slate-500"><Link href="/amateur" className="hover:text-pink-600">素人作品</Link><span className="mx-2">/</span><span>ガイド</span></nav>
         <h1 className="mt-7 text-2xl font-black tracking-tight sm:text-3xl">FANZAガイド・使い方まとめ</h1>
         <p className="mt-2 text-sm text-slate-400">FANZAをお得に・賢く使うためのガイド記事一覧です。</p>

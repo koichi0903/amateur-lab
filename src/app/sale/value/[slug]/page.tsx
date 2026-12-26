@@ -179,7 +179,7 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
             {campaign.selectionMode === "current-active-sales" ? (
               <p className="mt-2 text-xs font-bold text-slate-600">開催中のセール作品を掲載しています</p>
             ) : campaign.endsAt ? (
-              <CampaignStatus key={campaign.slug} startsAt={campaign.startsAt} endsAt={campaign.endsAt} initialNow={now} />
+              <CampaignStatus key={campaign.slug} startsAt={campaign.startsAt} endsAt={campaign.endsAt} startsAtLabel={campaign.startsAtLabel} endsAtLabel={campaign.endsAtLabel ?? ""} initialNow={now} />
             ) : null}
             <p className="mt-3 hidden max-w-3xl text-sm leading-7 text-slate-600 sm:block">定価からの割引率に加えて、過去の価格と現在価格を比べられます。</p>
             <dl className="mt-4 grid gap-2 text-xs sm:mt-6 sm:grid-cols-3 sm:gap-3 sm:text-sm">
@@ -200,6 +200,8 @@ export default async function SaleValuePage({ params, searchParams }: { params: 
                 <FanzaStyleWorkCard key={work.id} work={work as unknown as Work} sourcePage="sale" itemListName={`sale-value-${campaign.slug}`} rank={(safePage - 1) * PAGE_SIZE + index + 1} valueComparison={value} />
               ))}
             </div>
+          ) : status === "ended" ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center"><p className="font-black">このセールは終了しました</p><p className="mt-2 text-sm text-slate-600">開催期間: {campaign.startsAtLabel}〜{campaign.endsAtLabel}</p><p className="mt-2 text-sm text-slate-500">この特集で比較できる価格データはありません。</p></div>
           ) : (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center"><p className="font-black">現在、価格を比べられる作品はありません</p><p className="mt-2 text-sm text-slate-500">対象作品の価格情報がそろうと、ここに表示されます。</p></div>
           )}

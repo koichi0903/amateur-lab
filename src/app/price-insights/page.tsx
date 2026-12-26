@@ -139,9 +139,6 @@ export default async function PriceInsightsPage() {
 
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-full bg-pink-50 px-3 py-1 text-xs font-black text-pink-700">
-                            価格の目安 {work.buyScore}/100
-                          </span>
                           <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-700">
                             {label}
                           </span>

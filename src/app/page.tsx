@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import Hero from "@/components/home/hero/Hero";
 import HomeWorkCatalog from "@/components/home/HomeWorkCatalog";
+import { getHomeAmateurPriceInsightContentIds } from "@/lib/homeAmateurPriceInsightIds";
 import { HomeCatalogFilterProvider, HomeWorkTabs } from "@/components/home/HomeCatalogFilter";
 import PriceInsightSections from "@/components/home/PriceInsightSections";
 import ManufacturerSaleCycleSection from "@/components/home/ManufacturerSaleCycleSection";
@@ -168,6 +169,7 @@ export default async function Home() {
     .slice(0, 5);
   for (const work of lowestUpdates) reservedWorkIds.add(work.id);
   const homePriceSignals = { lowestUpdates, priceDrops, buyTiming, dailyUpdatedWorkCount };
+  const homePriceInsightAmateurContentIds = getHomeAmateurPriceInsightContentIds(topCardPriceInsights, [...amateurCampaignResult.popular, ...amateurCampaignResult.campaign, ...amateurCampaignResult.latest].map(normalizeAmateurCard));
   const trackedWorksCount = homeStats?.total_works != null && amateurCampaignResult.totalCount > 0
     ? homeStats.total_works + amateurCampaignResult.totalCount
     : null;
@@ -175,7 +177,7 @@ export default async function Home() {
     .filter((work) => Boolean(work.image_url) && !reservedWorkIds.has(work.id))
     .sort((a, b) => b.buyScore - a.buyScore || a.id - b.id)[0] ?? null;
   const fallbackFeaturedWork = [...rankingWorks, ...saleWorks, ...newWorks, ...vrWorks]
-    .find((work) => work.image_url) ?? null;
+    .find((work) => work.image_url && !reservedWorkIds.has(work.id)) ?? null;
   const featuredWork = featuredInsightWork ?? (fallbackFeaturedWork ? {
     id: fallbackFeaturedWork.id,
     title: fallbackFeaturedWork.title,
@@ -230,6 +232,7 @@ export default async function Home() {
           amateurPopularCards={amateurPopularCards}
           vrWorks={homeVrWorks}
           priceInsights={topCardPriceInsights}
+          reservedAmateurContentIds={homePriceInsightAmateurContentIds}
         />
         <p className="mx-auto max-w-[1200px] px-4 pb-6 text-[13px] leading-5 text-slate-500">いまの価格と過去の最安値、値動きを見比べて、買うタイミングを決められます。</p>
         </HomeCatalogFilterProvider>

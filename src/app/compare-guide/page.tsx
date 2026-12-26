@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2, Scale } from "lucide-react";
 import CollectionPageJsonLd from "@/app/components/CollectionPageJsonLd";
 import Header from "@/components/layout/Header";
+import { FANZA_AFFILIATE_DISCLOSURE } from "@/lib/affiliateDisclosure";
 import { pageMetadata, SITE_URL } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
@@ -30,7 +31,7 @@ export default function CompareGuidePage() {
         />
         <section className="border-b border-slate-200 bg-white">
           <div className="mx-auto max-w-[1100px] px-4 py-12 sm:px-6 sm:py-16">
-            <div className="inline-flex rounded border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-500">広告・PR</div><p className="mt-2 text-xs text-slate-600">本ページにはアフィリエイト広告が含まれる場合があります。</p>
+            <div className="inline-flex rounded border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-500">広告・PR</div><p className="mt-2 text-xs leading-5 text-slate-600">{FANZA_AFFILIATE_DISCLOSURE}</p>
             <Link href="/" className="mt-4 inline-block text-xs font-bold text-slate-500 hover:text-pink-600">TOP / 作品比較ガイド</Link>
             <div className="mt-6 flex max-w-4xl items-start gap-4">
               <span className="shrink-0 rounded-2xl bg-pink-50 p-3 text-pink-600"><Scale size={30} /></span>

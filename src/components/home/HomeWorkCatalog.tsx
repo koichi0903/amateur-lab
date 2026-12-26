@@ -112,6 +112,7 @@ function CatalogSection({
 
 export default function HomeWorkCatalog({
   saleWorks, amateurCampaignCards, newWorks, amateurLatestCards, rankingWorks, amateurPopularCards, vrWorks, priceInsights,
+  reservedAmateurContentIds,
 }: {
   saleWorks: Work[];
   amateurCampaignCards: FanzaAmateurHomeCard[];
@@ -121,12 +122,15 @@ export default function HomeWorkCatalog({
   amateurPopularCards: FanzaAmateurHomeCard[];
   vrWorks: Work[];
   priceInsights: HomePriceInsightWork[];
+  reservedAmateurContentIds: string[];
 }) {
   const { filter } = useHomeCatalogFilter();
   const priceInsightsByWorkId = new Map(priceInsights.map((work) => [work.id, work]));
   const showFanza = filter !== "amateur";
   const seenAmateurIds = new Set<string>();
+  const reservedAmateurIds = new Set(reservedAmateurContentIds);
   const uniqueAmateurCards = (cards: FanzaAmateurHomeCard[]) => cards.filter((card) => {
+    if (reservedAmateurIds.has(card.item.content_id)) return false;
     if (seenAmateurIds.has(card.item.content_id)) return false;
     seenAmateurIds.add(card.item.content_id);
     return true;

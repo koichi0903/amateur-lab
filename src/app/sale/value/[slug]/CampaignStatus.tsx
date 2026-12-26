@@ -4,7 +4,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getSaleValueTiming, type SaleValueTiming } from "@/lib/saleValueTiming";
 
-export default function CampaignStatus({ startsAt, endsAt, initialNow }: { startsAt: string; endsAt: string; initialNow: number }) {
+export default function CampaignStatus({ startsAt, endsAt, startsAtLabel, endsAtLabel, initialNow }: {
+  startsAt: string;
+  endsAt: string;
+  startsAtLabel: string;
+  endsAtLabel: string;
+  initialNow: number;
+}) {
   const router = useRouter();
   const [now, setNow] = useState(initialNow);
   const initialStatus = getSaleValueTiming(startsAt, endsAt, initialNow).status;
@@ -19,7 +25,6 @@ export default function CampaignStatus({ startsAt, endsAt, initialNow }: { start
       setNow(stamp);
       if (status !== previousStatus) {
         previousStatus = status;
-        // Re-render the server-side prices and ordering at the boundary.
         router.refresh();
       }
     };
@@ -29,7 +34,12 @@ export default function CampaignStatus({ startsAt, endsAt, initialNow }: { start
   }, [endsAt, initialStatus, router, startsAt]);
 
   if (timing.status === "ended") {
-    return <p className="mt-1 rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-2 text-xs font-bold leading-5 text-slate-800 sm:hidden">このセールは終了しました。表示価格は現在の価格です</p>;
+    return (
+      <div role="status" className="mt-2 rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-bold leading-6 text-slate-800">
+        <p>このセールは終了しました</p>
+        <p className="mt-1 text-xs font-medium">開催期間: {startsAtLabel}〜{endsAtLabel}</p>
+      </div>
+    );
   }
   if (timing.status === "upcoming") {
     return <p className="mt-2 text-xs font-bold text-slate-600 sm:hidden">このセールは開催前です</p>;
