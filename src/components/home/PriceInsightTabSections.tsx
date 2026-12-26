@@ -166,12 +166,9 @@ function ensureAmateurMinimum(
     return next;
   }
 
-  // Prefer an unreserved amateur. If every eligible amateur was already
-  // placed in a higher-priority section, reuse the best eligible one so the
-  // visible minimum is still met; this intentional duplicate is the fallback.
-  const amateur =
-    rankedEligible.find((work) => work.channel === "amateur" && !reserved.has(work.key)) ??
-    rankedEligible.find((work) => work.channel === "amateur");
+  // Keep each work in its first row. If no unreserved amateur remains, let
+  // this row show fewer works instead of repeating an earlier one.
+  const amateur = rankedEligible.find((work) => work.channel === "amateur" && !reserved.has(work.key));
   if (!amateur) return selected;
 
   if (selected.length < visibleCount) return [...selected, amateur].sort(compare);

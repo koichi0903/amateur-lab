@@ -138,7 +138,7 @@ test("series grouping keeps same-title works from different creators separate", 
 test("work price drops require a lower price to persist on two distinct latest dates", () => {
   const base = { creator_id: 27, external_work_key: "work-1", title: "作品", work_url: "", is_on_sale: null, view_count: null, likes_count: null, saves_count: null, field_notes: null, capture_status: "success" as const };
   const create = (snapshot_date: string, price: number, id: number) => ({ ...base, snapshot_date, price, id });
-  const data = { creators: [], creatorSnapshots: [], captureRuns: [], workAffiliateLinks: [], gachaSnapshots: [], assets: [], workSnapshots: [
+  const data = { creators: [], creatorSnapshots: [], captureRuns: [], workAffiliateLinks: [], gachaSnapshots: [], assets: [], workPlanInclusions: [], workSnapshots: [
     create("2026-12-01", 2000, 1), create("2026-12-02", 1500, 2), create("2026-12-03", 1500, 3),
   ] };
   assert.deepEqual(confirmedWorkPriceDrops(data, 27), [{ title: "作品", oldPrice: 2000, newPrice: 1500, recordDate: "2026-12-03", external_work_key: "work-1" }]);
@@ -155,7 +155,7 @@ test("TOP price signals group same creator titles and prefer the recorded price 
   const signals = priceAndSaleSignals({
     creators: [creator], creatorSnapshots: [],
     captureRuns: [{ creator_id: 27, snapshot_date: "2026-12-21", status: "success", discovered_works: 2, recorded_works: 2, observed_at: "2026-12-21T00:00:00Z" }],
-    workAffiliateLinks: [], gachaSnapshots: [], assets: [], workSnapshots: [
+    workAffiliateLinks: [], gachaSnapshots: [], assets: [], workPlanInclusions: [], workSnapshots: [
       work("stable", "同じ表示タイトル", "2026-12-21", 4200, 1),
       work("drop", "同じ表示タイトル", "2026-12-19", 5000, 2),
       work("drop", "同じ表示タイトル", "2026-12-20", 4200, 3),
@@ -181,7 +181,7 @@ test("TOP confirms only a three day drop and uses the earliest recorded price", 
   const signals = priceAndSaleSignals({
     creators: [creator], creatorSnapshots: [],
     captureRuns: [{ creator_id: 27, snapshot_date: "2026-12-21", status: "success", discovered_works: 2, recorded_works: 2, observed_at: "2026-12-21T12:00:00Z" }],
-    workAffiliateLinks: [], gachaSnapshots: [], assets: [], workSnapshots: [
+    workAffiliateLinks: [], gachaSnapshots: [], assets: [], workPlanInclusions: [], workSnapshots: [
       work("confirmed", "2026-12-19", 5000, 1), work("confirmed", "2026-12-20", 4200, 2), work("confirmed", "2026-12-21", 4200, 3),
       work("one-day-only", "2026-12-19", 5000, 4), work("one-day-only", "2026-12-20", 4200, 5),
     ],
@@ -199,7 +199,7 @@ test("TOP price records collapse matching title and price movement rows", () => 
     is_on_sale: false, view_count: null, likes_count: null, saves_count: null, field_notes: null, capture_status: "success" as const,
   });
   const signals = priceAndSaleSignals({
-    creators: [], creatorSnapshots: [], workAffiliateLinks: [], gachaSnapshots: [], assets: [],
+    creators: [], creatorSnapshots: [], workAffiliateLinks: [], gachaSnapshots: [], assets: [], workPlanInclusions: [],
     captureRuns: [{ creator_id: 27, snapshot_date: "2026-12-21", status: "success", discovered_works: 2, recorded_works: 2, observed_at: "2026-12-21T00:00:00Z" }],
     workSnapshots: [
       work("a", "2026-12-19", 5000, 1), work("a", "2026-12-20", 4200, 2), work("a", "2026-12-21", 4200, 3),
@@ -223,7 +223,7 @@ test("TOP chooses the newest non-failed run and ignores rows after its date", ()
       { creator_id: 27, snapshot_date: "2026-12-21", status: "partial", discovered_works: 1, recorded_works: 1, observed_at: "2026-12-21T20:00:00Z" },
       { creator_id: 27, snapshot_date: "2026-12-20", status: "success", discovered_works: 1, recorded_works: 1, observed_at: "2026-12-20T20:00:00Z" },
     ],
-    workAffiliateLinks: [], gachaSnapshots: [], assets: [], workSnapshots: [
+    workAffiliateLinks: [], gachaSnapshots: [], assets: [], workPlanInclusions: [], workSnapshots: [
       work("2026-12-19", 5000, 1), work("2026-12-20", 4200, 2), work("2026-12-21", 4200, 3), work("2026-12-22", 100, 4),
     ],
   });

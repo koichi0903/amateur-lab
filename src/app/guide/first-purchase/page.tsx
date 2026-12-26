@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import Header from "@/components/layout/Header";
+import { FANZA_AFFILIATE_DISCLOSURE } from "@/lib/affiliateDisclosure";
 import FanzaTvTrialAffiliateCta from "@/app/components/FanzaTvTrialAffiliateCta";
 import { pageMetadata } from "@/lib/seo";
 
@@ -21,7 +22,7 @@ export default function FirstPurchaseGuidePage() {
   return <><Header /><main className="min-h-screen bg-slate-50 px-4 py-6 text-slate-950 sm:px-6 sm:py-10">
     <article className="mx-auto max-w-[760px]">
       <nav aria-label="パンくず" className="text-xs font-bold text-slate-500"><Link href="/" className="hover:text-pink-600">ホーム</Link><span className="mx-2">/</span><Link href="/guides" className="hover:text-pink-600">ガイド</Link><span className="mx-2">/</span><span>買い方</span></nav>
-      <header className="mt-5 rounded-xl border border-pink-100 bg-white p-5 sm:p-7"><span className="inline-flex rounded border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-500">広告・PR</span><p className="mt-2 text-xs leading-5 text-slate-600">本ページにはアフィリエイト広告が含まれます。リンク経由の登録・購入で運営者に報酬が発生する場合があります。</p><span className="mt-3 inline-block rounded bg-pink-50 px-2 py-1 text-[10px] font-black tracking-wider text-pink-700">FANZA入門</span><h1 className="mt-3 text-2xl font-black leading-tight sm:text-3xl">FANZAのはじめ方・買い方ガイド</h1><p className="mt-4 text-sm leading-7 text-slate-700">FANZAで初めて買う人向けに、アカウント登録から購入、プランの選び方、価格履歴を使った買い時の見方までをまとめました。</p></header>
+      <header className="mt-5 rounded-xl border border-pink-100 bg-white p-5 sm:p-7"><span className="inline-flex rounded border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-500">広告・PR</span><p className="mt-2 text-xs leading-5 text-slate-600">{FANZA_AFFILIATE_DISCLOSURE}</p><span className="mt-3 inline-block rounded bg-pink-50 px-2 py-1 text-[10px] font-black tracking-wider text-pink-700">FANZA入門</span><h1 className="mt-3 text-2xl font-black leading-tight sm:text-3xl">FANZAのはじめ方・買い方ガイド</h1><p className="mt-4 text-sm leading-7 text-slate-700">FANZAで初めて買う人向けに、アカウント登録から購入、プランの選び方、価格履歴を使った買い時の見方までをまとめました。</p></header>
       <div className="mt-5 space-y-4">
         <GuideSection title="アカウント登録（無料）"><p>DMMアカウントの登録画面でメールアドレスなどを登録し、案内に沿って年齢確認を行います。登録に必要な情報や確認方法は、手続き時に表示されるFANZA・DMM公式の案内をご確認ください。</p></GuideSection>
         <GuideSection title="初回クーポン"><p>{couponNote}</p><a href="https://guidance.payment.dmm.co.jp/common/coupon/index.html" target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center font-bold text-pink-700 underline underline-offset-2">クーポンの獲得・利用方法を公式で確認</a></GuideSection>

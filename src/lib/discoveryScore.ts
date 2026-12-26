@@ -175,8 +175,8 @@ export function calculateDiscoveryScore({
     reviewAverage >= 4.2 && reviewCount >= 20
       ? `評価${reviewAverage.toFixed(2)}・レビュー${reviewCount}件で品質指標が強い`
       : null,
-    (work.score ?? 0) >= 80 ? `既存発掘スコア${Math.round(work.score ?? 0)}の有力作` : null,
-    buyTimingScore >= 75 ? `買い時スコア${buyTimingScore}で価格条件も強い` : null,
+    (work.score ?? 0) >= 80 ? "発掘条件を満たす有力作" : null,
+    buyTimingScore >= 75 ? "価格条件も良好" : null,
     discountRate >= 30 ? `${discountRate}%OFFで割安感がある` : null,
     currentPrice && lowestPrice && currentPrice <= lowestPrice ? "過去最安値クラスまで下がっている" : null,
     funnel.pageViews >= MIN_RELIABLE_PAGE_VIEWS && funnel.adjustedCtr >= 5
