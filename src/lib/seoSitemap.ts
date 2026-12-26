@@ -38,6 +38,11 @@ type SitemapWork = {
 const PAGE_SIZE = 1000;
 const PRICE_HISTORY_BATCH_SIZE = 250;
 const WORK_SITEMAP_ID_RANGE = 5000;
+const MYFANS_CREATOR_HANDLES = [
+  "kuzu_v0", "fanzazz", "alain", "dwa8jt", "Runa_06", "kuritinty", "pjseibai",
+  "msr_466", "hentaicouplejp", "japan_taishi", "adult_circle", "_072q", "jukiya_erotame",
+  "airi_yanooo", "aijin_boshu", "hentai_ayaka", "tiakun_404", "mitoakane", "NTR_Woman",
+] as const;
 const staticEntries: SitemapEntry[] = [
   { url: SITE_URL, changeFrequency: "daily", priority: 1 },
   ...["ranking", "new", "sale", "deals", "discovery", "price-insights", "vr", "feed"].map((path) => ({
@@ -112,6 +117,11 @@ const staticEntries: SitemapEntry[] = [
     url: `${SITE_URL}/${path}`,
     changeFrequency: "monthly" as const,
     priority: 0.3,
+  })),
+  ...MYFANS_CREATOR_HANDLES.map((handle) => ({
+    url: `${SITE_URL}/myfans/creators/${encodeURIComponent(handle)}`,
+    changeFrequency: "weekly" as const,
+    priority: 0.7,
   })),
 ];
 

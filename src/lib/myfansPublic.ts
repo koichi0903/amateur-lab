@@ -224,11 +224,14 @@ async function readWorkSnapshots(creatorIds: number[], snapshotDateFloor?: strin
 }
 
 export function buildMyfansWorkPlanMatrix(works: MyfansWorkSnapshot[], inclusions: MyfansWorkPlanInclusion[]) {
+  const observedWorks = works.filter((work) => inclusions.some((item) => item.external_work_key === work.external_work_key));
   const planNames = [...new Set(inclusions.filter((item) => !item.is_mihoudai_channel).map((item) => item.plan_name))].sort((a, b) => a.localeCompare(b, "ja"));
-  const rows = works.map((work) => {
+  const rows = observedWorks.map((work) => {
     const records = inclusions.filter((item) => item.external_work_key === work.external_work_key);
-    const plans = new Map(planNames.map((name) => [name, records.filter((item) => !item.is_mihoudai_channel && item.plan_name === name)]));
-    const mihoudai = records.filter((item) => item.is_mihoudai_channel);
+    const plans = new Map(planNames.map((name) => [name, records.filter((item) => !item.is_mihoudai_channel && item.plan_name === name)
+      .sort((a, b) => b.observed_at.localeCompare(a.observed_at)).slice(0, 1)]));
+    const mihoudai = records.filter((item) => item.is_mihoudai_channel)
+      .sort((a, b) => b.observed_at.localeCompare(a.observed_at)).slice(0, 1);
     return { work, plans, mihoudai, observedAt: records.map((item) => item.observed_at).sort((a, b) => b.localeCompare(a)) };
   });
   const recordCount = inclusions.length;
@@ -710,9 +713,18 @@ export function latestSuccessfulCaptureDate(data: MyfansPublicData, creatorId: n
 
 export function recordAgeDays(date: string | null | undefined, now: Date = new Date()) {
   if (!date) return null;
-  const recorded = new Date(`${date.slice(0, 10)}T00:00:00+09:00`).getTime();
+  const recordedDate = date.slice(0, 10);
+  const recorded = Date.parse(`${recordedDate}T00:00:00Z`);
   if (!Number.isFinite(recorded)) return null;
-  return Math.max(0, Math.floor((now.getTime() - recorded) / 86_400_000));
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  const todayUtc = Date.parse(`${today}T00:00:00Z`);
+  return Math.max(0, Math.floor((todayUtc - recorded) / 86_400_000));
+}
+
+export function recordAgeLabel(date: string | null | undefined, now: Date = new Date()) {
+  const days = recordAgeDays(date, now);
+  if (days === null) return null;
+  return days === 0 ? "本日" : days === 1 ? "昨日" : `${days}日前`;
 }
 
 export function latestCreatorWorkSections(data: MyfansPublicData, creatorId: number) {
@@ -743,10 +755,17 @@ export function pricedCreatorWorks(data: MyfansPublicData, creatorId?: number) {
     const previousDate = latestDateByCreator.get(row.creator_id);
     if (!previousDate || row.snapshot_date > previousDate) latestDateByCreator.set(row.creator_id, row.snapshot_date);
   }
-  const latestByWork = new Map<string, MyfansWorkSnapshot>();
+  const currentWorkKeys = new Set<string>();
   for (const row of data.workSnapshots) {
     if ((creatorId !== undefined && row.creator_id !== creatorId)
       || row.snapshot_date !== latestDateByCreator.get(row.creator_id)
+      || row.capture_status === "failed" || !row.title.trim()) continue;
+    currentWorkKeys.add(`${row.creator_id}:${row.external_work_key.trim().toLowerCase()}`);
+  }
+  const latestByWork = new Map<string, MyfansWorkSnapshot>();
+  for (const row of data.workSnapshots) {
+    if ((creatorId !== undefined && row.creator_id !== creatorId)
+      || !currentWorkKeys.has(`${row.creator_id}:${row.external_work_key.trim().toLowerCase()}`)
       || row.price === null || row.price <= 0 || row.capture_status === "failed" || !row.title.trim()) continue;
     const key = `${row.creator_id}:${row.external_work_key.trim().toLowerCase()}`;
     const previous = latestByWork.get(key);
@@ -800,7 +819,7 @@ function confirmedPriceDrop(history: readonly MyfansWorkSnapshot[]) {
   return { title: latest.title, oldPrice: first.price, newPrice: latest.price, recordDate: latest.snapshot_date, external_work_key: latest.external_work_key };
 }
 
-export function priceAndSaleSignals(data: MyfansPublicData) {
+export function priceAndSaleSignals(data: MyfansPublicData, options: { excludedWorkKeys?: ReadonlySet<string>; priceDropsOnly?: boolean } = {}) {
   const byWork = new Map<string, MyfansWorkSnapshot[]>();
   const currentRunByCreator = new Map<number, MyfansCaptureRun>();
   for (const creatorId of new Set(data.captureRuns.map((run) => run.creator_id))) {
@@ -823,7 +842,7 @@ export function priceAndSaleSignals(data: MyfansPublicData) {
     history.sort((a, b) => a.snapshot_date.localeCompare(b.snapshot_date) || a.id - b.id);
     const current = [...history].reverse().find((row) => row.price !== null && row.capture_status !== "failed");
     if (!current || current.capture_status === "failed") continue;
-    if (current.is_on_sale === true && current.price !== null) signals.push({ ...current, signal: "sale" });
+    if (!options.priceDropsOnly && current.is_on_sale === true && current.price !== null) signals.push({ ...current, signal: "sale" });
     const drop = confirmedPriceDrop(history);
     if (drop && current.price !== null) {
       signals.push({ ...current, title: drop.title, snapshot_date: drop.recordDate, signal: "price_drop", previousPrice: drop.oldPrice });
@@ -832,6 +851,7 @@ export function priceAndSaleSignals(data: MyfansPublicData) {
   const signalsByWork = new Map<string, (typeof signals)[number]>();
   for (const signal of signals.sort((a, b) => b.snapshot_date.localeCompare(a.snapshot_date))) {
     const key = `${signal.creator_id}:${signal.external_work_key}`;
+    if (options.excludedWorkKeys?.has(key)) continue;
     const previous = signalsByWork.get(key);
     if (!previous || signal.signal === "price_drop") signalsByWork.set(key, signal);
   }
@@ -876,9 +896,11 @@ export function crossCreatorSaleWorks(data: MyfansPublicData) {
   }
   return [...histories.values()].flatMap((history) => {
     history.sort((a, b) => a.snapshot_date.localeCompare(b.snapshot_date) || a.id - b.id);
-    const current = history.at(-1);
-    const previous = history.slice(0, -1).reverse().find((row) => row.price !== null && row.price > 0);
-    if (!current || current.is_on_sale !== true || current.price === null || !previous?.price || previous.price <= current.price) return [];
+    const current = [...history].reverse().find((row) => row.price !== null && row.price > 0 && row.title.trim());
+    if (!current || current.is_on_sale !== true || current.price === null) return [];
+    const previous = history.filter((row) => row.snapshot_date < current.snapshot_date)
+      .reverse().find((row) => row.price !== null && row.price > 0);
+    if (!previous?.price || previous.price <= current.price) return [];
     return [{ ...current, previousPrice: previous.price, discountPercent: Math.round((1 - current.price / previous.price) * 100) }];
   })
     .sort((a, b) => (a.price ?? Number.MAX_SAFE_INTEGER) - (b.price ?? Number.MAX_SAFE_INTEGER)
@@ -925,7 +947,7 @@ export function planPriceHistory(data: MyfansPublicData, creatorId: number) {
       const match = displayedPrice.match(/[¥￥]\s*([\d,]+)/);
       if (!name || !match) continue;
       const price = Number(match[1].replaceAll(",", ""));
-      if (!Number.isSafeInteger(price) || price < 0) continue;
+      if (!Number.isSafeInteger(price) || price <= 0) continue;
       const observations = byPlan.get(name) ?? [];
       observations.push({ date: snapshot.snapshot_date, price });
       byPlan.set(name, observations);

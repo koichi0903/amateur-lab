@@ -23,7 +23,8 @@ import {
   pricedCreatorWorks,
   planPriceHistory,
   priceAndSaleSignals,
-  recordAgeDays,
+  crossCreatorSaleWorks,
+  recordAgeLabel,
   type MyfansPublicCreator,
   type MyfansWorkAffiliateLink,
   type MyfansWorkSnapshot,
@@ -97,7 +98,7 @@ function CreatorTile({ creator, data, pickup = false }: {
       <p className={styles.v4TileAppeal}>単品価格の記録：{pricedCreatorWorks(data, creator.id).length}件</p>
       <h3><Link href={href}>{creator.display_name}</Link></h3>
       {planPrice && <p className={styles.v4TilePrice}>{planPrice.label}<small>記録日：{dateLabel(planPrice.snapshotDate)}</small></p>}
-      <p className={styles.v4TileMeta}>最終記録日：{dateLabel(run?.snapshot_date)}{run && recordAgeDays(run.snapshot_date) !== null ? `・${recordAgeDays(run.snapshot_date)}日前` : ""}</p>
+      <p className={styles.v4TileMeta}>最終記録日：{dateLabel(run?.snapshot_date)}{run && recordAgeLabel(run.snapshot_date) ? `・${recordAgeLabel(run.snapshot_date)}` : ""}</p>
       <Link className={styles.v4TileLink} href={href}>ページを見る →</Link>
     </div>
   </article>;
@@ -136,7 +137,6 @@ export default async function MyfansPage({ searchParams }: { searchParams: Promi
   const pickups = ["alain", "hentaicouplejp", "msr_466"]
     .map((handle) => data.creators.find((creator) => myfansHandle(creator).toLowerCase() === handle))
     .filter((creator): creator is MyfansPublicCreator => Boolean(creator));
-  const singleWorks = selectMyfansSingleWorkShelf(pricedCreatorWorks(data), 24, 3);
   const priceHistories = data.creators.map((creator) => ({ creator, plans: planPriceHistory(data, creator.id) })).filter(({ plans }) => plans.length > 0);
   const allPlanHistoryRows = priceHistories.flatMap(({ creator, plans }) => plans.map((plan) => ({
     creatorId: creator.id,
@@ -159,10 +159,19 @@ export default async function MyfansPage({ searchParams }: { searchParams: Promi
     { title: "¥3,001〜¥6,000", test: (value: number) => value > 3000 && value <= 6000 },
     { title: "¥6,001〜", test: (value: number) => value > 6000 },
   ].map((band) => ({ ...band, count: creatorPlanPrices.filter((price) => band.test(price)).length }));
-  const signals = priceAndSaleSignals(data);
-  const crossSales = [...signals]
-    .filter((work) => work.price !== null)
-    .sort((a, b) => (a.price ?? Number.MAX_SAFE_INTEGER) - (b.price ?? Number.MAX_SAFE_INTEGER));
+  const campaignKeys = new Set([
+    ...visibleChristmasSaleWorksList.map((work) => work.post_id),
+    ...yearEndSaleWorks.map((work) => work.post_id),
+  ]);
+  const crossSales = crossCreatorSaleWorks(data)
+    .filter((work) => !campaignKeys.has(work.external_work_key))
+    .slice(0, 12);
+  const crossSaleKeys = new Set(crossSales.map((work) => `${work.creator_id}:${work.external_work_key.trim().toLowerCase()}`));
+  const signals = priceAndSaleSignals(data, { excludedWorkKeys: new Set([...crossSaleKeys, ...campaignKeys]), priceDropsOnly: true });
+  const signalKeys = new Set(signals.map((work) => `${work.creator_id}:${work.external_work_key.trim().toLowerCase()}`));
+  const reservedKeys = new Set([...crossSaleKeys, ...signalKeys]);
+  const singleWorks = selectMyfansSingleWorkShelf(pricedCreatorWorks(data).filter((work) =>
+    !reservedKeys.has(`${work.creator_id}:${work.external_work_key.trim().toLowerCase()}`) && !campaignKeys.has(work.external_work_key)), 24, 3);
   const signalCreators = new Map(data.creators.map((creator) => [creator.id, creator]));
   const signalsTitleList = shouldUseMyfansTitleList(signals.map((signal) => creatorPoster(signal.creator_id, data)));
   const totalCreators = data.creators.length;

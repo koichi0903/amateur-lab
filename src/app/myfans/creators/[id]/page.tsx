@@ -8,7 +8,7 @@ import {
   buildMyfansWorkPlanMatrix,
   latestAssets,
   latestSuccessfulCaptureRun,
-  recordAgeDays,
+  recordAgeLabel,
   latestCreatorSnapshot,
   latestCreatorWorkSections,
   planPriceHistory,
@@ -315,12 +315,18 @@ export default async function MyfansCreatorPage({ params, searchParams }: PagePr
           return <article className={styles.v4ObservedPlan} key={plan.name}>
           <h3>{plan.name} {plan.includedCount !== undefined && <small>（{plan.includedCount.toLocaleString("ja-JP")}件を含む）</small>}</h3>
           <div className={styles.v4TierTable}>
-            <div className={styles.v4TierHead}><span>期間</span><span>月あたり価格</span><span>手数料込み目安・実測値</span></div>
-            {tiers.map((tier) => <div className={styles.v4TierRow} key={tier.months}>
-              <span>{tier.months}ヶ月{tier.discount ? `（${tier.discount}）` : ""}</span>
-              <strong>¥{tier.monthlyPrice.toLocaleString("ja-JP")}/月</strong>
-              <span><small>手数料10%込み概算 ¥{Math.round(tier.monthlyPrice * 1.1).toLocaleString("ja-JP")}/月</small><small>期間合計概算 ¥{Math.round(tier.monthlyPrice * tier.months * 1.1).toLocaleString("ja-JP")}</small>{tier.paymentMonthly !== null && <small>記録された実質月額 ¥{tier.paymentMonthly.toLocaleString("ja-JP")}/月</small>}{tier.paymentTotal !== null && <small>記録された期間合計 ¥{tier.paymentTotal.toLocaleString("ja-JP")}</small>}</span>
-            </div>)}
+            <div className={styles.v4TierHead}><span>期間</span><span>支払額</span></div>
+            {tiers.map((tier) => {
+              const amount = tier.paymentMonthly !== null
+                ? "記録された実質月額 ¥" + tier.paymentMonthly.toLocaleString("ja-JP") + "/月"
+                : tier.paymentTotal !== null
+                  ? "記録された期間合計 ¥" + tier.paymentTotal.toLocaleString("ja-JP")
+                  : "概算 ¥" + Math.round(tier.monthlyPrice * 1.1).toLocaleString("ja-JP") + "/月";
+              return <div className={styles.v4TierRow} key={tier.months}>
+                <span>{tier.months}ヶ月{tier.discount ? "・" + tier.discount : ""}</span>
+                <strong>{amount}</strong>
+              </div>;
+            })}
           </div>
         </article>;
         })}
@@ -349,17 +355,15 @@ export default async function MyfansCreatorPage({ params, searchParams }: PagePr
         </div>
       </section>
 
-      {matrixWorks.length > 0 && <section className={styles.v4Section} aria-labelledby="plan-work-matrix-title">
-        <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>PLAN WORK MATRIX</p><h2 id="plan-work-matrix-title">作品ごとのプラン収録記録</h2></div><span>{workPlanMatrix.recordCount}件の記録／作品{matrixWorks.length}件</span></div>
-        <p className={styles.v4TopNote}>{workPlanMatrix.observationDays.length > 0
-          ? <>DBに記録された収録情報です。観測日ごとの行数：{workPlanMatrix.observationDays.map(({ date, count }) => `${dateLabel(date)} ${count}件`).join("、")}。セルの「未観測」は、その作品とプランの対応情報がまだ記録されていない状態です。</>
-          : "作品×プランの収録情報はまだ未観測です。対応情報がない状態を示します。"}</p>
+      {workPlanMatrix.rows.length > 0 && <section className={styles.v4Section} aria-labelledby="plan-work-matrix-title">
+        <div className={styles.v4SectionHead}><div><p className={styles.eyebrow}>PLAN WORK MATRIX</p><h2 id="plan-work-matrix-title">作品ごとのプラン収録記録</h2></div><span>{workPlanMatrix.rows.length}作品</span></div>
+        <p className={styles.v4TopNote}>作品がプランに収録されているかを記録から確認した一覧です。記録のない作品は表示していません。</p>
         <div className={styles.v4PlanMatrixScroll}><table className={styles.v4PlanMatrix}><thead><tr><th scope="col">作品</th>{workPlanMatrix.planNames.map((name) => <th scope="col" key={name}>{name}</th>)}<th scope="col">見放題ch</th></tr></thead>
           <tbody>{workPlanMatrix.rows.map(({ work, plans, mihoudai }) => <tr key={work.external_work_key}><th scope="row">{myfansDisplayWorkTitle(work.title)}</th>{workPlanMatrix.planNames.length > 0 ? workPlanMatrix.planNames.map((name) => {
             const records = plans.get(name) ?? [];
-            return <td key={name}>{records.length ? records.map((item, index) => <span className={styles.v4PlanMatrixRecord} key={`${item.observed_at}:${index}`}>{item.plan_monthly_price === null ? "月額未取得" : `¥${item.plan_monthly_price.toLocaleString("ja-JP")}/月`}<small>観測：{observationDateLabel(item.observed_at)}</small></span>) : <span className={styles.v4PlanMatrixUnknown}>未観測</span>}</td>;
-          }) : <td><span className={styles.v4PlanMatrixUnknown}>未観測</span></td>}
-            <td>{mihoudai.length ? <><strong className={styles.v4MihoudaiBadge}>{plans.size === 0 || [...plans.values()].every((records) => records.length === 0) ? "見放題chのみ" : "他プランにも収録"}</strong>{mihoudai.map((item, index) => <span className={styles.v4PlanMatrixRecord} key={`${item.observed_at}:${index}`}>{item.plan_name}{item.plan_monthly_price === null ? "（月額未取得）" : `（¥${item.plan_monthly_price.toLocaleString("ja-JP")}/月）`}<small>観測：{observationDateLabel(item.observed_at)}</small></span>)}</> : <span className={styles.v4PlanMatrixUnknown}>未観測</span>}</td>
+            return <td key={name}>{records.length ? records.map((item) => <span className={styles.v4PlanMatrixRecord} key={`${item.plan_name}:${item.observed_at}`}>{item.plan_monthly_price === null ? "月額未取得" : `¥${item.plan_monthly_price.toLocaleString("ja-JP")}/月`}<small>確認：{observationDateLabel(item.observed_at)}</small></span>) : null}</td>;
+          }) : null}
+            <td>{mihoudai.length ? <><strong className={styles.v4MihoudaiBadge}>{plans.size === 0 || [...plans.values()].every((records) => records.length === 0) ? "見放題chのみ" : "他プランにも収録"}</strong>{mihoudai.map((item) => <span className={styles.v4PlanMatrixRecord} key={`${item.plan_name}:${item.observed_at}`}>{item.plan_name}{item.plan_monthly_price === null ? "（月額未取得）" : `（¥${item.plan_monthly_price.toLocaleString("ja-JP")}/月）`}<small>確認：{observationDateLabel(item.observed_at)}</small></span>)}</> : null}</td>
           </tr>)}</tbody>
         </table></div>
       </section>}
@@ -404,7 +408,7 @@ export default async function MyfansCreatorPage({ params, searchParams }: PagePr
       <p className={styles.v4PremiumCaution}>myfansプレミアム無料体験は、付けたままだと2週間後に年額¥19,800が自動課金されます。</p>
       <OfficialCta profileUrl={profileUrl} />
       <footer className={styles.v4Footer}>
-        <p>最終記録日：{dateLabel(capture?.snapshot_date)}{capture && recordAgeDays(capture.snapshot_date) !== null ? `・${recordAgeDays(capture.snapshot_date)}日前` : ""}。作品の公開日は確認できた場合のみ表示します。</p>
+        <p>最終記録日：{dateLabel(capture?.snapshot_date)}{capture && recordAgeLabel(capture.snapshot_date) ? `・${recordAgeLabel(capture.snapshot_date)}` : ""}。作品の公開日は確認できた場合のみ表示します。</p>
         <p>掲載価格と件数は各記録日現在の情報です。カード決済には購入手数料10%が加算されます。</p>
         <p>#PR ／ FANZAおよびmyfansのアフィリエイトプログラムに参加しています。 発掘LAB</p>
       </footer>
