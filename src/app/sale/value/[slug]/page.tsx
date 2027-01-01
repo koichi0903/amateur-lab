@@ -11,7 +11,7 @@ import { pageMetadata } from "@/lib/seo";
 import { parseDatabaseDate } from "@/lib/dateTime";
 import { supabase } from "@/lib/supabase";
 import type { Work } from "@/types/work";
-import { formatCompactSaleValuePeriod, getSaleValueTiming } from "@/lib/saleValueTiming";
+import { formatCompactSaleValuePeriod, getSaleValueTiming, getStoredSaleEndMinuteRange } from "@/lib/saleValueTiming";
 import CampaignStatus from "./CampaignStatus";
 
 export const revalidate = 900;
@@ -53,6 +53,7 @@ async function fetchCampaignWorks(campaign: NonNullable<ReturnType<typeof getSal
 
   if (campaign.selectionMode === "discount-rate-wave") {
     if (campaign.endsAt == null || campaign.saleEndAtStored == null) return rows;
+    const saleEndMinute = getStoredSaleEndMinuteRange(campaign.saleEndAtStored);
     const pageSize = 500;
     let offset = 0;
     let targetCount: number | null = null;
@@ -62,7 +63,8 @@ async function fetchCampaignWorks(campaign: NonNullable<ReturnType<typeof getSal
         .select(CAMPAIGN_COLUMNS, { count: "exact" })
         .eq("is_on_sale", true)
         .eq("discount_rate", 50)
-        .eq("sale_end_at", campaign.saleEndAtStored)
+        .gte("sale_end_at", saleEndMinute.start)
+        .lt("sale_end_at", saleEndMinute.end)
         .not("sale_price", "is", null)
         .gt("sale_price", 0)
         .not("image_url", "is", null)

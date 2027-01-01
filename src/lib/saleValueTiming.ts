@@ -28,3 +28,16 @@ export function formatCompactSaleValuePeriod(startsAt: string, endsAt: string) {
   const format = (date: Date) => `${crossesYear ? year.format(date) : ""}${compactDate.format(date)}`;
   return `${format(start)}〜${format(end)}`;
 }
+/** Stored sale_end_at is a UTC timestamp without time zone. The official
+ * campaign end is expressed to the minute, and collectors can store :00 or
+ * :59 within that minute. Keep the next minute strictly excluded. */
+export function getStoredSaleEndMinuteRange(stored: string) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00$/.test(stored)) {
+    throw new Error("Invalid stored campaign end minute");
+  }
+  const ms = Date.parse(stored + "Z");
+  if (!Number.isFinite(ms) || new Date(ms).toISOString().slice(0, 19) !== stored) {
+    throw new Error("Invalid stored campaign end minute");
+  }
+  return { start: stored, end: new Date(ms + MINUTE_MS).toISOString().slice(0, 19) };
+}
