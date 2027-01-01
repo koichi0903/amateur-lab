@@ -41,7 +41,7 @@ export default async function ActressIndexRowPage({ params }: { params: Promise<
     </section>
     <div className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6 lg:py-12">
       <nav aria-label="五十音の行" className="mb-6 flex flex-wrap gap-2">
-        {rows.map((item) => <Link key={item.id} href={`/actress-index/${item.id}`} aria-current={item.id === row.id ? "page" : undefined} className={`rounded-full border px-3 py-1.5 text-sm font-bold ${item.id === row.id ? "border-pink-600 bg-pink-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-pink-300 hover:text-pink-600"}`}>{item.label}</Link>)}
+        {rows.map((item) => <Link prefetch={false} key={item.id} href={`/actress-index/${item.id}`} aria-current={item.id === row.id ? "page" : undefined} className={`rounded-full border px-3 py-1.5 text-sm font-bold ${item.id === row.id ? "border-pink-600 bg-pink-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-pink-300 hover:text-pink-600"}`}>{item.label}</Link>)}
       </nav>
       {row.entries.length ? <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {row.entries.map((entry) => <li key={entry.href} className="min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-3">
@@ -50,9 +50,9 @@ export default async function ActressIndexRowPage({ params }: { params: Promise<
         </li>)}
       </ul> : <p className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">この行に該当する名前はありません。</p>}
       <nav aria-label="前後の行" className="mt-10 flex items-center justify-between gap-4 border-t border-slate-200 pt-5">
-        {prev ? <Link href={`/actress-index/${prev.id}`} className="font-bold text-pink-700 hover:underline">← {prev.label}</Link> : <span />}
+        {prev ? <Link prefetch={false} href={`/actress-index/${prev.id}`} className="font-bold text-pink-700 hover:underline">← {prev.label}</Link> : <span />}
         <Link href="/actress-index" className="text-sm font-bold text-slate-600 hover:text-pink-600">五十音索引へ</Link>
-        {next ? <Link href={`/actress-index/${next.id}`} className="font-bold text-pink-700 hover:underline">{next.label} →</Link> : <span />}
+        {next ? <Link prefetch={false} href={`/actress-index/${next.id}`} className="font-bold text-pink-700 hover:underline">{next.label} →</Link> : <span />}
       </nav>
     </div>
   </main></>;

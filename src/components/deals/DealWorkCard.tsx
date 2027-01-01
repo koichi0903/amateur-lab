@@ -61,7 +61,7 @@ export default function DealWorkCard({
 
   return (
     <article className="group flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition hover:-translate-y-1 hover:border-pink-200 hover:shadow-lg">
-      <Link href={workDetailHref(work.id, source)} className="relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-100">
+      <Link prefetch={false} href={workDetailHref(work.id, source)} className="relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-100">
         <WorkImage
           src={work.image_url}
           alt={work.title}
@@ -87,7 +87,7 @@ export default function DealWorkCard({
       </Link>
 
       <h2 className="mt-3 line-clamp-2 min-h-10 break-all text-sm font-black leading-5">
-        <Link href={workDetailHref(work.id, source)} className="hover:text-pink-600">{work.title}</Link>
+        <Link prefetch={false} href={workDetailHref(work.id, source)} className="hover:text-pink-600">{work.title}</Link>
       </h2>
 
       <div className="mt-2 flex flex-wrap gap-2 text-[10px] font-black">
@@ -114,7 +114,7 @@ export default function DealWorkCard({
           compact
           className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-black text-slate-700 transition hover:border-pink-300 hover:bg-pink-50 hover:text-pink-700"
         />
-        <Link href={workDetailHref(work.id, source)} className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs font-black text-pink-600">
+        <Link prefetch={false} href={workDetailHref(work.id, source)} className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs font-black text-pink-600">
           価格・サンプルを確認 <ArrowRight size={14} />
         </Link>
       </div>

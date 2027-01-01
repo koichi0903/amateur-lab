@@ -296,7 +296,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             <div className="mt-10 space-y-10">
               <section aria-labelledby="amateur-work-results">
                 <h2 id="amateur-work-results" className="border-b border-slate-200 pb-3 text-xl font-black">素人作品 <span className="text-sm text-slate-500">{amateurWorks.length}件</span></h2>
-                {amateurWorks.length ? <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{amateurWorks.map((item: { content_id: string; product_id: string | null; title: string }) => <li key={item.content_id} className="rounded-2xl border border-slate-200 bg-white p-4"><Link href={`/amateur/${encodeURIComponent(item.content_id)}`} className="font-bold text-slate-900 hover:text-pink-600">{item.title}</Link>{item.product_id && <p className="mt-1 text-xs text-slate-500">{item.product_id}</p>}</li>)}</ul> : <p className="mt-4 text-sm text-slate-500">一致する素人作品はありません。</p>}
+                {amateurWorks.length ? <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{amateurWorks.map((item: { content_id: string; product_id: string | null; title: string }) => <li key={item.content_id} className="rounded-2xl border border-slate-200 bg-white p-4"><Link prefetch={false} href={`/amateur/${encodeURIComponent(item.content_id)}`} className="font-bold text-slate-900 hover:text-pink-600">{item.title}</Link>{item.product_id && <p className="mt-1 text-xs text-slate-500">{item.product_id}</p>}</li>)}</ul> : <p className="mt-4 text-sm text-slate-500">一致する素人作品はありません。</p>}
               </section>
               <section aria-labelledby="actress-results">
                 <h2 id="actress-results" className="border-b border-slate-200 pb-3 text-xl font-black">女優</h2>

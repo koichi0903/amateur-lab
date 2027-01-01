@@ -74,7 +74,7 @@ export default function Hero({
             <div className="grid grid-cols-3 gap-2">
               {salePreviewWorks.slice(0, 3).map((work) => {
                 const discount = work.discount_rate > 0 ? Math.round(work.discount_rate) : Math.round((1 - work.sale_price / work.price) * 100);
-                return <Link key={work.id} href={`/works/${work.id}`} className="group min-w-0 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+                return <Link prefetch={false} key={work.id} href={`/works/${work.id}`} className="group min-w-0 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
                   {work.image_url ? <img src={work.image_url} alt={work.title} className="h-20 w-full object-cover object-right sm:h-24" /> : <div className="h-20 bg-slate-100 sm:h-24" />}
                   <div className="px-2 py-1.5">
                     <p className="line-clamp-1 text-[10px] font-bold text-slate-700">{work.title}</p>
@@ -86,7 +86,7 @@ export default function Hero({
           </div>}
 
           {featuredWork ? (
-            <Link href={`/works/${featuredWork.id}`} className="group order-3 min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md transition hover:border-pink-300 hover:shadow-lg md:col-start-2 md:row-span-3 md:row-start-1">
+            <Link prefetch={false} href={`/works/${featuredWork.id}`} className="group order-3 min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md transition hover:border-pink-300 hover:shadow-lg md:col-start-2 md:row-span-3 md:row-start-1">
               <div className="relative overflow-hidden bg-slate-950">
                 {featuredWork.image_url ? (
                   <img src={featuredWork.image_url} alt={featuredWork.title} className="block h-[170px] w-full object-cover object-[75%_center] md:h-auto md:max-h-none md:object-contain" />

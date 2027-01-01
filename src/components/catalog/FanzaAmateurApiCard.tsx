@@ -40,7 +40,7 @@ export default function FanzaAmateurApiCard({ item }: { item: FanzaAmateurCatalo
             <span className="text-right text-[10px] font-bold text-slate-500">{releaseDate ? `発売 ${releaseDate}` : "発売日未取得"}</span>
           </div>
           <p className="mt-1 text-[11px] font-semibold text-slate-500">★ {item.reviewAverage?.toFixed(1) ?? "-"}（{item.review?.count ?? 0}件）</p>
-          <Link
+          <Link prefetch={false}
             href={`/amateur/${encodeURIComponent(item.content_id)}`}
             className="mt-3 flex min-h-9 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-black text-slate-800 hover:border-pink-500 hover:text-pink-700"
           >

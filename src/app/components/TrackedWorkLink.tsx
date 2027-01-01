@@ -22,7 +22,7 @@ export default function TrackedWorkLink({
   children: ReactNode;
 }) {
   return (
-    <Link
+    <Link prefetch={href.startsWith("/works/") ? false : undefined}
       href={href}
       className={className}
       onClick={() => trackWorkSelection({ workId, title, itemListName, index })}

@@ -6,7 +6,7 @@ import { useState } from "react";
 type Hub = { maker: string; count: number; href: string };
 
 function Chip({ maker, count, href }: Hub) {
-  return <li><Link href={href} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-700 transition hover:border-pink-300 hover:text-pink-700"><span>{maker}</span><span className="text-xs text-slate-500">{count}作品</span></Link></li>;
+  return <li><Link prefetch={/^\/actress\/[^/?#]+\/maker\/[^/?#]+$/.test(href) ? false : undefined} href={href} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-700 transition hover:border-pink-300 hover:text-pink-700"><span>{maker}</span><span className="text-xs text-slate-500">{count}作品</span></Link></li>;
 }
 
 export default function ActressMakerChips({ hubs }: { hubs: Hub[] }) {

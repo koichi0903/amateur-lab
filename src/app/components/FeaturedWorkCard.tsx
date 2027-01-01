@@ -56,7 +56,7 @@ export default function FeaturedWorkCard({
 
         <div className="flex flex-1 flex-col">
 
-          <Link
+          <Link prefetch={false}
             href={workDetailHref(work.id, "related")}
             className="font-bold leading-6 text-blue-700 hover:underline"
             style={{
@@ -95,7 +95,7 @@ export default function FeaturedWorkCard({
               ¥{currentPrice.toLocaleString()}
             </div>
 
-            <Link
+            <Link prefetch={false}
               href={workDetailHref(work.id, "related")}
               className="mt-4 inline-flex rounded-xl bg-pink-600 px-5 py-2 font-bold text-white transition hover:bg-pink-700"
             >
