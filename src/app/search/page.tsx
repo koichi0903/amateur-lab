@@ -11,6 +11,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getFanzaAmateurActressIndex } from "@/lib/dmm/fanzaAmateurCatalog";
 import { getEntityIndexSummaries, isEntityIndexable } from "@/lib/catalog/entityIndexSummaries";
 import { getAmateurActressProfileHrefs } from "@/lib/catalog/integratedActresses";
+import { readSearchPage } from "@/lib/catalog/searchRange";
 
 export const metadata: Metadata = pageMetadata({ title: "作品検索 | 発掘LAB", description: "作品名、品番、女優、メーカー、シリーズ、ジャンルからFANZA作品を検索できます。", canonical: "/search", robots: { index: false, follow: true } });
 
@@ -34,48 +35,59 @@ type SearchParams = { q?: string; genres?: string; sort?: string; releaseFrom?: 
 
 async function searchWorks(query: string, params: SearchParams) {
   const page = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
-  let worksQuery = supabase
-    .from("works")
-    .select("id,product_id,title,image_url,score,price,sale_price,list_price,discount_rate,actress,maker,series,genre,sample_movie_url,review_average,review_count,sale_end_at,affiliate_url", { count: "exact" });
+  const buildQuery = (exact: boolean) => {
+    let worksQuery = supabase
+      .from("works")
+      .select("id,product_id,title,image_url,score,price,sale_price,list_price,discount_rate,actress,maker,series,genre,sample_movie_url,review_average,review_count,sale_end_at,affiliate_url", exact ? { count: "exact" } : {});
 
-  if (query) {
-    const productIdQuery = query.replace(/[-－\s]/g, "");
-    const filter = SEARCH_COLUMNS
-      .filter((column) => column !== "product_id" || productIdQuery.length > 0)
-      .map((column) => {
-        const value = column === "product_id" ? productIdQuery : query;
-        const pattern = `%${escapeLikePattern(value)}%`;
-        return `${column}.ilike.${quoteFilterValue(pattern)}`;
-      })
-      .join(",");
-    worksQuery = worksQuery.or(filter);
-  }
+    if (query) {
+      const productIdQuery = query.replace(/[-－\s]/g, "");
+      const filter = SEARCH_COLUMNS
+        .filter((column) => column !== "product_id" || productIdQuery.length > 0)
+        .map((column) => {
+          const value = column === "product_id" ? productIdQuery : query;
+          const pattern = `%${escapeLikePattern(value)}%`;
+          return `${column}.ilike.${quoteFilterValue(pattern)}`;
+        })
+        .join(",");
+      worksQuery = worksQuery.or(filter);
+    }
 
-  const genres = (params.genres ?? "").split(",").map((genre) => genre.trim()).filter(Boolean).slice(0, 20);
-  if (genres.length) worksQuery = worksQuery.or(genres.map((genre) => `genre.ilike.${quoteFilterValue(`%${escapeLikePattern(genre)}%`)}`).join(","));
-  const releaseFrom = params.releaseFrom ?? params.dateStart;
-  const releaseTo = params.releaseTo ?? params.dateEnd;
-  if (releaseFrom) worksQuery = worksQuery.gte("release_date", releaseFrom);
-  if (releaseTo) worksQuery = worksQuery.lte("release_date", releaseTo);
-  const minPrice = Number(params.minPrice) >= 0 && params.minPrice !== "" ? Number(params.minPrice) : null;
-  const maxPrice = Number(params.maxPrice) > 0 ? Number(params.maxPrice) : null;
-  if (minPrice !== null || maxPrice) {
-    const salePrice = ["sale_price.gt.0", minPrice !== null ? `sale_price.gte.${minPrice}` : null, maxPrice ? `sale_price.lte.${maxPrice}` : null].filter(Boolean).join(",");
-    const regularPrice = ["sale_price.eq.0", minPrice !== null ? `price.gte.${minPrice}` : null, maxPrice ? `price.lte.${maxPrice}` : null].filter(Boolean).join(",");
-    worksQuery = worksQuery.or(`and(${salePrice}),and(${regularPrice})`);
-  }
-  if (params.sale === "1") worksQuery = worksQuery.gt("sale_price", 0);
-  if (params.sample === "1") worksQuery = worksQuery.not("sample_movie_url", "is", null).neq("sample_movie_url", "");
-  const sort = params.sort === "date_desc" ? "release-desc" : params.sort === "date_asc" ? "release-asc" : params.sort;
-  if (sort === "price") worksQuery = worksQuery.order("sale_price", { ascending: true, nullsFirst: false }).order("price", { ascending: true });
-  else if (sort === "review") worksQuery = worksQuery.order("review_average", { ascending: false }).order("review_count", { ascending: false });
-  else if (sort === "release-asc") worksQuery = worksQuery.order("release_date", { ascending: true, nullsFirst: false });
-  else if (sort === "release-desc") worksQuery = worksQuery.order("release_date", { ascending: false, nullsFirst: false });
-  else worksQuery = worksQuery.order("score", { ascending: false, nullsFirst: false });
+    const genres = (params.genres ?? "").split(",").map((genre) => genre.trim()).filter(Boolean).slice(0, 20);
+    if (genres.length) worksQuery = worksQuery.or(genres.map((genre) => `genre.ilike.${quoteFilterValue(`%${escapeLikePattern(genre)}%`)}`).join(","));
+    const releaseFrom = params.releaseFrom ?? params.dateStart;
+    const releaseTo = params.releaseTo ?? params.dateEnd;
+    if (releaseFrom) worksQuery = worksQuery.gte("release_date", releaseFrom);
+    if (releaseTo) worksQuery = worksQuery.lte("release_date", releaseTo);
+    const minPrice = Number(params.minPrice) >= 0 && params.minPrice !== "" ? Number(params.minPrice) : null;
+    const maxPrice = Number(params.maxPrice) > 0 ? Number(params.maxPrice) : null;
+    if (minPrice !== null || maxPrice) {
+      const salePrice = ["sale_price.gt.0", minPrice !== null ? `sale_price.gte.${minPrice}` : null, maxPrice ? `sale_price.lte.${maxPrice}` : null].filter(Boolean).join(",");
+      const regularPrice = ["sale_price.eq.0", minPrice !== null ? `price.gte.${minPrice}` : null, maxPrice ? `price.lte.${maxPrice}` : null].filter(Boolean).join(",");
+      worksQuery = worksQuery.or(`and(${salePrice}),and(${regularPrice})`);
+    }
+    if (params.sale === "1") worksQuery = worksQuery.gt("sale_price", 0);
+    if (params.sample === "1") worksQuery = worksQuery.not("sample_movie_url", "is", null).neq("sample_movie_url", "");
+    const sort = params.sort === "date_desc" ? "release-desc" : params.sort === "date_asc" ? "release-asc" : params.sort;
+    if (sort === "price") worksQuery = worksQuery.order("sale_price", { ascending: true, nullsFirst: false }).order("price", { ascending: true });
+    else if (sort === "review") worksQuery = worksQuery.order("review_average", { ascending: false }).order("review_count", { ascending: false });
+    else if (sort === "release-asc") worksQuery = worksQuery.order("release_date", { ascending: true, nullsFirst: false });
+    else if (sort === "release-desc") worksQuery = worksQuery.order("release_date", { ascending: false, nullsFirst: false });
+    else worksQuery = worksQuery.order("score", { ascending: false, nullsFirst: false });
 
-  const response = await worksQuery.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
-
-  return { works: (response.data ?? []) as unknown as Work[], totalCount: response.count ?? 0, page, error: response.error };
+    return worksQuery;
+  };
+  const offset = (page - 1) * PAGE_SIZE;
+  const read = async (exact: boolean) => {
+    const started = Date.now();
+    const response = await buildQuery(exact).range(offset, offset + PAGE_SIZE - (exact ? 1 : 0));
+    if (response.error) console.warn("[search] works query failed", {
+      phase: exact ? "exact" : "rows-only", page, code: response.error.code, status: response.status, elapsedMs: Date.now() - started,
+    });
+    return response;
+  };
+  const result = await readSearchPage(() => read(true), () => read(false), offset, PAGE_SIZE);
+  return { works: result.rows as unknown as Work[], totalCount: result.total, hasNext: result.hasNext, page, error: result.error };
 }
 
 async function getDiscoveryWorks() {
@@ -185,8 +197,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const releaseFrom = params.releaseFrom ?? params.dateStart;
   const releaseTo = params.releaseTo ?? params.dateEnd;
   const hasSearchConditions = Boolean(query || params.genres || releaseFrom || releaseTo || params.minPrice || params.maxPrice || params.sale === "1" || params.sample === "1" || params.sort);
-  const { works, totalCount, page, error } = await searchWorks(query, params);
-  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  const { works, totalCount, hasNext, page, error } = await searchWorks(query, params);
+  const totalPages = totalCount === null ? null : Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  const countLabel = totalCount === null ? "総件数未取得" : `${totalCount}件`;
   let amateurWorks: Awaited<ReturnType<typeof searchAmateurWorks>> = [];
   let regularActresses: Awaited<ReturnType<typeof searchRegularActresses>> = [];
   let amateurActresses: Awaited<ReturnType<typeof searchAmateurActresses>> = [];
@@ -237,7 +250,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           <section className="border-b border-slate-200 bg-white">
             <div className="mx-auto flex max-w-[1500px] flex-col gap-4 px-4 py-5 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
               <div>
-                <h1 className="mt-2 flex items-baseline gap-3 text-2xl font-black tracking-tight sm:text-3xl">検索結果 <span className="text-sm font-bold text-slate-500 sm:text-base">通常作品 {totalCount}件</span></h1>
+                <h1 className="mt-2 flex items-baseline gap-3 text-2xl font-black tracking-tight sm:text-3xl">検索結果 <span className="text-sm font-bold text-slate-500 sm:text-base">通常作品 {countLabel}</span></h1>
               </div>
               <form action="/search" className="flex items-center gap-3">
                 <input type="hidden" name="q" value={query} />
@@ -277,18 +290,19 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             <div className="rounded-3xl border border-rose-200 bg-white p-10 text-center"><p className="font-black">検索結果を読み込めませんでした</p><p className="mt-2 text-sm text-slate-500">時間をおいて、もう一度お試しください。</p></div>
           ) : works.length === 0 ? (
             <section aria-labelledby="regular-work-results">
-              <h2 id="regular-work-results" className="text-xl font-black">通常作品 <span className="text-sm text-slate-500">0件</span></h2>
+              <h2 id="regular-work-results" className="text-xl font-black">通常作品 <span className="text-sm text-slate-500">{countLabel}</span></h2>
+                {page > 1 && <Link href={buildSearchHref(params, page - 1)} className="mt-4 inline-block rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-black text-slate-700">前のページへ</Link>}
               {!hasCrossSearchResults && !crossSearchFailed && <div className="mt-4 rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center sm:p-14"><Sparkles className="mx-auto text-slate-300" size={40} /><p className="mt-4 break-all font-black">「{query}」に一致する検索結果はありませんでした</p><p className="mt-2 text-sm leading-6 text-slate-500">検索語を短くするか、上の候補をお試しください。</p></div>}
               {discoveryWorks.length > 0 && !hasCrossSearchResults && <div className="mt-10"><h3 className="text-2xl font-black">代わりに人気作品を見る</h3><div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">{discoveryWorks.map((work) => <WorkCard key={work.id} work={work} />)}</div></div>}
             </section>
           ) : (
             <>
-              <h2 id="regular-work-results" className="mb-4 text-xl font-black">通常作品 <span className="text-sm text-slate-500">{totalCount}件</span></h2>
+              <h2 id="regular-work-results" className="mb-4 text-xl font-black">通常作品 <span className="text-sm text-slate-500">{countLabel}</span></h2>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">{works.map((work) => <FanzaStyleWorkCard key={work.id} work={work} sourcePage="search" insight={searchInsightsById.get(work.id)} />)}</div>
-              {totalPages > 1 && <nav aria-label="検索結果のページ" className="mt-10 flex items-center justify-center gap-3">
+              {(page > 1 || hasNext) && <nav aria-label="検索結果のページ" className="mt-10 flex items-center justify-center gap-3">
                 {page > 1 ? <Link href={buildSearchHref(params, page - 1)} className="rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-black text-slate-700 transition hover:border-pink-300 hover:text-pink-600">前へ</Link> : <span className="rounded-xl border border-slate-200 bg-slate-100 px-5 py-3 text-sm font-black text-slate-400">前へ</span>}
-                <span className="text-sm font-bold text-slate-500">{page} / {totalPages}</span>
-                {page < totalPages ? <Link href={buildSearchHref(params, page + 1)} className="rounded-xl bg-slate-950 px-5 py-3 text-sm font-black text-white transition hover:bg-pink-600">次へ</Link> : <span className="rounded-xl bg-slate-200 px-5 py-3 text-sm font-black text-slate-400">次へ</span>}
+                <span className="text-sm font-bold text-slate-500">{totalPages === null ? `${page}ページ` : `${page} / ${totalPages}`}</span>
+                {hasNext ? <Link href={buildSearchHref(params, page + 1)} className="rounded-xl bg-slate-950 px-5 py-3 text-sm font-black text-white transition hover:bg-pink-600">次へ</Link> : <span className="rounded-xl bg-slate-200 px-5 py-3 text-sm font-black text-slate-400">次へ</span>}
               </nav>}
             </>
           )}
