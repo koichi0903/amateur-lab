@@ -216,7 +216,7 @@ export default async function Home() {
         />
         <nav aria-label="女優名の五十音索引" className="mx-auto mt-4 flex max-w-[1200px] flex-wrap items-center gap-2 px-4 sm:px-6 lg:px-8">
           <Link href="/actress-index" className="mr-1 text-sm font-black text-slate-700 hover:text-pink-600">女優名を読みから探す</Link>
-          {ACTRESS_DIRECTORY_ROWS.map((row) => <Link key={row.id} href={`/actress-index/${row.id}`} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-bold text-slate-700 transition hover:border-pink-300 hover:text-pink-600">{row.label}</Link>)}
+          {ACTRESS_DIRECTORY_ROWS.map((row) => <Link prefetch={false} key={row.id} href={`/actress-index/${row.id}`} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-bold text-slate-700 transition hover:border-pink-300 hover:text-pink-600">{row.label}</Link>)}
         </nav>
         <div className="mx-auto max-w-[1200px] px-4 py-3 sm:px-6 lg:px-8"><HomeWorkTabs /></div>
         <PriceInsightSections activeCampaign={activeCampaign} regularCandidates={topCardPriceInsights} regularRows={{ lowestUpdates, priceDrops, buyTiming }} amateurCards={[...amateurCampaignResult.popular, ...amateurCampaignResult.campaign, ...amateurCampaignResult.latest].map(normalizeAmateurCard)} />

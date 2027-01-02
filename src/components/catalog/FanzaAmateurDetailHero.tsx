@@ -240,8 +240,8 @@ export default function FanzaAmateurDetailHero({ item, fetchedAt, volume, offici
         </div>
         <div className="flex min-w-0 flex-wrap gap-2">
           {performers.map((performer) => <Link key={`performer-${performer}`} href={`/actress/amateur/${encodeURIComponent(performer)}`} aria-label={`${performer}の出演作品一覧`} className="max-w-full break-words rounded-full bg-pink-100 px-3 py-1 text-sm font-semibold text-pink-700 hover:bg-pink-200 hover:underline">♀ {performer}</Link>)}
-          {makers.map((maker) => <Link key={`maker-${maker}`} href={`/amateur/search?maker=${encodeURIComponent(maker)}`} className="max-w-full break-words rounded-full bg-green-100 px-3 py-1 text-sm font-semibold text-green-700">🏢 {maker}</Link>)}
-          {genres.map((genre) => <Link key={`genre-${genre}`} href={`/amateur/search?genre=${encodeURIComponent(genre)}`} className="max-w-full break-words rounded-full bg-indigo-100 px-3 py-1 text-sm font-semibold text-indigo-700">🏷 {genre}</Link>)}
+          {makers.map((maker) => <Link prefetch={false} key={`maker-${maker}`} href={`/amateur/search?maker=${encodeURIComponent(maker)}`} className="max-w-full break-words rounded-full bg-green-100 px-3 py-1 text-sm font-semibold text-green-700">🏢 {maker}</Link>)}
+          {genres.map((genre) => <Link prefetch={false} key={`genre-${genre}`} href={`/amateur/search?genre=${encodeURIComponent(genre)}`} className="max-w-full break-words rounded-full bg-indigo-100 px-3 py-1 text-sm font-semibold text-indigo-700">🏷 {genre}</Link>)}
         </div>
         <p className="mt-3 text-sm leading-6 text-slate-600">{lowestPrice != null ? `記録上の最安値（${activePriceType || "価格"}）：${lowestPrice.toLocaleString("ja-JP")}円。` : "価格履歴から最安値を確認できません。"}<br /><span>品番：<strong className="text-slate-800">{item.content_id}</strong></span></p>
         {activeHistory.length > 0 && chartData.length < 3 ? <p className="mt-6 mb-8 text-sm text-slate-600">価格の記録を始めたばかりです。</p> : <div className="mt-6 mb-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -254,7 +254,7 @@ export default function FanzaAmateurDetailHero({ item, fetchedAt, volume, offici
         </div>
         <FanzaAmateurPriceAlertButton contentId={item.content_id} workTitle={item.title} makers={[...new Set(item.iteminfo?.maker?.map((maker) => maker.name.trim()).filter(Boolean) ?? [])]} />
         {seriesList.length > 0 && <div className="mt-5 flex min-w-0 flex-wrap gap-2 border-t border-slate-200 pt-4">
-          {seriesList.map((series) => <Link key={`series-${series}`} href={`/amateur/search?q=${encodeURIComponent(series)}`} className="max-w-full break-words rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-700">▣ {series}</Link>)}
+          {seriesList.map((series) => <Link prefetch={false} key={`series-${series}`} href={`/amateur/search?q=${encodeURIComponent(series)}`} className="max-w-full break-words rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-700">▣ {series}</Link>)}
         </div>}
         {item.affiliateURL && <div className="mt-6 border-t border-slate-200 pt-5"><FanzaAmateurAffiliateLink href={item.affiliateURL} contentId={item.content_id} sourcePage="amateur_detail" price={selectedPlanPrice} label="FANZAで購入する" /></div>}
         <FanzaTvTrialAffiliateCta />

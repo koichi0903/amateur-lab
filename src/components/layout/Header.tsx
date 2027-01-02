@@ -42,7 +42,7 @@ export default function Header({ theme = "light" }: { theme?: "light" | "dark" }
         </Link>
 
         <nav className="order-3 ml-auto hidden shrink-0 items-center gap-3 xl:flex 2xl:gap-4">
-          {menus.map((menu) => menu.href === "/search" || menu.href === "/amateur/search" ? <button key={menu.href} type="button" onClick={() => setAdvancedSearchOpen(true)} className={`whitespace-nowrap text-[13px] font-bold transition hover:text-pink-400 2xl:text-sm ${isDark ? "text-zinc-400" : "text-slate-700 hover:text-pink-600"}`}>{menu.label}</button> : <Link key={menu.href} href={menu.href} className={`text-sm font-bold transition hover:text-pink-400 ${isDark ? "text-zinc-400" : "text-slate-700 hover:text-pink-600"}`}>{menu.label}</Link>)}
+          {menus.map((menu) => menu.href === "/search" || menu.href === "/amateur/search" ? <button key={menu.href} type="button" onClick={() => setAdvancedSearchOpen(true)} className={`whitespace-nowrap text-[13px] font-bold transition hover:text-pink-400 2xl:text-sm ${isDark ? "text-zinc-400" : "text-slate-700 hover:text-pink-600"}`}>{menu.label}</button> : <Link key={menu.href} href={menu.href} prefetch={menu.href === "/actress" || menu.href === "/genre" || menu.href === "/maker" || menu.href === "/sale" ? false : undefined} className={`text-sm font-bold transition hover:text-pink-400 ${isDark ? "text-zinc-400" : "text-slate-700 hover:text-pink-600"}`}>{menu.label}</Link>)}
         </nav>
 
         <form action={isAmateurCatalog ? "/amateur/search" : "/search"} className={`order-2 ml-auto hidden h-11 w-[clamp(260px,26vw,360px)] shrink items-center overflow-hidden rounded-full lg:flex ${isDark ? "border border-zinc-800 bg-zinc-900" : "border border-slate-200 bg-slate-50"}`}>
@@ -66,7 +66,7 @@ export default function Header({ theme = "light" }: { theme?: "light" | "dark" }
             </button>
           </form>
           <nav className="mx-auto mt-3 grid max-w-[1500px] grid-cols-2 gap-1 sm:grid-cols-3">
-            {menus.map((menu) => menu.href === "/search" || menu.href === "/amateur/search" ? <button key={menu.href} type="button" onClick={() => { setOpen(false); setAdvancedSearchOpen(true); }} className="rounded-xl px-4 py-3 text-left text-sm font-bold text-slate-700 hover:bg-pink-50 hover:text-pink-600">{menu.label}</button> : <Link key={menu.href} href={menu.href} onClick={() => setOpen(false)} className="rounded-xl px-4 py-3 text-sm font-bold text-slate-700 hover:bg-pink-50 hover:text-pink-600">{menu.label}</Link>)}
+            {menus.map((menu) => menu.href === "/search" || menu.href === "/amateur/search" ? <button key={menu.href} type="button" onClick={() => { setOpen(false); setAdvancedSearchOpen(true); }} className="rounded-xl px-4 py-3 text-left text-sm font-bold text-slate-700 hover:bg-pink-50 hover:text-pink-600">{menu.label}</button> : <Link key={menu.href} href={menu.href} prefetch={menu.href === "/actress" || menu.href === "/genre" || menu.href === "/maker" || menu.href === "/sale" ? false : undefined} onClick={() => setOpen(false)} className="rounded-xl px-4 py-3 text-sm font-bold text-slate-700 hover:bg-pink-50 hover:text-pink-600">{menu.label}</Link>)}
           </nav>
         </div>
       )}

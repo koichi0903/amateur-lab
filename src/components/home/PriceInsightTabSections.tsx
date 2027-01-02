@@ -278,7 +278,7 @@ function SignalCard({ work, itemListName, index, rank, showSourceLabel = false }
       </TrackedWorkLink>
     );
   }
-  return <Link href={work.href} className={cardClass}>{body}</Link>;
+  return <Link prefetch={work.channel === "amateur" ? false : undefined} href={work.href} className={cardClass}>{body}</Link>;
 }
 
 function InsightRow({ eyebrow, title, links, works, kind, showSourceLabel }: { eyebrow: string; title: string; links: MoreLink[]; works: SignalWork[]; kind: "lowest" | "drops" | "buy"; showSourceLabel: boolean }) {

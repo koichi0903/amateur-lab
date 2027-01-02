@@ -187,7 +187,7 @@ export default async function ActressPage({ searchParams }: { searchParams: Prom
                 const profile = profileByName.get(item.name);
                 const profileImage = profile?.image_url_large || profile?.image_url_small || null;
                 return (
-                  <Link key={item.name} href={`/actress/${encodeURIComponent(item.name)}`} className="group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm transition hover:-translate-y-1 hover:border-pink-200 hover:shadow-lg sm:p-3">
+                  <Link prefetch={false} key={item.name} href={`/actress/${encodeURIComponent(item.name)}`} className="group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm transition hover:-translate-y-1 hover:border-pink-200 hover:shadow-lg sm:p-3">
                     <div className="relative flex items-center justify-center">
                       <div className="relative h-28 w-28 overflow-hidden rounded-xl border-2 border-slate-300 bg-white shadow-sm">
                         {profileImage ? <WorkImage src={profileImage} alt={`${item.name}のプロフィール画像`} sizes="112px" unoptimized className="object-cover object-[50%_25%] transition duration-300 group-hover:scale-105" /> : <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-50 to-slate-200 px-2 text-center text-xs font-bold text-slate-500">プロフィール写真未取得</div>}
@@ -211,7 +211,7 @@ export default async function ActressPage({ searchParams }: { searchParams: Prom
               })}
             </div>
           ) : (
-            <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-12 text-center"><Sparkles className="mx-auto text-slate-300" size={38} /><p className="mt-4 font-black">該当する女優が見つかりませんでした</p><Link href="/actress" className="mt-3 inline-block text-sm font-black text-pink-600">一覧に戻る</Link></div>
+            <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-12 text-center"><Sparkles className="mx-auto text-slate-300" size={38} /><p className="mt-4 font-black">該当する女優が見つかりませんでした</p><Link prefetch={false} href="/actress" className="mt-3 inline-block text-sm font-black text-pink-600">一覧に戻る</Link></div>
           )}
 
           {totalPages > 1 && (
@@ -220,7 +220,7 @@ export default async function ActressPage({ searchParams }: { searchParams: Prom
               className="mt-10 flex flex-wrap items-center justify-center gap-2"
             >
               {currentPage > 1 && (
-                <Link
+                <Link prefetch={false}
                   href={pageHref(currentPage - 1)}
                   className="rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-black"
                 >
@@ -241,7 +241,7 @@ export default async function ActressPage({ searchParams }: { searchParams: Prom
                     {pageNumber}
                   </span>
                 ) : (
-                  <Link
+                  <Link prefetch={false}
                     key={pageNumber}
                     href={pageHref(pageNumber)}
                     aria-label={`${pageNumber}ページ目へ`}
@@ -252,7 +252,7 @@ export default async function ActressPage({ searchParams }: { searchParams: Prom
                 )
               ))}
               {currentPage < totalPages && (
-                <Link
+                <Link prefetch={false}
                   href={pageHref(currentPage + 1)}
                   className="rounded-full bg-slate-950 px-4 py-2.5 text-sm font-black text-white hover:bg-pink-600"
                 >

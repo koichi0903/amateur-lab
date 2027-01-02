@@ -63,6 +63,6 @@ export default function InsightCard({ insight }: { insight: Insight }) {
   );
 
   const className = "group block w-[82vw] max-w-[320px] shrink-0 snap-start rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-1 hover:shadow-lg sm:w-[320px] lg:w-auto lg:max-w-none";
-  return workId ? <Link href={workDetailHref(workId, "home")} className={className}>{content}</Link> : <article className={className}>{content}</article>;
+  return workId ? <Link prefetch={false} href={workDetailHref(workId, "home")} className={className}>{content}</Link> : <article className={className}>{content}</article>;
 }
 

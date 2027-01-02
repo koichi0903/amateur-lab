@@ -29,7 +29,7 @@ export default async function ActressIndexHubPage() {
       <nav aria-label="五十音の行" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {ACTRESS_DIRECTORY_ROWS.map((definition) => {
           const row = rows.find((item) => item.id === definition.id)!;
-          return <Link key={row.id} href={`/actress-index/${row.id}`} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-pink-300 hover:shadow-md">
+          return <Link prefetch={false} key={row.id} href={`/actress-index/${row.id}`} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-pink-300 hover:shadow-md">
             <span className="text-xl font-black">{row.label}</span>
             <span className="mt-1 block text-sm text-slate-500">{row.entries.length.toLocaleString("ja-JP")} 名</span>
           </Link>;
