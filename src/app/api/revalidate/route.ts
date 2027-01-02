@@ -144,14 +144,13 @@ export async function POST(request: NextRequest) {
     revalidateTag("seo-sitemap-rendered", { expire: 0 });
   }
 
-  if (requestedPaths.has("/amateur/sale")) {
-    revalidateTag("fanza-amateur-catalog", { expire: 0 });
-  }
   if (["/amateur", "/amateur/search", "/amateur/personal-pick", "/amateur/genre", "/amateur/maker"]
     .some((path) => requestedPaths.has(path))) {
     revalidateTag("fanza-amateur-catalog", { expire: 0 });
     revalidateTag("fanza-amateur-taxonomy", { expire: 0 });
     revalidateTag("fanza-amateur-home", { expire: 0 });
+  } else if (requestedPaths.has("/amateur/sale")) {
+    revalidateTag("fanza-amateur-catalog", { expire: 0 });
   }
 
   return NextResponse.json({
